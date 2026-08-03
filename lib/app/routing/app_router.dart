@@ -60,6 +60,15 @@ GoRouter createForgeRouter({
   final UriPolicy policy = uriPolicy ?? UriPolicy();
   return GoRouter(
     initialLocation: initialLocation,
+    // OAuth callbacks arrive as `forge://auth/callback?code=…`. go_router
+    // interprets the platform's initial deep-link URI as the starting route,
+    // which causes it to try navigating to that URI and hit the error builder
+    // with "This link cannot be opened". The callback is handled entirely by
+    // AppLinksOAuthCallbackSource (supabase_oauth.dart) — it never belongs in
+    // the router. Setting overridePlatformDefaultLocation ensures the router
+    // always starts at [initialLocation] regardless of how the OS launched the
+    // app, while the app_links stream delivers the callback to the auth layer.
+    overridePlatformDefaultLocation: true,
     restorationScopeId: 'forgeRouter',
     routes: <RouteBase>[
       // The retained first-run/onboarding flow is a global, single focused step
