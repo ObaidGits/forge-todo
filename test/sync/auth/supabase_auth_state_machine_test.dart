@@ -33,12 +33,14 @@ EvidenceMetadata _evidence(
 const String _redirect = 'forge://auth/callback';
 
 final class _Harness {
-  _Harness({bool initiallyLinked = false})
-    : clock = FakeClock(initialUtc: DateTime.utc(2024, 1, 1)),
-      store = InMemorySecureTokenStore(),
-      gateway = FakeOAuthGateway(
-        accountFingerprint: AccountFingerprint('acct-1'),
-      ) {
+  _Harness({
+    bool initiallyLinked = false,
+    OAuthCallbackProof callbackProof = OAuthCallbackProof.directStateAndNonce,
+  }) : clock = FakeClock(initialUtc: DateTime.utc(2024, 1, 1)),
+       store = InMemorySecureTokenStore(),
+       gateway = FakeOAuthGateway(
+         accountFingerprint: AccountFingerprint('acct-1'),
+       ) {
     machine = SupabaseAuthStateMachine(
       clock: clock,
       ids: FakeIdGenerator.sequential(),
@@ -53,6 +55,7 @@ final class _Harness {
       config: AuthFlowConfig(
         redirectUri: _redirect,
         allowlist: RedirectUriAllowlist(const <String>[_redirect]),
+        callbackProof: callbackProof,
       ),
       initiallyLinked: initiallyLinked,
     );
@@ -111,6 +114,23 @@ void main() {
         final AuthTokens? tokens = await h.store.readTokens();
         expect(tokens, isNotNull);
         expect(tokens!.rotationGeneration, 0);
+        expect(h.gateway.exchangeCalls, 1);
+      },
+    );
+
+    testWithEvidence(
+      _evidence('HOSTED-PKCE-CALLBACK'),
+      'Supabase hosted OAuth accepts its code-only app callback through PKCE',
+      () async {
+        final _Harness h = _Harness(
+          callbackProof: OAuthCallbackProof.supabaseHostedPkce,
+        );
+        await h.machine.beginAuthorization();
+        final Result<AuthStatus> result = await h.machine.handleCallback(
+          '$_redirect?code=hosted-code',
+        );
+        expect(result, isA<Success<AuthStatus>>());
+        expect(result.valueOrNull!.phase, AuthPhase.authenticated);
         expect(h.gateway.exchangeCalls, 1);
       },
     );

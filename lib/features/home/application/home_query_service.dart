@@ -1,22 +1,40 @@
+import 'package:forge/core/application/daily_activity.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/local_date.dart';
+import 'package:forge/features/fitness/application/fitness_activity_contract.dart';
+import 'package:forge/features/focus/application/focus_activity_contract.dart';
 import 'package:forge/features/focus/application/focus_today_contract.dart';
 import 'package:forge/features/habits/application/habit_query_service.dart';
 import 'package:forge/features/home/application/home_content.dart';
+import 'package:forge/features/learning/application/learning_activity_contract.dart';
 import 'package:forge/features/learning/application/learning_resume_contract.dart';
 import 'package:forge/features/tasks/application/task_query_service.dart';
 
 /// Composes the Today content from feature application contracts (R-HOME-001).
 ///
 /// It depends only on other features' *application* contracts ([TaskQueryService],
-/// [LearningResumeContract], [HabitQueryService], and [FocusTodayContract]),
+/// [LearningResumeContract], [HabitQueryService], [FocusTodayContract], and
+/// [FitnessActivityContract]),
 /// never their domain or infrastructure (design.md §4). Progressive slots are
 /// wired here as their features ship; a slot whose contract is not provided is
 /// empty/null and its section collapses (R-HOME-002). Everything is
 /// reconstructed from Drift and therefore available offline (R-GEN-001,
 /// R-HOME-005).
 final class HomeQueryService {
-  const HomeQueryService(this._tasks, {this.learning, this.habits, this.focus});
+  const HomeQueryService(
+    this._tasks, {
+    this.learning,
+    this.habits,
+    this.focus,
+    this.learningActivity,
+    this.focusActivity,
+    this.fitnessActivity,
+  });
+
+  /// The number of days the heat streak strip covers, ending on the current
+  /// planning date. Thirty days is long enough to show a rhythm and short
+  /// enough that every day stays legible in one compact strip.
+  static const int heatStreakDays = 30;
 
   final TaskQueryService _tasks;
 
@@ -34,6 +52,23 @@ final class HomeQueryService {
   /// wired. When present, Today surfaces the active focus session
   /// (R-HOME-001, R-FOCUS-001..003).
   final FocusTodayContract? focus;
+
+  /// The learning feature's exported per-day study-activity contract, or null
+  /// before learning is wired. When present it feeds the Study dimension's
+  /// cooling-down reading and contributes study sessions to the heat streak
+  /// strip (R-HOME-001).
+  final LearningActivityContract? learningActivity;
+
+  /// The focus feature's exported per-day activity contract, or null before
+  /// focus is wired. When present its logged sessions contribute to the heat
+  /// streak strip (R-HOME-001).
+  final FocusActivityContract? focusActivity;
+
+  /// The fitness feature's exported per-day activity contract, or null before
+  /// fitness is wired. When present it feeds the Fitness dimension's
+  /// cooling-down reading and contributes logged workout sessions to the heat
+  /// streak strip (R-HOME-001, R-FIT-001).
+  final FitnessActivityContract? fitnessActivity;
 
   Future<HomeTodayContent> today({
     required ProfileId profileId,
@@ -55,6 +90,40 @@ final class HomeQueryService {
       currentPlanningDate,
     );
 
+    // One planning-day grid shared by every per-day projection, built from the
+    // caller's planning date and day boundary — never from `DateTime.now()`.
+    final ActivityWindow window = ActivityWindow.endingAt(
+      lastDateIso: currentPlanningDate,
+      lastDayStartUtcMicros: dayStartUtcMicros,
+      dayCount: heatStreakDays,
+    );
+
+    // One query per wired feature over the whole window (never one per day).
+    final DailyActivity taskActivity = await _tasks.dailyActivity(
+      profileId: profileId,
+      window: window,
+      lifeAreaId: lifeAreaId,
+    );
+    final DailyActivity? habitActivity = await habits?.dailyActivity(
+      profileId: profileId,
+      window: window,
+    );
+    final DailyActivity? studyActivity = await learningActivity?.dailyActivity(
+      profileId,
+      window: window,
+      lifeAreaId: lifeAreaId,
+    );
+    final DailyActivity? sessionActivity = await focusActivity?.dailyActivity(
+      profileId,
+      window: window,
+      lifeAreaId: lifeAreaId,
+    );
+    final DailyActivity? workoutActivity = await fitnessActivity?.dailyActivity(
+      profileId,
+      window: window,
+      lifeAreaId: lifeAreaId,
+    );
+
     return HomeTodayContent(
       agenda: agenda,
       progressRings: <HomeProgressRing>[
@@ -64,8 +133,85 @@ final class HomeQueryService {
       habitOccurrences: habitSlots,
       studyRecommendation: await _studyRecommendation(profileId, lifeAreaId),
       focus: await _focusSlot(profileId, lifeAreaId),
+      dimensionActivity: <DimensionActivity>[
+        _activity(HomeDimension.work, taskActivity, currentPlanningDate),
+        _activity(HomeDimension.habits, habitActivity, currentPlanningDate),
+        _activity(HomeDimension.study, studyActivity, currentPlanningDate),
+        // Fitness reads from logged workout sessions when wired, and still
+        // reports unavailable rather than cold when it is not, so the panel
+        // never implies neglected effort that was never measurable
+        // (`UXR-FND-007`).
+        _activity(HomeDimension.fitness, workoutActivity, currentPlanningDate),
+      ],
+      heatStreak: _heatStreak(<DailyActivity?>[
+        taskActivity,
+        habitActivity,
+        studyActivity,
+        sessionActivity,
+        workoutActivity,
+      ]),
     );
   }
+
+  /// Maps a feature's per-day projection onto a dimension's activity reading.
+  ///
+  /// A null [activity] means the dimension has no wired source, which is
+  /// reported as unavailable — never as a cold dimension. "Days since" is
+  /// measured from the last activity date to [currentPlanningDate], so the
+  /// reading is deterministic and never consults a wall clock.
+  DimensionActivity _activity(
+    HomeDimension dimension,
+    DailyActivity? activity,
+    String currentPlanningDate,
+  ) {
+    if (activity == null) {
+      return DimensionActivity.unavailable(dimension);
+    }
+    final String? last = activity.lastActiveDateIso;
+    return DimensionActivity(
+      dimension: dimension,
+      lastActivityDateIso: last,
+      daysSinceLastActivity: last == null
+          ? null
+          : _daysBetween(
+              LocalDate.parse(last),
+              LocalDate.parse(currentPlanningDate),
+            ).clamp(0, 1 << 30),
+    );
+  }
+
+  /// Sums every wired feature's per-day counts into the cross-app strip: tasks
+  /// completed + habit occurrences completed + study, focus, and workout
+  /// sessions logged, day by day. Unwired features simply contribute nothing.
+  HeatStreakWindow _heatStreak(List<DailyActivity?> sources) {
+    DailyActivity? merged;
+    for (final DailyActivity? source in sources) {
+      if (source == null) {
+        continue;
+      }
+      merged = merged == null ? source : merged.mergedWith(source);
+    }
+    if (merged == null) {
+      return const HeatStreakWindow.empty();
+    }
+    final DailyActivity totals = merged;
+    return HeatStreakWindow(
+      days: <HeatStreakDay>[
+        for (int i = 0; i < totals.window.length; i += 1)
+          HeatStreakDay(
+            dateIso: totals.window.days[i].dateIso,
+            forged: totals.counts[i],
+          ),
+      ],
+    );
+  }
+
+  /// Whole days from [from] to [to] on the proleptic-Gregorian calendar.
+  static int _daysBetween(LocalDate from, LocalDate to) => DateTime.utc(
+    to.year,
+    to.month,
+    to.day,
+  ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
 
   /// Resolves the Today active-study recommendation from the learning resume
   /// contract, mapping it onto the forward-compatible slot. Null when learning

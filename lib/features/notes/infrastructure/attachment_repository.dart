@@ -122,6 +122,27 @@ final class AttachmentReadRepository {
     return rows.map(_mapRow).toList(growable: false);
   }
 
+  /// The published attachments of a single note, oldest first. Used by the note
+  /// editor's attachment section to render previews (R-NOTE-006).
+  Future<List<Attachment>> publishedForNote({
+    required String profileId,
+    required String noteId,
+  }) async {
+    final List<AttachmentRow> rows =
+        await (db.select(db.attachments)
+              ..where(
+                (Attachments t) =>
+                    t.profileId.equals(profileId) &
+                    t.noteId.equals(noteId) &
+                    t.state.equals(AttachmentState.published.wire),
+              )
+              ..orderBy(<OrderClauseGenerator<Attachments>>[
+                (Attachments t) => OrderingTerm.asc(t.createdAtUtc),
+              ]))
+            .get();
+    return rows.map(_mapRow).toList(growable: false);
+  }
+
   Future<AttachmentTotals> publishedTotals(String profileId) =>
       _totals(db, profileId);
 }

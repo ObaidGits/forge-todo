@@ -79,7 +79,51 @@ void main() {
     expect(find.text('Restore'), findsOneWidget);
   });
 
-  testWidgets('restore prompts for a passphrase and drives the port', (
+  testWidgets(
+    'restore previews the replace, then prompts passphrase and drives the port',
+    (WidgetTester tester) async {
+      final _FakeRecoveryCenter fake = _FakeRecoveryCenter(samplePoints());
+      await pump(tester, center: fake);
+      await tester.pumpAndSettle();
+
+      // Tapping the point's Restore opens the destructive preview first: it
+      // names the consequences and offers a safe Cancel; nothing is touched.
+      await tester.tap(find.text('Restore'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Replace current data with this backup?'),
+        findsOneWidget,
+      );
+      expect(fake.restoredPoint, isNull);
+
+      // Confirm the replace-restore preview.
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Replace and restore'),
+      );
+      await tester.pumpAndSettle();
+
+      // Only now is the passphrase dialog shown; still nothing restored.
+      expect(find.text('Enter backup passphrase'), findsOneWidget);
+      expect(fake.restoredPoint, isNull);
+
+      await tester.enterText(find.byType(TextField), 'correct horse battery');
+      // Confirm via the dialog's Restore action (scoped to the AlertDialog so
+      // it is not confused with the recovery-point tile's own Restore button).
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(FilledButton, 'Restore'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(fake.restoredPoint?.id, 'backup-a.fbc1');
+      expect(fake.restoredPassphrase, utf8.encode('correct horse battery'));
+      expect(find.textContaining('Restore complete'), findsOneWidget);
+    },
+  );
+
+  testWidgets('cancelling the destructive preview touches nothing', (
     WidgetTester tester,
   ) async {
     final _FakeRecoveryCenter fake = _FakeRecoveryCenter(samplePoints());
@@ -88,25 +132,14 @@ void main() {
 
     await tester.tap(find.text('Restore'));
     await tester.pumpAndSettle();
-
-    // The passphrase dialog is shown; nothing has been restored yet.
-    expect(find.text('Enter backup passphrase'), findsOneWidget);
-    expect(fake.restoredPoint, isNull);
-
-    await tester.enterText(find.byType(TextField), 'correct horse battery');
-    // Confirm via the dialog's Restore action (scoped to the AlertDialog so it
-    // is not confused with the recovery-point tile's own Restore button).
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.widgetWithText(FilledButton, 'Restore'),
-      ),
-    );
+    // The preview is shown; cancelling it never prompts for a passphrase and
+    // never touches any data.
+    expect(find.text('Replace current data with this backup?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
     await tester.pumpAndSettle();
 
-    expect(fake.restoredPoint?.id, 'backup-a.fbc1');
-    expect(fake.restoredPassphrase, utf8.encode('correct horse battery'));
-    expect(find.textContaining('Restore complete'), findsOneWidget);
+    expect(find.text('Enter backup passphrase'), findsNothing);
+    expect(fake.restoredPoint, isNull);
   });
 
   testWidgets('cancelling the passphrase prompt touches nothing', (
@@ -117,6 +150,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Restore'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Replace and restore'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
     await tester.pumpAndSettle();

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/core/domain/id.dart';
+import 'package:forge/core/ui/forge_theme.dart';
 import 'package:forge/features/focus/application/focus_session_read_contract.dart';
 import 'package:forge/features/focus/presentation/focus_providers.dart';
 import 'package:forge/features/focus/presentation/focus_session_screen.dart';
@@ -11,6 +12,7 @@ import 'package:forge/l10n/generated/app_localizations.dart';
 /// (R-FOCUS-002, R-FOCUS-003, NFR-A11Y-001/003).
 void main() {
   MaterialApp app(String sessionId) => MaterialApp(
+    theme: ForgeTheme.light(),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(body: FocusSessionScreen(sessionId: sessionId)),

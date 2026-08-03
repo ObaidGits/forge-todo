@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forge/app/capture/global_capture_shortcut_providers.dart';
 import 'package:forge/app/navigation/forge_destination.dart';
 import 'package:forge/app/navigation/forge_scaffold.dart';
+import 'package:forge/app/routing/canonical_route.dart';
+import 'package:forge/app/routing/saved_filter_task_list_screen.dart';
 import 'package:forge/app/routing/uri_policy.dart';
 import 'package:forge/core/ui/forge_error.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
+import 'package:forge/core/ui/reachability_slots.dart';
 import 'package:forge/features/areas/presentation/life_area_management_screen.dart';
 import 'package:forge/features/backup/presentation/recovery_center_page.dart';
 import 'package:forge/features/fitness/presentation/fitness_screen.dart';
@@ -17,19 +22,30 @@ import 'package:forge/features/goals/presentation/roadmap_outline_screen.dart';
 import 'package:forge/features/habits/presentation/habit_detail_screen.dart';
 import 'package:forge/features/habits/presentation/habit_list_screen.dart';
 import 'package:forge/features/home/presentation/today_screen.dart';
+import 'package:forge/features/insights/presentation/dashboard_screen.dart';
 import 'package:forge/features/insights/presentation/insights_screen.dart';
 import 'package:forge/features/learning/presentation/learning_item_screen.dart';
 import 'package:forge/features/learning/presentation/learning_list_screen.dart';
 import 'package:forge/features/learning/presentation/learning_resource_screen.dart';
+import 'package:forge/features/notes/presentation/backlinks_panel.dart';
 import 'package:forge/features/notes/presentation/note_editor_screen.dart';
 import 'package:forge/features/notes/presentation/note_list_screen.dart';
+import 'package:forge/features/notifications/domain/reminder.dart';
+import 'package:forge/features/notifications/presentation/notification_settings_screen.dart';
+import 'package:forge/features/notifications/presentation/reminder_list_section.dart';
+import 'package:forge/features/notifications/presentation/reminder_providers.dart';
+import 'package:forge/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:forge/features/planner/presentation/planner_screen.dart';
 import 'package:forge/features/planner/presentation/planning_period_screen.dart';
 import 'package:forge/features/search/presentation/search_screen.dart';
+import 'package:forge/features/security/presentation/app_lock_settings_tile.dart';
+import 'package:forge/features/security/presentation/pin_change_screen.dart';
+import 'package:forge/features/security/presentation/pin_providers.dart';
+import 'package:forge/features/security/presentation/pin_set_screen.dart';
 import 'package:forge/features/settings/presentation/settings_screen.dart';
 import 'package:forge/features/sync/presentation/account_sync_screen.dart';
+import 'package:forge/features/sync/presentation/account_sync_settings_tile.dart';
 import 'package:forge/features/tasks/application/task_views.dart';
-import 'package:forge/features/tasks/presentation/saved_filter_task_list_screen.dart';
 import 'package:forge/features/tasks/presentation/task_detail_screen.dart';
 import 'package:forge/features/tasks/presentation/task_list_screen.dart';
 import 'package:go_router/go_router.dart';
@@ -46,20 +62,41 @@ GoRouter createForgeRouter({
     initialLocation: initialLocation,
     restorationScopeId: 'forgeRouter',
     routes: <RouteBase>[
+      // The retained first-run/onboarding flow is a global, single focused step
+      // flow — never multi-pane (design feature-composition matrix) — so it sits
+      // outside the navigation ShellRoute rather than inside a shell tab
+      // (`UXR-SCR-010`).
+      GoRoute(
+        path: '/onboarding',
+        name: 'onboarding',
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            MaterialPage<void>(
+              key: state.pageKey,
+              restorationId: 'route-onboarding',
+              child: const OnboardingScreen(),
+            ),
+      ),
       ShellRoute(
         restorationScopeId: 'forgeShell',
         builder: (BuildContext context, GoRouterState state, Widget child) =>
-            ForgeScaffold(
-              onQuickCapture: onQuickCapture,
-              onRequestQuit: onRequestQuit,
-              showMenuBar: showMenuBar,
-              child: child,
+            Consumer(
+              builder: (BuildContext context, WidgetRef ref, Widget? _) =>
+                  ForgeScaffold(
+                    onQuickCapture: onQuickCapture,
+                    onRequestQuit: onRequestQuit,
+                    showMenuBar: showMenuBar,
+                    // The resolved capture shortcut drives the shell key
+                    // binding and the help dialog (`UXR-CAP-011`); when
+                    // "Not assigned" no capture chord is bound but the app-bar,
+                    // menu, palette, and FAB paths remain.
+                    captureShortcut: ref.watch(globalCaptureShortcutProvider),
+                    child: child,
+                  ),
             ),
         routes: <RouteBase>[
           _route(
             '/today',
             'today',
-            ForgeDestination.today,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const TodayScreen(),
@@ -67,7 +104,6 @@ GoRouter createForgeRouter({
           _route(
             '/tasks',
             'tasks',
-            ForgeDestination.tasks,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const TaskListScreen(initialView: TaskListView.today),
@@ -75,7 +111,6 @@ GoRouter createForgeRouter({
           _route(
             '/tasks/today',
             'tasksToday',
-            ForgeDestination.tasks,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const TaskListScreen(initialView: TaskListView.today),
@@ -83,7 +118,6 @@ GoRouter createForgeRouter({
           _route(
             '/tasks/upcoming',
             'tasksUpcoming',
-            ForgeDestination.tasks,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const TaskListScreen(initialView: TaskListView.upcoming),
@@ -91,7 +125,6 @@ GoRouter createForgeRouter({
           _route(
             '/tasks/completed',
             'tasksCompleted',
-            ForgeDestination.tasks,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const TaskListScreen(initialView: TaskListView.completed),
@@ -99,7 +132,6 @@ GoRouter createForgeRouter({
           _route(
             '/tasks/filter/:filterId',
             'taskFilter',
-            ForgeDestination.tasks,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 SavedFilterTaskListScreen(
@@ -109,15 +141,23 @@ GoRouter createForgeRouter({
           _route(
             '/tasks/:taskId',
             'taskDetail',
-            ForgeDestination.tasks,
             policy,
             content: (BuildContext context, GoRouterState state) =>
-                TaskDetailScreen(taskId: state.pathParameters['taskId'] ?? ''),
+                TaskDetailScreen(
+                  taskId: state.pathParameters['taskId'] ?? '',
+                  remindersSlot: _remindersSlot(
+                    ReminderOwnerType.task,
+                    const <ReminderCategory>[
+                      ReminderCategory.task,
+                      ReminderCategory.deadline,
+                    ],
+                  ),
+                  backlinksSlot: _backlinksSlot(CanonicalEntityType.task),
+                ),
           ),
           _route(
             '/goals',
             'goals',
-            ForgeDestination.goals,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const GoalListScreen(),
@@ -125,15 +165,16 @@ GoRouter createForgeRouter({
           _route(
             '/goals/:goalId',
             'goalDetail',
-            ForgeDestination.goals,
             policy,
             content: (BuildContext context, GoRouterState state) =>
-                GoalDetailScreen(goalId: state.pathParameters['goalId'] ?? ''),
+                GoalDetailScreen(
+                  goalId: state.pathParameters['goalId'] ?? '',
+                  backlinksSlot: _backlinksSlot(CanonicalEntityType.goal),
+                ),
           ),
           _route(
             '/goals/:goalId/roadmap',
             'roadmap',
-            ForgeDestination.goals,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 RoadmapOutlineScreen(
@@ -143,7 +184,6 @@ GoRouter createForgeRouter({
           _route(
             '/learn',
             'learn',
-            ForgeDestination.learn,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const LearningListScreen(),
@@ -151,17 +191,22 @@ GoRouter createForgeRouter({
           _route(
             '/learn/:resourceId',
             'learningResource',
-            ForgeDestination.learn,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 LearningResourceScreen(
                   resourceId: state.pathParameters['resourceId'] ?? '',
+                  remindersSlot: _remindersSlot(
+                    ReminderOwnerType.study,
+                    const <ReminderCategory>[ReminderCategory.study],
+                  ),
+                  backlinksSlot: _backlinksSlot(
+                    CanonicalEntityType.learningResource,
+                  ),
                 ),
           ),
           _route(
             '/learn/:resourceId/item/:itemId',
             'learningItem',
-            ForgeDestination.learn,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 LearningItemScreen(
@@ -172,7 +217,6 @@ GoRouter createForgeRouter({
           _route(
             '/habits',
             'habits',
-            ForgeDestination.habits,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const HabitListScreen(),
@@ -180,17 +224,20 @@ GoRouter createForgeRouter({
           _route(
             '/habits/:habitId',
             'habitDetail',
-            ForgeDestination.habits,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 HabitDetailScreen(
                   habitId: state.pathParameters['habitId'] ?? '',
+                  remindersSlot: _remindersSlot(
+                    ReminderOwnerType.habit,
+                    const <ReminderCategory>[ReminderCategory.habit],
+                  ),
+                  backlinksSlot: _backlinksSlot(CanonicalEntityType.habit),
                 ),
           ),
           _route(
             '/notes',
             'notes',
-            ForgeDestination.notes,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const NoteListScreen(),
@@ -198,7 +245,6 @@ GoRouter createForgeRouter({
           _route(
             '/notes/:noteId',
             'noteDetail',
-            ForgeDestination.notes,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 NoteEditorScreen(noteId: state.pathParameters['noteId'] ?? ''),
@@ -206,7 +252,6 @@ GoRouter createForgeRouter({
           _route(
             '/planner',
             'planner',
-            ForgeDestination.planner,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const PlannerScreen(),
@@ -218,7 +263,6 @@ GoRouter createForgeRouter({
           _route(
             '/planner/:planningPeriodId',
             'planningPeriod',
-            ForgeDestination.planner,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 PlanningPeriodScreen(
@@ -228,7 +272,6 @@ GoRouter createForgeRouter({
           _route(
             '/focus',
             'focus',
-            ForgeDestination.focus,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const FocusScreen(),
@@ -236,7 +279,6 @@ GoRouter createForgeRouter({
           _route(
             '/focus/:sessionId',
             'focusSession',
-            ForgeDestination.focus,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 FocusSessionScreen(
@@ -246,7 +288,6 @@ GoRouter createForgeRouter({
           _route(
             '/fitness',
             'fitness',
-            ForgeDestination.settings,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const FitnessScreen(),
@@ -258,11 +299,15 @@ GoRouter createForgeRouter({
           _route(
             '/fitness/:workoutId',
             'workout',
-            ForgeDestination.settings,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 FitnessWorkoutScreen(
                   workoutId: state.pathParameters['workoutId'] ?? '',
+                  remindersSlot: _remindersSlot(
+                    ReminderOwnerType.workout,
+                    const <ReminderCategory>[ReminderCategory.workout],
+                  ),
+                  backlinksSlot: _backlinksSlot(CanonicalEntityType.workout),
                 ),
           ),
           // Insights has no navigation-rail tab; it is reached from the
@@ -271,10 +316,20 @@ GoRouter createForgeRouter({
           _route(
             '/insights',
             'insights',
-            ForgeDestination.settings,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const InsightsScreen(),
+          ),
+          // The Dashboard has no navigation-rail tab; it is reached from the
+          // Settings hub and Today like Insights, so it highlights the Settings
+          // destination (R-INSIGHT-006; ux-design nav map). It aggregates
+          // derived goal progress with the period metrics; no composite score.
+          _route(
+            '/dashboard',
+            'dashboard',
+            policy,
+            content: (BuildContext context, GoRouterState state) =>
+                const DashboardScreen(),
           ),
           // The Recovery Center has no navigation-rail tab; it is reached from
           // the Settings hub like Fitness/Insights, so it highlights the
@@ -284,7 +339,6 @@ GoRouter createForgeRouter({
           _route(
             '/recovery',
             'recovery',
-            ForgeDestination.settings,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const RecoveryCenterPage(),
@@ -295,7 +349,6 @@ GoRouter createForgeRouter({
           _route(
             '/account-sync',
             'accountSync',
-            ForgeDestination.settings,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const AccountSyncScreen(),
@@ -303,7 +356,6 @@ GoRouter createForgeRouter({
           _route(
             '/search',
             'search',
-            ForgeDestination.today,
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const SearchScreen(),
@@ -311,20 +363,27 @@ GoRouter createForgeRouter({
           _route(
             '/settings',
             'settings',
-            ForgeDestination.settings,
             policy,
             content: (BuildContext context, GoRouterState state) =>
-                const SettingsScreen(),
+                const SettingsScreen(
+                  appLockTile: AppLockSettingsTile(),
+                  accountSyncTile: AccountSyncSettingsTile(),
+                ),
           ),
           _route(
             '/settings/:section',
             'settingsSection',
-            ForgeDestination.settings,
             policy,
             content: (BuildContext context, GoRouterState state) =>
-                state.pathParameters['section'] == 'areas'
-                ? const LifeAreaManagementScreen()
-                : const SettingsScreen(),
+                switch (state.pathParameters['section']) {
+                  'areas' => const LifeAreaManagementScreen(),
+                  'notifications' => const NotificationSettingsScreen(),
+                  'app-lock' => const _AppLockRoute(),
+                  _ => const SettingsScreen(
+                    appLockTile: AppLockSettingsTile(),
+                    accountSyncTile: AccountSyncSettingsTile(),
+                  ),
+                },
           ),
         ],
       ),
@@ -339,13 +398,37 @@ GoRouter createForgeRouter({
   );
 }
 
+/// Builds the reminders reachability slot a detail screen renders with its
+/// resolved owner id (R-NOTIFY-001). The router is the single composition seam
+/// that binds a feature screen to the notifications feature's UI, so screens
+/// never import another feature's presentation (design.md §4/§17).
+ReminderEntrySlotBuilder _remindersSlot(
+  ReminderOwnerType ownerType,
+  List<ReminderCategory> allowedCategories,
+) {
+  return (String ownerId) => RemindersEntryButton(
+    owner: ReminderOwnerRef(ownerType: ownerType, ownerId: ownerId),
+    allowedCategories: allowedCategories,
+  );
+}
+
+/// Builds the note-backlinks slot a detail screen renders with its resolved
+/// entity id (R-NOTE-002), bound here to the notes feature's panel.
+BacklinksSlotBuilder _backlinksSlot(String targetType) {
+  return (String targetId) =>
+      BacklinksPanel(targetType: targetType, targetId: targetId);
+}
+
 GoRoute _route(
   String path,
   String name,
-  ForgeDestination destination,
   UriPolicy policy, {
   Widget Function(BuildContext context, GoRouterState state)? content,
 }) {
+  // The restoration id and placeholder destination derive from the single
+  // authoritative route→destination map (`UXR-IA-003`), so the router no longer
+  // carries its own per-route destination tag that could drift from the shell.
+  final ForgeDestination destination = ForgeDestination.forLocation(path);
   return GoRoute(
     path: path,
     name: name,
@@ -370,6 +453,18 @@ GoRoute _route(
       );
     },
   );
+}
+
+/// The app-lock (PIN) management route (R-SEC-006). Chooses the set or change
+/// surface based on whether a PIN is already configured on the vault.
+final class _AppLockRoute extends ConsumerWidget {
+  const _AppLockRoute();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PinLockState lock = ref.watch(pinLockControllerProvider);
+    return lock.isConfigured ? const PinChangeScreen() : const PinSetScreen();
+  }
 }
 
 final class _RoutePlaceholder extends StatelessWidget {

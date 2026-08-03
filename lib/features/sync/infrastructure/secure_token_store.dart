@@ -17,13 +17,17 @@
 /// two usable refresh tokens).
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:forge/features/sync/application/auth/auth_ports.dart';
 import 'package:forge/features/sync/domain/auth/auth_secret.dart';
 import 'package:forge/features/sync/domain/auth/auth_tokens.dart';
 import 'package:forge/features/sync/domain/auth/oauth_flow.dart';
+import 'package:forge/features/sync/domain/auth/pkce.dart';
 
 /// Shared JSON (de)serialization for [AuthTokens].
 abstract final class AuthTokensCodec {
@@ -159,4 +163,185 @@ final class FileBackedSecureTokenStore implements SecureTokenStore {
   Future<void> recordConsumedReceipt(String receiptId) async {
     _consumed.add(receiptId);
   }
+}
+
+/// Persists the complete OAuth session state in the operating-system secret
+/// store. Each JSON document is one secure-storage value, making token swaps
+/// atomic from the Dart process's perspective; writes are serialized for CAS.
+final class FlutterSecureTokenStore implements SecureTokenStore {
+  FlutterSecureTokenStore({FlutterSecureStorage? storage})
+    : _storage = storage ?? const FlutterSecureStorage();
+
+  static const String _tokensKey = 'forge.sync.auth.tokens.v1';
+  static const String _pendingKey = 'forge.sync.auth.pending.v1';
+  static const String _receiptsKey = 'forge.sync.auth.receipts.v1';
+  static const int _maxReceipts = 64;
+
+  final FlutterSecureStorage _storage;
+  Future<void> _writeTail = Future<void>.value();
+
+  Future<T> _serialized<T>(Future<T> Function() operation) {
+    final Future<void> previous = _writeTail;
+    final Completer<void> released = Completer<void>();
+    _writeTail = released.future;
+    return () async {
+      await previous;
+      try {
+        return await operation();
+      } finally {
+        released.complete();
+      }
+    }();
+  }
+
+  /// Whether the OS secret store could not be reached on the last read.
+  ///
+  /// Exposed so the surface can say "sign in again because this desktop has no
+  /// usable keyring" rather than the indistinguishable "you are signed out".
+  bool get secretStoreUnavailable => _secretStoreUnavailable;
+  bool _secretStoreUnavailable = false;
+
+  Future<Map<String, Object?>?> _readJson(String key) async {
+    final String? value;
+    try {
+      value = await _storage.read(key: key);
+      _secretStoreUnavailable = false;
+    } on PlatformException {
+      // An unreachable OS secret store degrades to "no stored session", which
+      // presents as signed out and prompts a fresh sign-in.
+      //
+      // This is safe *here specifically* because OAuth tokens are re-obtainable:
+      // nothing is lost by asking the user to sign in again. It is the opposite of
+      // the rule for the database key, where `SecureKeyStore` must fail closed and
+      // never treat "unavailable" as "absent" — mistaking one for the other there
+      // risks minting a replacement key over existing ciphertext.
+      //
+      // Measured, not hypothetical: on a GNOME/Wayland desktop with libsecret
+      // present, the keyring daemon running and the login collection unlocked,
+      // `flutter_secure_storage` still returns `KeyringLocked` to the app while
+      // `secret-tool` succeeds from a shell. Without this catch, `restore()` threw
+      // during bootstrap, so a Supabase-configured build would not start at all on
+      // such a desktop.
+      // No log line here on purpose: the flag is the actionable signal and is
+      // testable, whereas a log would add a diagnostics dependency to a store that
+      // otherwise needs none. `error.code` is deliberately not surfaced further —
+      // the plugin collapses three distinct failures into `KeyringLocked`, so it
+      // would imply a precision the platform does not give.
+      _secretStoreUnavailable = true;
+      return null;
+    }
+    if (value == null) {
+      return null;
+    }
+    final Object? decoded = jsonDecode(value);
+    if (decoded is! Map) {
+      throw const FormatException('Secure auth record is not an object.');
+    }
+    return decoded.map(
+      (Object? key, Object? value) =>
+          MapEntry<String, Object?>(key.toString(), value),
+    );
+  }
+
+  @override
+  Future<AuthTokens?> readTokens() async {
+    final Map<String, Object?>? json = await _readJson(_tokensKey);
+    return json == null ? null : AuthTokensCodec.decode(json);
+  }
+
+  @override
+  Future<bool> compareAndSwapTokens({
+    required int expectedGeneration,
+    required AuthTokens? next,
+  }) => _serialized<bool>(() async {
+    final AuthTokens? current = await readTokens();
+    final int generation =
+        current?.rotationGeneration ?? kNoStoredTokensGeneration;
+    if (generation != expectedGeneration) {
+      return false;
+    }
+    if (next == null) {
+      await _storage.delete(key: _tokensKey);
+    } else {
+      await _storage.write(
+        key: _tokensKey,
+        value: jsonEncode(AuthTokensCodec.encode(next)),
+      );
+    }
+    return true;
+  });
+
+  @override
+  Future<PendingAuthorization?> readPendingAuthorization() async {
+    final Map<String, Object?>? json = await _readJson(_pendingKey);
+    if (json == null) {
+      return null;
+    }
+    final String method = json['code_challenge_method'] as String;
+    return PendingAuthorization(
+      requestId: json['request_id'] as String,
+      pkce: PkcePair(
+        verifier: CodeVerifier(json['code_verifier'] as String),
+        challenge: CodeChallenge(
+          json['code_challenge'] as String,
+          PkceChallengeMethod.values.singleWhere(
+            (PkceChallengeMethod value) => value.wireName == method,
+          ),
+        ),
+      ),
+      state: OAuthState(SecretString(json['state'] as String)),
+      nonce: OAuthNonce(SecretString(json['nonce'] as String)),
+      redirectUri: json['redirect_uri'] as String,
+      createdAtUtcMicros: (json['created_at_utc_micros'] as num).toInt(),
+      isReauthentication: json['is_reauthentication'] as bool? ?? false,
+    );
+  }
+
+  @override
+  Future<void> writePendingAuthorization(PendingAuthorization? pending) =>
+      _serialized<void>(() async {
+        if (pending == null) {
+          await _storage.delete(key: _pendingKey);
+          return;
+        }
+        await _storage.write(
+          key: _pendingKey,
+          value: jsonEncode(<String, Object?>{
+            'request_id': pending.requestId,
+            'code_verifier': pending.pkce.verifier.value,
+            'code_challenge': pending.pkce.challenge.value,
+            'code_challenge_method': pending.pkce.challenge.method.wireName,
+            'state': pending.state.value.reveal(),
+            'nonce': pending.nonce.value.reveal(),
+            'redirect_uri': pending.redirectUri,
+            'created_at_utc_micros': pending.createdAtUtcMicros,
+            'is_reauthentication': pending.isReauthentication,
+          }),
+        );
+      });
+
+  @override
+  Future<Set<String>> readConsumedReceipts() async {
+    final Map<String, Object?>? json = await _readJson(_receiptsKey);
+    final Object? values = json?['ids'];
+    if (values is! List) {
+      return <String>{};
+    }
+    return values.whereType<String>().toSet();
+  }
+
+  @override
+  Future<void> recordConsumedReceipt(String receiptId) =>
+      _serialized<void>(() async {
+        final Set<String> receipts = await readConsumedReceipts();
+        receipts.remove(receiptId);
+        final List<String> bounded = <String>[...receipts, receiptId];
+        if (bounded.length > _maxReceipts) {
+          bounded.removeRange(0, bounded.length - _maxReceipts);
+        }
+        await _storage.write(
+          key: _receiptsKey,
+          value: jsonEncode(<String, Object?>{'ids': bounded}),
+        );
+      });
 }

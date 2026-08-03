@@ -1,5 +1,12 @@
 import 'package:forge/core/domain/id.dart';
 
+/// The debounce window the link-target picker waits after the last keystroke
+/// before dispatching a candidate search (R-NOTE-002). It is an interaction
+/// timing value (how eagerly the picker queries), not a Foundry motion token,
+/// so it lives here in the notes domain and the presentation layer references
+/// it rather than inlining a raw `Duration` literal (`UXR-TKN-001`).
+const Duration kNoteLinkSearchDebounce = Duration(milliseconds: 250);
+
 /// The stable relation name stored in `entity_links.relation` for a note that
 /// references another domain entity (R-NOTE-002).
 const String noteEntityRelation = 'note_reference';

@@ -1,3 +1,4 @@
+import 'package:forge/core/application/daily_activity.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/features/tasks/application/task_detail.dart';
 import 'package:forge/features/tasks/application/task_views.dart';
@@ -116,6 +117,23 @@ abstract interface class TaskQueryService {
     String? currentPlanningDate,
     int? dayStartUtcMicros,
     int? nowUtcMicros,
+  });
+
+  /// The per-day forged activity for [profileId] over [window]: one count per
+  /// window day of the tasks **completed** within that day, plus the most
+  /// recent completion date at or before the window's end (R-HOME-001).
+  ///
+  /// Completion instants are bucketed onto the planning-day grid the caller
+  /// supplies in [window], so this read never consults a clock or a timezone
+  /// database. [DailyActivity.lastActiveDateIso] looks back without bound: it is
+  /// null only when the profile has never completed a task, which is a
+  /// different statement from "no completions for N days" and MUST NOT be
+  /// conflated with it. Implementations run one query over the whole window
+  /// rather than one query per day.
+  Future<DailyActivity> dailyActivity({
+    required ProfileId profileId,
+    required ActivityWindow window,
+    LifeAreaId? lifeAreaId,
   });
 
   /// Returns the full detail projection for [taskId], or null when it does not

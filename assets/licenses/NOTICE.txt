@@ -5,6 +5,25 @@ ee80f08bbf97172ec030b8751ceab557177a34a6), licensed under the BSD 3-Clause
 license. License texts for Flutter framework and package components are also
 available through Flutter's in-application LicensePage at runtime.
 
+This application bundles a deterministic subset of the Google "Material Symbols"
+icon variable font (family MaterialSymbolsOutlined,
+assets/fonts/material_symbols/MaterialSymbolsOutlined.ttf), licensed under the
+Apache License, Version 2.0 (Copyright Google LLC). It is generated from
+google/material-design-icons at revision
+bdccbf5f1ac3b7da212179250499b9376091e93c. The verbatim upstream license text
+ships next to the binary in assets/fonts/material_symbols/OFL-Apache-2.0.txt;
+the pinned source, revision, glyph subset, and SHA-256 pins are recorded in
+assets/fonts/material_symbols/manifest.json.
+
+This application bundles the Google "Oswald" variable font, used as the display
+/ heading typeface only, licensed under the SIL Open Font License, Version 1.1
+(Copyright 2016 The Oswald Project Authors,
+https://github.com/googlefonts/OswaldFont). The full license text ships next to
+the binary in assets/fonts/oswald/OFL.txt; the upstream source is the
+google/fonts repository (ofl/oswald/Oswald[wght].ttf).
+
 Corresponding source and build instructions:
 https://github.com/flutter/flutter/tree/ee80f08bbf97172ec030b8751ceab557177a34a6
+https://github.com/google/material-design-icons
+https://github.com/google/fonts/tree/main/ofl/oswald
 https://github.com/forge-productivity/forge

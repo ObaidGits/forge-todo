@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/core/domain/result.dart';
+import 'package:forge/core/ui/forge_empty_state.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/areas/application/life_area_query_service.dart';
@@ -103,7 +104,19 @@ class _LifeAreaManagementScreenState
         : all.where((LifeAreaSummary a) => !a.isArchived).toList();
     final bool hasArchived = all.any((LifeAreaSummary a) => a.isArchived);
     if (visible.isEmpty && !hasArchived) {
-      return _EmptyView(message: l10n.areasEmpty);
+      // An empty surface as a prompt to act (`E3`): it names the surface, says
+      // what Life Areas are for, and offers the one action that fills it — the
+      // same create dialog the header's add control already opens.
+      return ForgeEmptyState(
+        eyebrow: l10n.areasListLabel,
+        title: l10n.areasEmptyTitle,
+        body: l10n.areasEmpty,
+        action: FilledButton.icon(
+          onPressed: () => unawaited(_openCreateDialog(context, l10n)),
+          icon: const Icon(Icons.add),
+          label: Text(l10n.areaAdd),
+        ),
+      );
     }
     return FocusTraversalGroup(
       child: Semantics(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forge/core/ui/forge_empty_state.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/habits/application/habit_query_service.dart';
@@ -77,7 +78,16 @@ final class HabitListScreen extends ConsumerWidget {
       return _EmptyView(message: l10n.habitsUnavailable);
     }
     if (list.isEmpty) {
-      return _EmptyView(message: l10n.habitsTodayEmpty);
+      // An empty checklist is an unlit forge, not a scolding (`E3`,
+      // R-HABIT-006): it names the surface, says what it is for, and states the
+      // one thing that fills it. Copy stays neutral — no praise, no failure
+      // framing — and there is no create path on this route, so it offers no
+      // competing action.
+      return ForgeEmptyState(
+        eyebrow: l10n.navHabits,
+        title: l10n.habitsTodayEmptyTitle,
+        body: l10n.habitsTodayEmpty,
+      );
     }
     return FocusTraversalGroup(
       child: Semantics(

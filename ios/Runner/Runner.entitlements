@@ -6,9 +6,14 @@
 	     WidgetKit extension reads (R-WIDGET-002). Wiring CODE_SIGN_ENTITLEMENTS
 	     to this file for the Runner target is a manual Xcode step
 	     (MANUAL-WIDGET-IOS-APPGROUP). -->
+	<!-- The share App Group (task 14.7, R-SEARCH-004) lets the iOS Share
+	     Extension hand a shared text/URL payload to the host app through
+	     `package:receive_sharing_intent`. Enabling this group on the Runner
+	     target is a manual Xcode step (MANUAL-SHARE-IOS-APPGROUP). -->
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>group.app.forge.forge.widgets</string>
+		<string>group.app.forge.forge.share</string>
 	</array>
 </dict>
 </plist>

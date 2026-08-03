@@ -11,6 +11,7 @@ import 'package:forge/core/domain/result.dart';
 import 'package:forge/core/ui/range_selection.dart';
 import 'package:forge/features/tasks/application/recurrence_command_service.dart';
 import 'package:forge/features/tasks/application/task_command_service.dart';
+import 'package:forge/features/tasks/application/task_commands.dart';
 import 'package:forge/features/tasks/application/task_detail.dart';
 import 'package:forge/features/tasks/application/task_query_service.dart';
 import 'package:forge/features/tasks/application/task_views.dart';
@@ -389,6 +390,38 @@ final class TaskActionsController extends Notifier<TaskFeedback> {
       taskId: TaskId(taskId),
     );
     _afterMutation(result);
+    return result;
+  }
+
+  /// Reorders [taskId] under manual ordering by generating a new stable rank
+  /// between the [beforeRank]/[afterRank] neighbours it is placed between
+  /// (R-TASK-003, `UXR-SCR-002`). A null neighbour means the task moves to the
+  /// start (null [beforeRank]) or the end (null [afterRank]) of its siblings.
+  ///
+  /// Reorder is not a selection action and is trivially reversible by moving
+  /// the task back, so it neither clears the selection nor offers an Undo
+  /// notice; only a failure is surfaced near the command.
+  Future<Result<CommittedCommandResult>> reorder({
+    required String taskId,
+    String? beforeRank,
+    String? afterRank,
+  }) async {
+    if (_requireWired() != null) {
+      return const Failed<CommittedCommandResult>(_unavailableFailure);
+    }
+    final Result<CommittedCommandResult> result = await _commands!.move(
+      commandId: _id(),
+      profileId: _profile!,
+      taskId: TaskId(taskId),
+      input: MoveTaskInput(beforeRank: beforeRank, afterRank: afterRank),
+    );
+    switch (result) {
+      case Success<CommittedCommandResult>():
+        _refresh();
+        state = const TaskFeedbackNone();
+      case Failed<CommittedCommandResult>(failure: final Failure failure):
+        state = TaskFeedbackError(failure);
+    }
     return result;
   }
 

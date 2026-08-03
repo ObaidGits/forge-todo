@@ -85,6 +85,27 @@ final class ReconciliationOutcome {
   List<ReminderDiagnostic> get diagnostics => report.diagnostics;
 }
 
+/// A reminder whose resolved fire instant is at or before now, surfaced in the
+/// in-app due list on platforms with no OS-notification transport (Windows;
+/// design §17, R-NOTIFY-003). Value-equal for stable list rendering and tests.
+final class DueReminder {
+  const DueReminder({required this.reminder, required this.dueAtUtc});
+
+  final Reminder reminder;
+
+  /// The absolute instant (UTC micros) the reminder became due.
+  final int dueAtUtc;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DueReminder &&
+      other.reminder.id == reminder.id &&
+      other.dueAtUtc == dueAtUtc;
+
+  @override
+  int get hashCode => Object.hash(reminder.id, dueAtUtc);
+}
+
 /// The outcome of a contextual permission request (R-NOTIFY-002).
 final class PermissionOutcome {
   const PermissionOutcome({
@@ -188,6 +209,42 @@ final class ReminderService {
       resolvedCount: resolved.length,
       trigger: trigger,
     );
+  }
+
+  /// The enabled reminders that are currently due (resolved fire instant at or
+  /// before now), ordered by due time then id. Backs the in-app due list used
+  /// on platforms with no OS-notification transport (Windows; design §17,
+  /// R-NOTIFY-003). Reads run against the active local generation, so the list
+  /// is derived entirely from committed, encrypted-store state and is always
+  /// available offline (R-GEN-001). Category-disabled and unresolvable
+  /// reminders are excluded, matching what reconciliation would deliver.
+  Future<List<DueReminder>> dueReminders(String profileId) async {
+    final NotificationSettings settings = await settingsStore.load(profileId);
+    final List<Reminder> reminders = await reads.enabledReminders(profileId);
+    final int nowUtc = clock.utcNow().microsecondsSinceEpoch;
+
+    final List<DueReminder> due = <DueReminder>[];
+    for (final Reminder reminder in reminders) {
+      if (!settings.isCategoryEnabled(reminder.category)) {
+        continue;
+      }
+      final int? fireAtUtc = await _resolveFireAtUtc(
+        profileId,
+        reminder,
+        settings,
+      );
+      if (fireAtUtc == null || fireAtUtc > nowUtc) {
+        continue;
+      }
+      due.add(DueReminder(reminder: reminder, dueAtUtc: fireAtUtc));
+    }
+    due.sort((DueReminder a, DueReminder b) {
+      final int byTime = a.dueAtUtc.compareTo(b.dueAtUtc);
+      return byTime != 0
+          ? byTime
+          : a.reminder.id.value.compareTo(b.reminder.id.value);
+    });
+    return due;
   }
 
   /// Contextually requests notification permission after the user creates or

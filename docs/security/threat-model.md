@@ -1,6 +1,6 @@
 # Threat model summary
 
-The normative threat model is `.kiro/specs/forge/delivery.md` section 8. This summary is a repository navigation artifact, not a waiver or replacement.
+The normative threat model is section 8 of the product specification's delivery document, which is maintained outside this repository. This summary is a repository navigation artifact, not a waiver or replacement.
 
 Forge protects against loss or theft of a locked device, backup tampering, cross-owner sync access, replay, supply-chain compromise, log leakage, unsafe files and links, spoofed intents, and partial migration/restore. Required controls include encrypted local storage, fail-closed key release, authenticated bounded backups, ownership checks, idempotent receipts, exact dependency pins, redaction, staged file handling, centralized URI policy, and verified generation switching.
 

@@ -47,6 +47,16 @@ final class GoTrueSession {
 
   /// The account fingerprint used by the auth state machine to detect swaps.
   AccountFingerprint get accountFingerprint => AccountFingerprint(userId);
+
+  OAuthTokenResponse toOAuthTokenResponse({String idTokenNonce = ''}) =>
+      OAuthTokenResponse(
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+        tokenType: tokenType,
+        expiresIn: expiresIn,
+        idTokenNonce: idTokenNonce,
+        accountFingerprint: accountFingerprint,
+      );
 }
 
 /// The GoTrue REST adapter.
@@ -178,10 +188,10 @@ final class GoTrueAuthClient implements OAuthGateway {
       ),
       tokenType: (json['token_type'] as String?) ?? 'bearer',
       expiresIn: Duration(seconds: _asInt(json['expires_in'], 'expires_in')),
-      // Email/password sessions carry no ID-token nonce; the account
-      // fingerprint is the stable subject. Redirect providers that issue a
-      // nonce populate the claim the state machine verifies.
-      idTokenNonce: (json['nonce'] as String?) ?? '',
+      // Supabase's hosted OAuth response does not expose Google's ID-token
+      // nonce. GoTrue verifies that provider-facing nonce; Forge binds the app
+      // callback independently with a one-use authorization code and PKCE.
+      idTokenNonce: '',
       accountFingerprint: AccountFingerprint(userId),
     );
   }
@@ -196,18 +206,25 @@ final class GoTrueAuthClient implements OAuthGateway {
   }) async {
     final http.Response response;
     try {
-      response = await _client.post(
-        uri,
-        headers: <String, String>{
-          'apikey': _anonKey,
-          'Content-Type': 'application/json',
-          if (accessToken != null) 'Authorization': 'Bearer $accessToken',
-        },
-        body: jsonEncode(body),
-      );
+      response = await _client
+          .post(
+            uri,
+            headers: <String, String>{
+              'apikey': _anonKey,
+              'Content-Type': 'application/json',
+              if (accessToken != null) 'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode(body),
+          )
+          // Fail fast on a stalled connection/TLS handshake rather than hanging
+          // the sign-in UI indefinitely; surfaces as a diagnosable network kind.
+          .timeout(const Duration(seconds: 20));
     } on Object catch (error) {
       throw OAuthGatewayException(
         OAuthGatewayErrorKind.network,
+        // The runtime type distinguishes the real failure without leaking
+        // secrets: SocketException (DNS/connectivity), HandshakeException
+        // (TLS/cert), TimeoutException (stalled), ClientException (other).
         cause: error.runtimeType.toString(),
       );
     }

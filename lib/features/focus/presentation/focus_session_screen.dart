@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:forge/core/ui/forge_empty_state.dart';
+import 'package:forge/core/ui/components/state_view.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/focus/application/focus_session_read_contract.dart';
@@ -29,24 +29,48 @@ final class FocusSessionScreen extends ConsumerWidget {
     );
 
     return detail.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (Object error, StackTrace _) => ForgeEmptyState(
-        icon: Icons.error_outline,
-        title: l10n.errorTitle,
-        body: l10n.errorUnexpected,
+      loading: () => StateView(
+        state: StateViewState(
+          kind: StateViewKind.loading,
+          title: l10n.focusSessionTitle,
+          explanation: l10n.focusElapsedLabel,
+        ),
+        intents: const _InertStateIntents(),
+      ),
+      error: (Object error, StackTrace _) => StateView(
+        state: StateViewState(
+          kind: StateViewKind.error,
+          title: l10n.errorTitle,
+          explanation: l10n.errorUnexpected,
+        ),
+        intents: const _InertStateIntents(),
       ),
       data: (FocusSessionDetail? data) {
         if (data == null) {
-          return ForgeEmptyState(
-            icon: Icons.timer_outlined,
-            title: l10n.focusSessionTitle,
-            body: l10n.focusSessionNotFound,
+          return StateView(
+            state: StateViewState(
+              kind: StateViewKind.empty,
+              title: l10n.focusSessionTitle,
+              explanation: l10n.focusSessionNotFound,
+            ),
+            intents: const _InertStateIntents(),
           );
         }
         return _Detail(detail: data);
       },
     );
   }
+}
+
+/// A no-op [StateViewIntents] for the read-only detail's no-content states.
+final class _InertStateIntents implements StateViewIntents {
+  const _InertStateIntents();
+
+  @override
+  void primaryActionInvoked() {}
+
+  @override
+  void secondaryActionInvoked() {}
 }
 
 final class _Detail extends StatelessWidget {

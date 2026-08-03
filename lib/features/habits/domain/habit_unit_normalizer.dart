@@ -73,6 +73,24 @@ abstract final class HabitUnitNormalizer {
   /// The dimension name of [unit], or null when the unit is unknown.
   static String? dimensionOf(String unit) => _units[unit.toLowerCase()]?.name;
 
+  /// Converts a [canonical] integer amount back to its value expressed in
+  /// [unit], for display only (for example canonical seconds → minutes). When
+  /// the unit is unknown the canonical amount is returned unchanged so display
+  /// never fabricates a conversion. A whole result is returned as an `int` so
+  /// the UI shows `30`, not `30.0`.
+  static num canonicalToDisplay({
+    required String unit,
+    required int canonical,
+  }) {
+    final _Dimension? dim = _units[unit.toLowerCase()];
+    if (dim == null || dim.factor <= 1) {
+      return canonical;
+    }
+    final double scaled = canonical / dim.factor;
+    final int rounded = scaled.round();
+    return rounded == scaled ? rounded : scaled;
+  }
+
   /// Whether [observationUnit] can be summed against a target in [targetUnit].
   static bool areCompatible(String targetUnit, String observationUnit) {
     final String? a = dimensionOf(targetUnit);

@@ -9,7 +9,9 @@ import 'package:forge/app/routing/app_router.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/ui/forge_theme.dart';
 import 'package:forge/features/planner/application/planner_commands.dart';
+import 'package:forge/features/planner/domain/planning_entry.dart';
 import 'package:forge/features/planner/domain/planning_period_kind.dart';
+import 'package:forge/features/planner/domain/planning_reference_type.dart';
 import 'package:forge/features/planner/infrastructure/planner_command_service_drift.dart';
 import 'package:forge/features/planner/infrastructure/planner_read_repository.dart';
 import 'package:forge/features/planner/infrastructure/planner_repository_factories.dart';
@@ -109,6 +111,51 @@ final class PlannerWidgetHarness {
             : SectionEdit.set(eveningReflectionMd),
       ),
     );
+  }
+
+  /// The opaque id of the daily record for [periodKey], or null when none has
+  /// been created yet.
+  Future<PlanningPeriodId?> dailyRecordId(String periodKey) async {
+    final record = await reads.findByKey(
+      profileId,
+      lifeAreaId: lifeAreaId,
+      kind: PlanningPeriodKind.day,
+      periodKey: periodKey,
+    );
+    return record?.id;
+  }
+
+  /// Seeds a `planned` reference on the daily record for [periodKey], creating
+  /// the record first when needed, so the agenda and carry-forward preview have
+  /// content to show.
+  Future<void> seedReference({
+    required String periodKey,
+    required PlanningReferenceType referenceType,
+    required String entityId,
+  }) async {
+    PlanningPeriodId? id = await dailyRecordId(periodKey);
+    if (id == null) {
+      await seedDaily(periodKey: periodKey, dailyPlanMd: '');
+      id = await dailyRecordId(periodKey);
+    }
+    await commands.addReference(
+      commandId: nextCommandId(),
+      profileId: profileId,
+      input: AddReferenceInput(
+        periodId: id!.value,
+        referenceType: referenceType,
+        entityId: entityId,
+      ),
+    );
+  }
+
+  /// The agenda entries persisted on the daily record for [periodKey].
+  Future<List<PlanningEntry>> entriesForDay(String periodKey) async {
+    final PlanningPeriodId? id = await dailyRecordId(periodKey);
+    if (id == null) {
+      return const <PlanningEntry>[];
+    }
+    return reads.entriesOf(profileId, id);
   }
 
   /// Pumps the real Forge router (shell + routes) at [initialLocation] with the

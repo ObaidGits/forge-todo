@@ -67,6 +67,13 @@ Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
+[Registry]
+; Per-user custom URI handler for forge://auth/callback. Quote both the
+; executable and callback argument; Dart validates the exact callback target.
+Root: HKCU; Subkey: "Software\Classes\forge"; ValueType: string; ValueName: ""; ValueData: "URL:Forge Authentication"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\forge"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\forge\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""
+
 [Run]
 ; Silently install the VC++ runtime, then optionally launch the app.
 Filename: "{tmp}\{#VcRedist}"; Parameters: "/install /quiet /norestart"; \

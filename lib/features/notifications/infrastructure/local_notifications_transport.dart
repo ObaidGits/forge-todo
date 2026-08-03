@@ -44,6 +44,11 @@ final class LocalNotificationsTransport implements NotificationTransport {
   static const String _noSchedulerEvidence = 'LOCAL-NOTIFICATIONS-UNAVAILABLE';
   static const String _readyEvidence = 'LOCAL-NOTIFICATIONS-READY';
 
+  /// Linux: the notification daemon answers, but the platform package
+  /// implements no scheduler, so nothing can be placed for a future instant.
+  static const String _linuxNoSchedulerEvidence =
+      'LINUX-NOTIFICATION-SCHEDULING-UNIMPLEMENTED';
+
   _InitState _initState = _InitState.pending;
 
   /// The last permission status observed via a contextual request; used to
@@ -103,31 +108,41 @@ final class LocalNotificationsTransport implements NotificationTransport {
         );
       }
       if (_isLinux) {
-        // Probe the notification daemon. A missing daemon (common on headless
-        // or minimal desktops) must degrade gracefully, never throw.
+        // Linux has a notification daemon but no scheduler:
+        // `flutter_local_notifications_linux` implements no `zonedSchedule` at
+        // all, so every placement throws `UnimplementedError` at runtime. Probed
+        // on Ubuntu 26.04 (`integration_test/notification_delivery_probe_test.dart`)
+        // and confirmed by the package source — the symbol does not exist in
+        // `flutter_local_notifications_linux` 8.0.1.
+        //
+        // Reporting `available: true` here would be an overclaim: reminders
+        // would look schedulable and then fail one at a time. `available: false`
+        // makes `canSchedule` false, which is what the reminder surfaces read.
+        // Linux is composed onto [InAppReminderTransport] in the composition
+        // root for this reason; this branch stays honest for any other caller.
+        //
+        // The daemon probe is still run because a missing daemon and an absent
+        // scheduler are different facts, and the first is the one that decides
+        // whether *immediate* notifications could ever work here.
         final LinuxFlutterLocalNotificationsPlugin? linux = _plugin
             .resolvePlatformSpecificImplementation<
               LinuxFlutterLocalNotificationsPlugin
             >();
+        bool daemonPresent = true;
         try {
           await linux?.getCapabilities();
         } on Object {
-          _exactAlarmsAvailable = false;
-          return const SchedulerCapability(
-            permission: PermissionStatus.granted,
-            available: false,
-            exactAlarms: false,
-            actionsSupported: false,
-            evidenceId: _noSchedulerEvidence,
-          );
+          daemonPresent = false;
         }
-        _exactAlarmsAvailable = true;
-        return const SchedulerCapability(
+        _exactAlarmsAvailable = false;
+        return SchedulerCapability(
           permission: PermissionStatus.granted,
-          available: true,
-          exactAlarms: true,
-          actionsSupported: true,
-          evidenceId: _readyEvidence,
+          available: false,
+          exactAlarms: false,
+          actionsSupported: false,
+          evidenceId: daemonPresent
+              ? _linuxNoSchedulerEvidence
+              : _noSchedulerEvidence,
         );
       }
       // Unknown / web platform: conservatively report no scheduler.

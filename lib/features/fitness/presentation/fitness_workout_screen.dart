@@ -1,24 +1,43 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:forge/core/ui/forge_empty_state.dart';
+import 'package:forge/app/navigation/forge_navigation_safety.dart';
+import 'package:forge/core/ui/components/state_view.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
+import 'package:forge/core/ui/reachability_slots.dart';
 import 'package:forge/features/fitness/domain/workout_session.dart';
 import 'package:forge/features/fitness/presentation/fitness_providers.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 
-/// A read-only detail surface for one logged workout session (R-FIT-001,
+/// A read-only detail surface for one logged workout session migrated to the
+/// Forge Foundry composed anatomy (`UXR-SCR-008`, `UXR-SCR-009`; R-FIT-001,
 /// R-FIT-004, R-FIT-005).
 ///
-/// It renders the underlying records behind a `/fitness/<id>` deep link: the
-/// session's title and logged date, then each performed exercise with its
-/// rank-ordered sets, showing the exact entered reps/weight/distance/duration
-/// with no medical interpretation layered on top. Content is reconstructed from
-/// the local generation, so it is available offline (R-GEN-001).
+/// It renders the underlying records behind a `/fitness/<id>` deep link under a
+/// focus-managed heading: the session's title and logged date, then each
+/// performed exercise with its rank-ordered sets, showing the exact entered
+/// reps/weight/distance/duration with no medical interpretation layered on top.
+/// The loading, command-failure, and not-found states fall back to the shared
+/// [StateView] so the surface is never a bare spinner or error line
+/// (`UXR-SCR-009`, `UXR-STA-001`). Content is reconstructed from the local
+/// generation, so it is available offline (R-GEN-001).
 final class FitnessWorkoutScreen extends ConsumerWidget {
-  const FitnessWorkoutScreen({required this.workoutId, super.key});
+  const FitnessWorkoutScreen({
+    required this.workoutId,
+    this.remindersSlot,
+    this.backlinksSlot,
+    super.key,
+  });
 
   final String workoutId;
+
+  /// Injected by the composition root to make reminders reachable from the
+  /// workout flow (R-NOTIFY-001); null in isolation.
+  final ReminderEntrySlotBuilder? remindersSlot;
+
+  /// Injected by the composition root to surface the workout's note backlinks
+  /// (R-NOTE-002); null in isolation.
+  final BacklinksSlotBuilder? backlinksSlot;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,27 +47,58 @@ final class FitnessWorkoutScreen extends ConsumerWidget {
     );
 
     return detail.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (Object error, StackTrace _) =>
-          Center(child: Text(l10n.errorUnexpected)),
+      loading: () => StateView(
+        autofocus: false,
+        state: StateViewState(
+          kind: StateViewKind.loading,
+          title: l10n.fitnessWorkoutTitle,
+          explanation: l10n.fitnessLoading,
+          hasLocalProjection: true,
+        ),
+        intents: const _InertStateIntents(),
+      ),
+      error: (Object error, StackTrace _) => StateView(
+        autofocus: false,
+        state: StateViewState(
+          kind: StateViewKind.error,
+          title: l10n.errorTitle,
+          explanation: l10n.errorUnexpected,
+          primaryActionLabel: l10n.actionRetry,
+        ),
+        intents: _RetryStateIntents(
+          () => ref.invalidate(fitnessWorkoutDetailProvider(workoutId)),
+        ),
+      ),
       data: (FitnessWorkoutDetail? data) {
         if (data == null) {
-          return ForgeEmptyState(
-            icon: Icons.fitness_center_outlined,
-            title: l10n.fitnessWorkoutTitle,
-            body: l10n.fitnessWorkoutNotFound,
+          // The requested workout is gone or the stack is unwired: an honest
+          // empty state (`UXR-STA-001`), never a bare error line.
+          return StateView(
+            autofocus: false,
+            state: StateViewState(
+              kind: StateViewKind.empty,
+              title: l10n.fitnessWorkoutTitle,
+              explanation: l10n.fitnessWorkoutNotFound,
+            ),
+            intents: const _InertStateIntents(),
           );
         }
-        return _Detail(detail: data);
+        return _Detail(
+          detail: data,
+          remindersSlot: remindersSlot,
+          backlinksSlot: backlinksSlot,
+        );
       },
     );
   }
 }
 
 final class _Detail extends StatelessWidget {
-  const _Detail({required this.detail});
+  const _Detail({required this.detail, this.remindersSlot, this.backlinksSlot});
 
   final FitnessWorkoutDetail detail;
+  final ReminderEntrySlotBuilder? remindersSlot;
+  final BacklinksSlotBuilder? backlinksSlot;
 
   @override
   Widget build(BuildContext context) {
@@ -67,8 +117,10 @@ final class _Detail extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Semantics(
-                  header: true,
+                // Opening the route moves focus to its heading before its
+                // content (`UXR-A11Y-003`).
+                ForgeHeadingFocus(
+                  debugLabel: 'fitness-workout-heading',
                   child: Text(
                     detail.session.title,
                     style: theme.textTheme.headlineSmall,
@@ -83,6 +135,12 @@ final class _Detail extends StatelessWidget {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
+                const SizedBox(height: ForgeSpacing.md),
+                // Reminders are reachable from the workout flow (R-NOTIFY-001;
+                // V1 workout reminders share the one reminder model). The
+                // composition root injects the owning notifications widget.
+                if (remindersSlot != null)
+                  remindersSlot!.call(detail.session.id.value),
                 const SizedBox(height: ForgeSpacing.lg),
                 Semantics(
                   header: true,
@@ -107,6 +165,9 @@ final class _Detail extends StatelessWidget {
                       ),
                       exercise: exercise,
                     ),
+                const SizedBox(height: ForgeSpacing.lg),
+                backlinksSlot?.call(detail.session.id.value) ??
+                    const SizedBox.shrink(),
               ],
             ),
           ),
@@ -223,6 +284,30 @@ String? _setDetail(AppLocalizations l10n, SetLog set) {
     parts.add(l10n.fitnessSetDurationSec(durationSec));
   }
   return parts.isEmpty ? null : parts.join(' · ');
+}
+
+/// A [StateViewIntents] that runs a single primary action (retry).
+final class _RetryStateIntents implements StateViewIntents {
+  const _RetryStateIntents(this.onPrimary);
+
+  final VoidCallback onPrimary;
+
+  @override
+  void primaryActionInvoked() => onPrimary();
+
+  @override
+  void secondaryActionInvoked() {}
+}
+
+/// An inert [StateViewIntents] for states that offer no action.
+final class _InertStateIntents implements StateViewIntents {
+  const _InertStateIntents();
+
+  @override
+  void primaryActionInvoked() {}
+
+  @override
+  void secondaryActionInvoked() {}
 }
 
 String _formatValue(num value) {

@@ -108,10 +108,10 @@ abstract class AppLocalizations {
   /// **'Build Better Every Day.'**
   String get tagline;
 
-  /// No description provided for @navToday.
+  /// Visible label of the home destination — the app's namesake surface where the day's work is heated and struck (C1). The route, enum value, and this key name stay `today`; only the label reads The Forge. The literal calendar day keeps the word Today.
   ///
   /// In en, this message translates to:
-  /// **'Today'**
+  /// **'The Forge'**
   String get navToday;
 
   /// No description provided for @navTasks.
@@ -204,6 +204,54 @@ abstract class AppLocalizations {
   /// **'Quick capture — Ctrl or Command + N'**
   String get shortcutQuickCapture;
 
+  /// Shown as the Quick Capture shortcut state when a higher-priority binding won the chord and capture is unbound (UXR-CAP-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Not assigned'**
+  String get shortcutQuickCaptureNotAssigned;
+
+  /// Title of the Settings row that shows and reassigns the global Quick Capture shortcut (UXR-CAP-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Quick capture shortcut'**
+  String get captureShortcutSettingsTitle;
+
+  /// Subtitle of the capture shortcut setting when a chord is bound (UXR-CAP-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Press this shortcut from anywhere to open Quick Capture.'**
+  String get captureShortcutSettingsAssigned;
+
+  /// Subtitle of the capture shortcut setting when the chord is unbound (UXR-CAP-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Not assigned — another command uses this shortcut. Quick capture stays available from the app bar, menu, command palette, and the capture button.'**
+  String get captureShortcutSettingsNotAssigned;
+
+  /// Action that opens the reassign flow for the Quick Capture shortcut (UXR-CAP-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Reassign'**
+  String get captureShortcutReassign;
+
+  /// Action that resets the Quick Capture shortcut to Ctrl+N / Cmd+N (UXR-CAP-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get captureShortcutResetDefault;
+
+  /// Message shown when a reassignment is rejected because the chord duplicates another Forge command (UXR-CAP-011).
+  ///
+  /// In en, this message translates to:
+  /// **'That shortcut is already used by {command}. Choose another.'**
+  String captureShortcutDuplicate(String command);
+
+  /// Message naming the command that took precedence over the Quick Capture shortcut (UXR-CAP-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved by {command}.'**
+  String captureShortcutConflictNamed(String command);
+
   /// No description provided for @shortcutHelp.
   ///
   /// In en, this message translates to:
@@ -222,10 +270,10 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get actionRetry;
 
-  /// No description provided for @actionReturnToday.
+  /// Recovery action on an error/invalid-link surface that returns to the home destination, named by its visible label (C1).
   ///
   /// In en, this message translates to:
-  /// **'Return to Today'**
+  /// **'Return to The Forge'**
   String get actionReturnToday;
 
   /// No description provided for @errorTitle.
@@ -282,6 +330,30 @@ abstract class AppLocalizations {
   /// **'Forge is completing maintenance. Try again shortly.'**
   String get errorMaintenance;
 
+  /// Heading of the focused gate shown when the app shell is locked (UXR-STA-006).
+  ///
+  /// In en, this message translates to:
+  /// **'Forge is locked'**
+  String get shellLockedTitle;
+
+  /// Body of the locked shell gate: states the reason and the safe next step, and reassures that durable work is intact (UXR-STA-006).
+  ///
+  /// In en, this message translates to:
+  /// **'Forge is locked to protect your data. Unlock Forge to continue — your encrypted data is safe and unchanged, and nothing you were editing has been discarded.'**
+  String get shellLockedMessage;
+
+  /// Heading of the focused gate shown when the app shell is in maintenance (UXR-STA-006).
+  ///
+  /// In en, this message translates to:
+  /// **'Forge is completing maintenance'**
+  String get shellMaintenanceTitle;
+
+  /// Body of the maintenance shell gate: states the reason and the safe next step, and reassures that durable work is intact (UXR-STA-006).
+  ///
+  /// In en, this message translates to:
+  /// **'Forge is finishing maintenance and will be ready shortly. Your encrypted data is safe and unchanged, and nothing you were editing has been discarded. Try again in a moment.'**
+  String get shellMaintenanceMessage;
+
   /// No description provided for @invalidLinkTitle.
   ///
   /// In en, this message translates to:
@@ -306,22 +378,22 @@ abstract class AppLocalizations {
   /// **'Current section: {section}'**
   String currentRouteLabel(String section);
 
-  /// No description provided for @todayHeading.
+  /// Heading/eyebrow that names the home destination on its own surface (C1). The key name stays `todayHeading`; only the value reads The Forge.
   ///
   /// In en, this message translates to:
-  /// **'Today'**
+  /// **'The Forge'**
   String get todayHeading;
 
-  /// No description provided for @homeEmptyTitle.
+  /// Today empty-state title in the forge voice (E3).
   ///
   /// In en, this message translates to:
-  /// **'Nothing scheduled yet'**
+  /// **'Nothing on the anvil yet'**
   String get homeEmptyTitle;
 
-  /// No description provided for @homeEmptyBody.
+  /// Today empty-state body: what this surface is for and the action that fills it (E3).
   ///
   /// In en, this message translates to:
-  /// **'Capture a task to start your day.'**
+  /// **'Add the first task and start the day\'s work.'**
   String get homeEmptyBody;
 
   /// No description provided for @quickCaptureLabel.
@@ -372,10 +444,10 @@ abstract class AppLocalizations {
   /// **'Today'**
   String get homeSectionToday;
 
-  /// No description provided for @homeSectionCompleted.
+  /// Heading of the collapsed group holding the items completed within the planning day (F2). The record of finished work reads as forged; the checkbox action itself keeps the plain 'Mark complete' label.
   ///
   /// In en, this message translates to:
-  /// **'Completed'**
+  /// **'Forged'**
   String get homeSectionCompleted;
 
   /// No description provided for @homeSectionProgress.
@@ -588,6 +660,30 @@ abstract class AppLocalizations {
   /// **'End session'**
   String get focusEnd;
 
+  /// Heading of the calm, informational notice shown when a focus session's elapsed time could not be measured after a device reboot or clock discontinuity (UXR-SCR-007, R-FOCUS-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Check this session\'s time'**
+  String get focusTimeCorrectionTitle;
+
+  /// Body of the time-correction notice; explains the ambiguity and states the safe lower-bound (floor) elapsed time rather than a fabricated value (R-FOCUS-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Your device restarted while this session was open, so its exact length couldn\'t be measured. The timer shows at least {floor}.'**
+  String focusTimeCorrectionBody(String floor);
+
+  /// Label of the button that acknowledges and dismisses the focus time-correction explanation notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get focusTimeCorrectionDismiss;
+
+  /// Label of the one-shot milestone moment shown when a planned deep-focus block ran to completion (UXR-MTF-003).
+  ///
+  /// In en, this message translates to:
+  /// **'Deep focus block complete'**
+  String get focusMilestoneDeepBlock;
+
   /// No description provided for @progressHabitsLabel.
   ///
   /// In en, this message translates to:
@@ -612,16 +708,16 @@ abstract class AppLocalizations {
   /// **'{count} items'**
   String homeSectionCount(int count);
 
-  /// No description provided for @homeCompletedCount.
+  /// Count of items completed within the planning day, phrased as the record of forged work (F2).
   ///
   /// In en, this message translates to:
-  /// **'{count} completed'**
+  /// **'{count} forged'**
   String homeCompletedCount(int count);
 
-  /// No description provided for @homeCustomize.
+  /// Action that opens the home destination's layout customization, named by the destination's visible label (C1).
   ///
   /// In en, this message translates to:
-  /// **'Customize Today'**
+  /// **'Customize The Forge'**
   String get homeCustomize;
 
   /// No description provided for @homeResetLayout.
@@ -636,6 +732,12 @@ abstract class AppLocalizations {
   /// **'Hide section'**
   String get homeHideSection;
 
+  /// No description provided for @homeShowSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Show section'**
+  String get homeShowSection;
+
   /// No description provided for @homeMoveSectionUp.
   ///
   /// In en, this message translates to:
@@ -647,6 +749,294 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Move down'**
   String get homeMoveSectionDown;
+
+  /// No description provided for @homeSectionQuickNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick note'**
+  String get homeSectionQuickNote;
+
+  /// No description provided for @homeSectionDailySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily summary'**
+  String get homeSectionDailySummary;
+
+  /// No description provided for @homeQuickNotePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Jot a quick note'**
+  String get homeQuickNotePrompt;
+
+  /// No description provided for @homeQuickNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture a thought and connect it in Notes.'**
+  String get homeQuickNoteHint;
+
+  /// No description provided for @homeShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all ({count})'**
+  String homeShowAll(int count);
+
+  /// Tooltip and accessible label of the home header's theme toggle while the dark theme is currently rendered, so tapping switches to light (G1).
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to light theme'**
+  String get homeThemeSwitchToLight;
+
+  /// Tooltip and accessible label of the home header's theme toggle while the light theme is currently rendered, so tapping switches to dark (G1).
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to dark theme'**
+  String get homeThemeSwitchToDark;
+
+  /// No description provided for @homeReorderSections.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder sections'**
+  String get homeReorderSections;
+
+  /// Heading of the home destination's reorder mode, named by the destination's visible label (C1).
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder The Forge sections'**
+  String get homeReorderModeTitle;
+
+  /// No description provided for @homeReorderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Move sections up or down, or drag to reorder. Completed always stays last.'**
+  String get homeReorderHint;
+
+  /// No description provided for @homeReorderDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get homeReorderDone;
+
+  /// No description provided for @homeReorderDragHandle.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder {title}'**
+  String homeReorderDragHandle(String title);
+
+  /// No description provided for @homeSectionMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} moved to position {position} of {total}'**
+  String homeSectionMoved(String title, int position, int total);
+
+  /// Micro-label heading of the bounded contextual summary shown beside the Today stream at expanded/large widths (UXR-TDY-005). Natural case here — it is announced as the panel's semantics label in natural case and rendered uppercase for the blueprint voice.
+  ///
+  /// In en, this message translates to:
+  /// **'Today at a glance'**
+  String get homeTodayGlance;
+
+  /// Glance line naming a forged dimension that has had no activity for three or more days, and for how long. This is the reading the hero metric cannot carry, so it leads the glance. Information, never a reprimand (C10, UXR-TDY-005).
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, one{{dimension} · cold for 1 day} other{{dimension} · cold for {days} days}}'**
+  String homeGlanceCooling(String dimension, int days);
+
+  /// Glance line stating the total forged across the trailing heat window and the window's length, so the strip beside it is readable as a number and not only as colour (C10, UXR-FND-007).
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, one{{total} forged in the last day} other{{total} forged in the last {days} days}}'**
+  String homeGlanceHeatTrail(int total, int days);
+
+  /// No description provided for @homeSummaryHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'How today is going'**
+  String get homeSummaryHeadline;
+
+  /// No description provided for @homeSummaryReflectionPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a calm moment to reflect on your day.'**
+  String get homeSummaryReflectionPrompt;
+
+  /// No description provided for @homeSummaryNothingYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your day is just getting started.'**
+  String get homeSummaryNothingYet;
+
+  /// No description provided for @homeSummaryTasksDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{completed} of {total} tasks done today'**
+  String homeSummaryTasksDone(int completed, int total);
+
+  /// No description provided for @homeSummaryOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} overdue'**
+  String homeSummaryOverdue(int count);
+
+  /// Strength-panel micro-label shown when a dimension has had no activity for three or more days (C3). Information, never a reprimand.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, other{Cooling down · cold for {days} days}}'**
+  String homeDimensionCoolingDown(int days);
+
+  /// Strength-panel micro-label shown when a dimension's source is wired but has never recorded anything. Distinct from cooling down (C3).
+  ///
+  /// In en, this message translates to:
+  /// **'No data yet'**
+  String get homeDimensionNoDataYet;
+
+  /// Micro-label naming what the hero metric counts. It labels the numerator/denominator pair without containing either number, so the numbers stay separate, independently styled elements and nothing has to be picked out of a translated sentence (UXR-FND-007). Natural case here; rendered uppercase for the blueprint voice.
+  ///
+  /// In en, this message translates to:
+  /// **'forged today'**
+  String get homeHeroMetricLabel;
+
+  /// Accessible label of the hero metric block. The visible metric is a numerator, a separator and a denominator as distinct elements; this is the one localized sentence a screen reader announces instead of reading the three elements separately. It always states the denominator (UXR-FND-007).
+  ///
+  /// In en, this message translates to:
+  /// **'{forged} of {planned} forged today'**
+  String homeHeroMetricSemantics(int forged, int planned);
+
+  /// Caption beside the hero metric when nothing is scheduled for the planning day — cold, but not a failure. Distinct from a zero reading against a real denominator.
+  ///
+  /// In en, this message translates to:
+  /// **'nothing on the anvil'**
+  String get homeHeroNothingPlanned;
+
+  /// Micro-label heading of the strength panel that carries the four measured dimensions. Natural case here; rendered uppercase for the blueprint voice and announced in natural case.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength'**
+  String get homeStrengthTitle;
+
+  /// Strength-panel label for the work dimension (tasks completed against the eligible-today set).
+  ///
+  /// In en, this message translates to:
+  /// **'Work'**
+  String get homeDimensionWork;
+
+  /// Strength-panel label for the habits dimension (occurrences completed against those due).
+  ///
+  /// In en, this message translates to:
+  /// **'Habits'**
+  String get homeDimensionHabits;
+
+  /// Strength-panel label for the study dimension.
+  ///
+  /// In en, this message translates to:
+  /// **'Study'**
+  String get homeDimensionStudy;
+
+  /// Strength-panel label for the fitness dimension, which has no home-wired source yet and reads as not tracked.
+  ///
+  /// In en, this message translates to:
+  /// **'Fitness'**
+  String get homeDimensionFitness;
+
+  /// The honest numerator/denominator reading shown beside a strength-panel heat bar, so the bar is never an opaque score (UXR-FND-007).
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total}'**
+  String homeDimensionReading(int done, int total);
+
+  /// Reading for a strength-panel dimension with no wired data source. It states the absence of a source rather than implying zero effort, and stays distinct from a real 0 reading.
+  ///
+  /// In en, this message translates to:
+  /// **'not tracked'**
+  String get homeDimensionNotTracked;
+
+  /// Reading for a wired strength-panel dimension whose denominator is zero for the day: nothing was scheduled, which is not a zero score.
+  ///
+  /// In en, this message translates to:
+  /// **'nothing scheduled'**
+  String get homeDimensionNothingScheduled;
+
+  /// Micro-label eyebrow on the Anvil card, which promotes the single item that matters most right now. Natural case here; rendered uppercase.
+  ///
+  /// In en, this message translates to:
+  /// **'On the anvil'**
+  String get homeAnvilEyebrow;
+
+  /// Anvil card eyebrow when the promoted item is past due. Natural case here; rendered uppercase.
+  ///
+  /// In en, this message translates to:
+  /// **'On the anvil · overdue'**
+  String get homeAnvilEyebrowOverdue;
+
+  /// Micro-label heading of the daily forged-volume strip above the strength panel (C5).
+  ///
+  /// In en, this message translates to:
+  /// **'Heat'**
+  String get homeHeatStripTitle;
+
+  /// Range label naming the heat strip's window so the metric states its range (C5, UXR-FND-007).
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, one{Last day} other{Last {days} days}}'**
+  String homeHeatStripRange(int days);
+
+  /// Accessible summary of the heat strip: the total forged, the window length, and the busiest day's count used as the normalization denominator (C5).
+  ///
+  /// In en, this message translates to:
+  /// **'{total, plural, one{1 forged over the last {days} days, busiest day {busiest}} other{{total} forged over the last {days} days, busiest day {busiest}}}'**
+  String homeHeatStripSummary(int total, int days, int busiest);
+
+  /// Accessible summary of the heat strip when every day in the window is cold (C5).
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, one{Nothing forged in the last day} other{Nothing forged in the last {days} days}}'**
+  String homeHeatStripEmptySummary(int days);
+
+  /// Per-cell semantics label of the heat strip. It always states the date and the actual count so progress is recoverable without colour (C5, NFR-A11Y-003, UXR-FND-007).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{date}, 1 forged} other{{date}, {count} forged}}'**
+  String homeHeatStripDay(String date, int count);
+
+  /// Per-cell semantics label of a cold heat-strip day: an explicit zero rather than an absent value (C5).
+  ///
+  /// In en, this message translates to:
+  /// **'{date}, nothing forged'**
+  String homeHeatStripDayEmpty(String date);
+
+  /// Caption of the task progress ring on the home destination (F3). The caption is forge language; the ring keeps its numerator, denominator, percentage, and no-data wording unchanged (UXR-FND-007).
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks forged today'**
+  String get progressRingTasks;
+
+  /// Caption of the habit progress ring on the home destination (F3). The caption is forge language; the ring keeps its numerator, denominator, percentage, and no-data wording unchanged (UXR-FND-007).
+  ///
+  /// In en, this message translates to:
+  /// **'Habits forged today'**
+  String get progressRingHabits;
+
+  /// No description provided for @progressCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get progressCompleted;
+
+  /// No description provided for @progressRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get progressRemaining;
+
+  /// No description provided for @progressTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get progressTotal;
+
+  /// No description provided for @progressViewDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'View details'**
+  String get progressViewDetails;
 
   /// No description provided for @taskOverdueBadge.
   ///
@@ -756,47 +1146,89 @@ abstract class AppLocalizations {
   /// **'Trash'**
   String get taskViewTrash;
 
-  /// No description provided for @tasksEmptyToday.
+  /// Tasks Today empty-state title in the forge voice (E3, UXR-SCR-002).
   ///
   /// In en, this message translates to:
-  /// **'Nothing due today'**
-  String get tasksEmptyToday;
+  /// **'Nothing on the anvil for today'**
+  String get tasksEmptyTodayTitle;
 
-  /// No description provided for @tasksEmptyUpcoming.
+  /// Tasks Today empty-state body: what the view is for and the action that fills it (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'This is the work you set for today. Add a task and start it.'**
+  String get tasksEmptyTodayBody;
+
+  /// Tasks Upcoming empty-state title in the forge voice (E3).
   ///
   /// In en, this message translates to:
   /// **'Nothing scheduled ahead'**
-  String get tasksEmptyUpcoming;
+  String get tasksEmptyUpcomingTitle;
 
-  /// No description provided for @tasksEmptyInbox.
+  /// Tasks Upcoming empty-state body (E3).
   ///
   /// In en, this message translates to:
-  /// **'Your inbox is clear'**
-  String get tasksEmptyInbox;
+  /// **'Upcoming holds work with a date still to come. Add a task and give it a due date.'**
+  String get tasksEmptyUpcomingBody;
 
-  /// No description provided for @tasksEmptyCompleted.
+  /// Tasks Inbox empty-state title in the forge voice (E3).
   ///
   /// In en, this message translates to:
-  /// **'No completed tasks yet'**
-  String get tasksEmptyCompleted;
+  /// **'The inbox is clear'**
+  String get tasksEmptyInboxTitle;
 
-  /// No description provided for @tasksEmptyTrash.
+  /// Tasks Inbox empty-state body (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Anything you capture without a date lands here. Add a task, then sort it later.'**
+  String get tasksEmptyInboxBody;
+
+  /// Tasks Completed empty-state title in the forge voice (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing forged yet'**
+  String get tasksEmptyCompletedTitle;
+
+  /// Tasks Completed empty-state body; this view offers no create action (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Finished tasks collect here as the record of work you have done.'**
+  String get tasksEmptyCompletedBody;
+
+  /// Tasks Trash empty-state title (E3).
   ///
   /// In en, this message translates to:
   /// **'Trash is empty'**
-  String get tasksEmptyTrash;
+  String get tasksEmptyTrashTitle;
 
-  /// No description provided for @tasksEmptyFiltered.
+  /// Tasks Trash empty-state body; this view offers no create action (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted tasks rest here until you restore them or clear them out.'**
+  String get tasksEmptyTrashBody;
+
+  /// Tasks filtered empty-state title (E3).
   ///
   /// In en, this message translates to:
   /// **'No tasks match these filters'**
-  String get tasksEmptyFiltered;
+  String get tasksEmptyFilteredTitle;
+
+  /// Tasks filtered empty-state body naming both ways out (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here matches the filters you set. Change them, or add a task that does.'**
+  String get tasksEmptyFilteredBody;
 
   /// No description provided for @taskNew.
   ///
   /// In en, this message translates to:
   /// **'New task'**
   String get taskNew;
+
+  /// Primary action on the empty task list StateView that opens the task editor (UXR-SCR-001, UXR-STA-003).
+  ///
+  /// In en, this message translates to:
+  /// **'Add a task'**
+  String get tasksEmptyCreateAction;
 
   /// No description provided for @taskOpenDetail.
   ///
@@ -960,6 +1392,54 @@ abstract class AppLocalizations {
   /// **'Tasks moved to Trash'**
   String get taskUndoDeletedMany;
 
+  /// Success summary shown in the Quick Capture Undo notice after a task is created (UXR-CAP-007).
+  ///
+  /// In en, this message translates to:
+  /// **'Task created'**
+  String get captureCreatedSummary;
+
+  /// Label of the second action in the capture Undo notice that opens the just-created task (UXR-CAP-007, UXR-CAP-009).
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get captureOpenAction;
+
+  /// Accessible hint announced with the capture Undo notice describing the undo keyboard shortcut (UXR-CAP-007, UXR-SAFE-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Press Control or Command + Z to undo'**
+  String get captureUndoShortcutHint;
+
+  /// Polite announcement made after the capture creation is reversed via Undo (UXR-CAP-009).
+  ///
+  /// In en, this message translates to:
+  /// **'Task creation undone'**
+  String get captureUndoneAnnouncement;
+
+  /// Actionable error shown in the capture Undo notice when reversing the creation fails; the task is retained (UXR-CAP-009).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t undo. The task was kept.'**
+  String get captureUndoFailed;
+
+  /// Title of the persistent list that keeps an Undo creation action reachable after the timed notice dismisses (UXR-CAP-008).
+  ///
+  /// In en, this message translates to:
+  /// **'Recent activity'**
+  String get captureRecentActivityTitle;
+
+  /// Persistent Undo creation action naming the created task, reachable in overflow and Recent Activity (UXR-CAP-008).
+  ///
+  /// In en, this message translates to:
+  /// **'Undo creation of {name}'**
+  String captureUndoCreation(String name);
+
+  /// Shown in Recent Activity when there are no reversible captures in this session (UXR-CAP-008).
+  ///
+  /// In en, this message translates to:
+  /// **'No recent captures to undo.'**
+  String get captureRecentActivityEmpty;
+
   /// No description provided for @taskFilters.
   ///
   /// In en, this message translates to:
@@ -983,6 +1463,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear filters'**
   String get taskFiltersClear;
+
+  /// Heading for the Tasks 'Today' view, disambiguated from the Today destination (UXR-SCR-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks — Today'**
+  String get tasksTodayViewTitle;
+
+  /// Active filter summary shown in the tasks FilterBar (UXR-SCR-002).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 filter} other{{count} filters}}'**
+  String tasksFilterSummary(int count);
+
+  /// Filter chip label for the free-text task filter dimension (UXR-SCR-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Search: {text}'**
+  String tasksFilterChipText(String text);
+
+  /// Filter chip label for the recurring-task filter dimension (UXR-SCR-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Repeating'**
+  String get tasksFilterChipRecurring;
+
+  /// Filter chip label for the Life Area filter dimension (UXR-SCR-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Life Area'**
+  String get tasksFilterChipArea;
+
+  /// Filter chip label for the tag filter dimension (UXR-SCR-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Tag'**
+  String get tasksFilterChipTag;
+
+  /// Filter chip label for the due-date-range filter dimension (UXR-SCR-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Due date range'**
+  String get tasksFilterChipDate;
+
+  /// Button that enters the manual-order reorder mode for the task list (UXR-SCR-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder'**
+  String get tasksReorder;
+
+  /// Button that leaves the manual-order reorder mode (UXR-SCR-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Done reordering'**
+  String get tasksReorderDone;
+
+  /// Notice shown while the task list is in manual-order reorder mode (UXR-SCR-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Reordering — move tasks with the up and down buttons.'**
+  String get tasksManualOrderNotice;
+
+  /// Keyboard-accessible move-up button in the task reorder mode (UXR-SCR-002, UXR-A11Y-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get taskMoveUp;
+
+  /// Keyboard-accessible move-down button in the task reorder mode (UXR-SCR-002, UXR-A11Y-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get taskMoveDown;
+
+  /// Polite announcement made after a task is moved in reorder mode (UXR-SCR-002, UXR-A11Y-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Moved {title} to position {position} of {total}'**
+  String taskMovedAnnouncement(String title, int position, int total);
+
+  /// Title of the tasks loading state (UXR-STA-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Loading tasks'**
+  String get tasksLoadingTitle;
+
+  /// Title of the tasks command-failure state (UXR-STA-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load tasks'**
+  String get tasksErrorTitle;
+
+  /// Explanation of the tasks command-failure state (UXR-STA-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong loading your tasks.'**
+  String get tasksErrorBody;
 
   /// No description provided for @taskFilterPriority.
   ///
@@ -1266,6 +1842,24 @@ abstract class AppLocalizations {
   /// **'Saved'**
   String get taskEditorSaved;
 
+  /// Quiet local save-status label when the task editor holds uncommitted edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved changes'**
+  String get taskEditorStatusUnsaved;
+
+  /// Quiet local save-status label while a task edit is being committed.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get taskEditorStatusSaving;
+
+  /// Local save-status label when a task save failed; the entered text is retained.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save'**
+  String get taskEditorStatusFailed;
+
   /// No description provided for @taskEditorMoreOptions.
   ///
   /// In en, this message translates to:
@@ -1434,6 +2028,240 @@ abstract class AppLocalizations {
   /// **'Number of times'**
   String get recurrenceEndCount;
 
+  /// No description provided for @recurrenceEditThisAndFutureShort.
+  ///
+  /// In en, this message translates to:
+  /// **'This and following'**
+  String get recurrenceEditThisAndFutureShort;
+
+  /// No description provided for @recurrenceEditAllOccurrences.
+  ///
+  /// In en, this message translates to:
+  /// **'All occurrences'**
+  String get recurrenceEditAllOccurrences;
+
+  /// No description provided for @taskSectionStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get taskSectionStatus;
+
+  /// No description provided for @taskSectionSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get taskSectionSchedule;
+
+  /// No description provided for @taskSectionRecurrence.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurrence'**
+  String get taskSectionRecurrence;
+
+  /// No description provided for @taskSectionReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get taskSectionReminders;
+
+  /// No description provided for @taskSectionOrganization.
+  ///
+  /// In en, this message translates to:
+  /// **'Organization'**
+  String get taskSectionOrganization;
+
+  /// No description provided for @taskSectionRelations.
+  ///
+  /// In en, this message translates to:
+  /// **'Hierarchy & relations'**
+  String get taskSectionRelations;
+
+  /// No description provided for @taskSectionNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get taskSectionNotes;
+
+  /// No description provided for @taskSectionActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get taskSectionActivity;
+
+  /// No description provided for @taskSectionDanger.
+  ///
+  /// In en, this message translates to:
+  /// **'Danger zone'**
+  String get taskSectionDanger;
+
+  /// No description provided for @taskDetailTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get taskDetailTags;
+
+  /// No description provided for @taskDetailNoTags.
+  ///
+  /// In en, this message translates to:
+  /// **'No tags'**
+  String get taskDetailNoTags;
+
+  /// No description provided for @taskDetailNoRecurrence.
+  ///
+  /// In en, this message translates to:
+  /// **'Does not repeat'**
+  String get taskDetailNoRecurrence;
+
+  /// No description provided for @taskDetailRepeatsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'This task repeats.'**
+  String get taskDetailRepeatsSummary;
+
+  /// No description provided for @taskDetailNoParent.
+  ///
+  /// In en, this message translates to:
+  /// **'No parent task'**
+  String get taskDetailNoParent;
+
+  /// No description provided for @taskDetailNoSubtasks.
+  ///
+  /// In en, this message translates to:
+  /// **'No subtasks'**
+  String get taskDetailNoSubtasks;
+
+  /// No description provided for @taskDetailCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Created {date}'**
+  String taskDetailCreated(String date);
+
+  /// No description provided for @taskDetailUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {date}'**
+  String taskDetailUpdated(String date);
+
+  /// No description provided for @taskDueInstantLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Due {date} at {time}'**
+  String taskDueInstantLabel(String date, String time);
+
+  /// No description provided for @taskDueTimezone.
+  ///
+  /// In en, this message translates to:
+  /// **'Time zone: {timezone}'**
+  String taskDueTimezone(String timezone);
+
+  /// No description provided for @taskDueModeExplainDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored as a floating calendar date with no time or time zone.'**
+  String get taskDueModeExplainDate;
+
+  /// No description provided for @taskDueModeExplainInstant.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored as an exact time in the shown time zone.'**
+  String get taskDueModeExplainInstant;
+
+  /// No description provided for @taskPurgeConsequence.
+  ///
+  /// In en, this message translates to:
+  /// **'The task and its history are permanently removed.'**
+  String get taskPurgeConsequence;
+
+  /// No description provided for @taskPurgeAffectedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks'**
+  String get taskPurgeAffectedLabel;
+
+  /// No description provided for @recurrenceSummaryDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'{interval, plural, one{Repeats every day} other{Repeats every {interval} days}}'**
+  String recurrenceSummaryDaily(int interval);
+
+  /// No description provided for @recurrenceSummaryWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'{interval, plural, one{Repeats every week} other{Repeats every {interval} weeks}}'**
+  String recurrenceSummaryWeekly(int interval);
+
+  /// No description provided for @recurrenceSummaryMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'{interval, plural, one{Repeats every month} other{Repeats every {interval} months}}'**
+  String recurrenceSummaryMonthly(int interval);
+
+  /// No description provided for @recurrenceSummaryYearly.
+  ///
+  /// In en, this message translates to:
+  /// **'{interval, plural, one{Repeats every year} other{Repeats every {interval} years}}'**
+  String recurrenceSummaryYearly(int interval);
+
+  /// No description provided for @recurrenceSummaryOnDays.
+  ///
+  /// In en, this message translates to:
+  /// **'on {days}'**
+  String recurrenceSummaryOnDays(String days);
+
+  /// No description provided for @recurrenceSummaryEndCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{, once} other{, {count} times}}'**
+  String recurrenceSummaryEndCount(int count);
+
+  /// No description provided for @recurrenceTimezone.
+  ///
+  /// In en, this message translates to:
+  /// **'Times shown in {timezone}'**
+  String recurrenceTimezone(String timezone);
+
+  /// No description provided for @weekdayShortMon.
+  ///
+  /// In en, this message translates to:
+  /// **'Mon'**
+  String get weekdayShortMon;
+
+  /// No description provided for @weekdayShortTue.
+  ///
+  /// In en, this message translates to:
+  /// **'Tue'**
+  String get weekdayShortTue;
+
+  /// No description provided for @weekdayShortWed.
+  ///
+  /// In en, this message translates to:
+  /// **'Wed'**
+  String get weekdayShortWed;
+
+  /// No description provided for @weekdayShortThu.
+  ///
+  /// In en, this message translates to:
+  /// **'Thu'**
+  String get weekdayShortThu;
+
+  /// No description provided for @weekdayShortFri.
+  ///
+  /// In en, this message translates to:
+  /// **'Fri'**
+  String get weekdayShortFri;
+
+  /// No description provided for @weekdayShortSat.
+  ///
+  /// In en, this message translates to:
+  /// **'Sat'**
+  String get weekdayShortSat;
+
+  /// No description provided for @weekdayShortSun.
+  ///
+  /// In en, this message translates to:
+  /// **'Sun'**
+  String get weekdayShortSun;
+
   /// No description provided for @errorTaskNotFound.
   ///
   /// In en, this message translates to:
@@ -1494,29 +2322,53 @@ abstract class AppLocalizations {
   /// **'Open note'**
   String get noteOpen;
 
-  /// No description provided for @notesEmptyAll.
+  /// Notes All empty-state title in the forge voice (E3).
   ///
   /// In en, this message translates to:
-  /// **'No notes yet'**
+  /// **'No notes forged yet'**
   String get notesEmptyAll;
 
-  /// No description provided for @notesEmptyPinned.
+  /// Notes All empty-state body (E3).
   ///
   /// In en, this message translates to:
-  /// **'No pinned notes'**
+  /// **'Notes are where you think a thing through and link it to your work. Write the first one.'**
+  String get notesEmptyAllBody;
+
+  /// Notes Pinned empty-state title (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing pinned yet'**
   String get notesEmptyPinned;
 
-  /// No description provided for @notesEmptyArchived.
+  /// Notes Pinned empty-state body (E3).
   ///
   /// In en, this message translates to:
-  /// **'No archived notes'**
+  /// **'Pin the notes you keep coming back to and they stay at the top of this list.'**
+  String get notesEmptyPinnedBody;
+
+  /// Notes Archived empty-state title (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing archived yet'**
   String get notesEmptyArchived;
+
+  /// Notes Archived empty-state body (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Archive a note to keep it without it crowding your working list.'**
+  String get notesEmptyArchivedBody;
 
   /// No description provided for @notesEmptyTrash.
   ///
   /// In en, this message translates to:
   /// **'Trash is empty'**
   String get notesEmptyTrash;
+
+  /// Notes Trash empty-state body; this view offers no create action (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted notes rest here until you restore them or clear them out.'**
+  String get notesEmptyTrashBody;
 
   /// No description provided for @noteViewAll.
   ///
@@ -1824,6 +2676,30 @@ abstract class AppLocalizations {
   /// **'More than one note matches \"{title}\". Open Notes to choose.'**
   String noteWikiLinkAmbiguous(String title);
 
+  /// No description provided for @noteWikiLinkChooseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which \"{target}\"?'**
+  String noteWikiLinkChooseTitle(String target);
+
+  /// No description provided for @noteWikiLinkCreateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create note?'**
+  String get noteWikiLinkCreateTitle;
+
+  /// No description provided for @noteWikiLinkCreateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No note titled \"{title}\" exists yet. Create it?'**
+  String noteWikiLinkCreateBody(String title);
+
+  /// No description provided for @noteWikiLinkCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create note'**
+  String get noteWikiLinkCreate;
+
   /// No description provided for @noteLargeDocumentNotice.
   ///
   /// In en, this message translates to:
@@ -1835,6 +2711,294 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing to preview yet.'**
   String get notePreviewEmpty;
+
+  /// No description provided for @attachmentSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments'**
+  String get attachmentSectionTitle;
+
+  /// No description provided for @attachmentAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add attachment'**
+  String get attachmentAdd;
+
+  /// No description provided for @attachmentEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No attachments yet. Add a file to keep it with this note.'**
+  String get attachmentEmpty;
+
+  /// No description provided for @attachmentListError.
+  ///
+  /// In en, this message translates to:
+  /// **'Forge couldn\'t load this note\'s attachments.'**
+  String get attachmentListError;
+
+  /// No description provided for @attachmentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments aren\'t available yet.'**
+  String get attachmentUnavailable;
+
+  /// No description provided for @attachmentImageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, image attachment'**
+  String attachmentImageLabel(String name);
+
+  /// No description provided for @attachmentPdfLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, PDF attachment'**
+  String attachmentPdfLabel(String name);
+
+  /// No description provided for @attachmentPreviewUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview unavailable'**
+  String get attachmentPreviewUnavailable;
+
+  /// No description provided for @attachmentOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open externally'**
+  String get attachmentOpen;
+
+  /// No description provided for @attachmentOpenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open attachment externally?'**
+  String get attachmentOpenTitle;
+
+  /// No description provided for @attachmentOpenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This opens {name} in another app outside Forge.'**
+  String attachmentOpenBody(String name);
+
+  /// No description provided for @attachmentOpenBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Forge\'s privacy policy doesn\'t allow opening this attachment externally.'**
+  String get attachmentOpenBlocked;
+
+  /// No description provided for @attachmentOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Forge couldn\'t open that attachment.'**
+  String get attachmentOpenFailed;
+
+  /// No description provided for @attachmentDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get attachmentDelete;
+
+  /// No description provided for @attachmentDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete attachment?'**
+  String get attachmentDeleteTitle;
+
+  /// No description provided for @attachmentDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This permanently removes {name} from this note.'**
+  String attachmentDeleteBody(String name);
+
+  /// No description provided for @attachmentDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment deleted'**
+  String get attachmentDeleted;
+
+  /// No description provided for @attachmentImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Forge couldn\'t import that attachment. Your note is unchanged.'**
+  String get attachmentImportFailed;
+
+  /// No description provided for @attachmentRejectedType.
+  ///
+  /// In en, this message translates to:
+  /// **'That file type isn\'t supported. Permitted types: {types}.'**
+  String attachmentRejectedType(String types);
+
+  /// No description provided for @attachmentRejectedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'That file is empty and can\'t be attached.'**
+  String get attachmentRejectedEmpty;
+
+  /// No description provided for @attachmentRejectedTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'That file is too large. The maximum file size is {limit}.'**
+  String attachmentRejectedTooLarge(String limit);
+
+  /// No description provided for @attachmentRejectedStorageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Your attachment storage is full. The limit is {limit}; {remaining} remain.'**
+  String attachmentRejectedStorageFull(String limit, String remaining);
+
+  /// No description provided for @attachmentRejectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve reached the limit of {limit} attachments; {remaining} remain.'**
+  String attachmentRejectedCount(int limit, int remaining);
+
+  /// No description provided for @noteLinksHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked items'**
+  String get noteLinksHeading;
+
+  /// No description provided for @noteLinksButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked items'**
+  String get noteLinksButton;
+
+  /// No description provided for @noteRelationshipsInspector.
+  ///
+  /// In en, this message translates to:
+  /// **'Relationships'**
+  String get noteRelationshipsInspector;
+
+  /// No description provided for @noteLinksEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No linked items yet. Link a task, goal, or note to connect this to your work.'**
+  String get noteLinksEmpty;
+
+  /// No description provided for @noteLinkAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add link'**
+  String get noteLinkAdd;
+
+  /// No description provided for @noteLinkRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove link'**
+  String get noteLinkRemove;
+
+  /// No description provided for @noteLinkAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Link added'**
+  String get noteLinkAdded;
+
+  /// No description provided for @noteLinkRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Link removed'**
+  String get noteLinkRemoved;
+
+  /// No description provided for @noteLinkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This link couldn\'t be completed.'**
+  String get noteLinkFailed;
+
+  /// No description provided for @noteLinkTargetUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'That item isn\'t available in this profile.'**
+  String get noteLinkTargetUnavailable;
+
+  /// No description provided for @noteLinkTypeTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get noteLinkTypeTask;
+
+  /// No description provided for @noteLinkTypeGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal'**
+  String get noteLinkTypeGoal;
+
+  /// No description provided for @noteLinkTypeRoadmap.
+  ///
+  /// In en, this message translates to:
+  /// **'Roadmap'**
+  String get noteLinkTypeRoadmap;
+
+  /// No description provided for @noteLinkTypeLearningResource.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning resource'**
+  String get noteLinkTypeLearningResource;
+
+  /// No description provided for @noteLinkTypeHabit.
+  ///
+  /// In en, this message translates to:
+  /// **'Habit'**
+  String get noteLinkTypeHabit;
+
+  /// No description provided for @noteLinkTypeWorkout.
+  ///
+  /// In en, this message translates to:
+  /// **'Workout'**
+  String get noteLinkTypeWorkout;
+
+  /// No description provided for @noteLinkPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Link to an item'**
+  String get noteLinkPickerTitle;
+
+  /// No description provided for @noteLinkPickerTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Item type'**
+  String get noteLinkPickerTypeLabel;
+
+  /// No description provided for @noteLinkPickerSearchLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get noteLinkPickerSearchLabel;
+
+  /// No description provided for @noteLinkPickerSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for an item to link'**
+  String get noteLinkPickerSearchHint;
+
+  /// No description provided for @noteLinkPickerNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching items found.'**
+  String get noteLinkPickerNoMatches;
+
+  /// No description provided for @noteLinkPickerUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Search isn\'t available right now.'**
+  String get noteLinkPickerUnavailable;
+
+  /// No description provided for @noteLinkPickerPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Search to find an item to link.'**
+  String get noteLinkPickerPrompt;
+
+  /// No description provided for @backlinksHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked notes'**
+  String get backlinksHeading;
+
+  /// No description provided for @backlinksEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes link here yet. Link this note from another and it shows up here.'**
+  String get backlinksEmpty;
 
   /// No description provided for @errorNoteNotFound.
   ///
@@ -1908,23 +3072,47 @@ abstract class AppLocalizations {
   /// **'Trash'**
   String get goalViewTrash;
 
-  /// No description provided for @goalsEmptyActive.
+  /// No description provided for @goalEmptyCreateAction.
   ///
   /// In en, this message translates to:
-  /// **'No goals yet. Add one to connect daily work to an outcome.'**
+  /// **'Set your first goal'**
+  String get goalEmptyCreateAction;
+
+  /// Goals Active empty-state title in the forge voice (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'No goals forged yet'**
   String get goalsEmptyActive;
 
-  /// No description provided for @goalsEmptyArchived.
+  /// Goals Active empty-state body (E3).
   ///
   /// In en, this message translates to:
-  /// **'No archived goals'**
+  /// **'A goal ties the day\'s work to an outcome. Set one and give it a roadmap.'**
+  String get goalsEmptyActiveBody;
+
+  /// Goals Archived empty-state title (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing archived yet'**
   String get goalsEmptyArchived;
+
+  /// Goals Archived empty-state body (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Archive a goal to keep its record without it sitting in your active list.'**
+  String get goalsEmptyArchivedBody;
 
   /// No description provided for @goalsEmptyTrash.
   ///
   /// In en, this message translates to:
   /// **'Trash is empty'**
   String get goalsEmptyTrash;
+
+  /// Goals Trash empty-state body; this view offers no create action (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted goals rest here until you restore them or clear them out.'**
+  String get goalsEmptyTrashBody;
 
   /// No description provided for @goalArchive.
   ///
@@ -2073,7 +3261,7 @@ abstract class AppLocalizations {
   /// No description provided for @goalMilestonesEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No milestones yet'**
+  /// **'No milestones yet. Add one to mark real progress on this goal.'**
   String get goalMilestonesEmpty;
 
   /// No description provided for @goalMilestoneAdd.
@@ -2253,7 +3441,7 @@ abstract class AppLocalizations {
   /// No description provided for @goalTopicsEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No topics yet'**
+  /// **'No topics yet. Add one to break this section into work you can do.'**
   String get goalTopicsEmpty;
 
   /// No description provided for @goalRebalanceTopics.
@@ -2346,6 +3534,54 @@ abstract class AppLocalizations {
   /// **'Add'**
   String get goalDialogAdd;
 
+  /// No description provided for @goalOutlineTreeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Roadmap outline'**
+  String get goalOutlineTreeLabel;
+
+  /// No description provided for @goalRelationshipsInspector.
+  ///
+  /// In en, this message translates to:
+  /// **'Relationships'**
+  String get goalRelationshipsInspector;
+
+  /// No description provided for @goalRelationshipGoalHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal'**
+  String get goalRelationshipGoalHeading;
+
+  /// No description provided for @goalRelationshipRoadmapHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Roadmap'**
+  String get goalRelationshipRoadmapHeading;
+
+  /// No description provided for @goalRelationshipOpenGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Open goal'**
+  String get goalRelationshipOpenGoal;
+
+  /// No description provided for @goalRelationshipOpenRoadmap.
+  ///
+  /// In en, this message translates to:
+  /// **'Open roadmap'**
+  String get goalRelationshipOpenRoadmap;
+
+  /// No description provided for @goalSectionCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse {label}'**
+  String goalSectionCollapse(String label);
+
+  /// No description provided for @goalSectionExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand {label}'**
+  String goalSectionExpand(String label);
+
   /// No description provided for @habitsUnavailable.
   ///
   /// In en, this message translates to:
@@ -2364,10 +3600,16 @@ abstract class AppLocalizations {
   /// **'Today\'s habits'**
   String get habitsListLabel;
 
-  /// No description provided for @habitsTodayEmpty.
+  /// Habits Today empty-state title in the forge voice (E3).
   ///
   /// In en, this message translates to:
-  /// **'No habits scheduled for today. When one comes due, it shows up here.'**
+  /// **'No habits due today'**
+  String get habitsTodayEmptyTitle;
+
+  /// Habits Today empty-state body: what the surface is for and the action that fills it (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Habits are the work you repeat. Pick one thing you will do daily and it shows up here when it comes due.'**
   String get habitsTodayEmpty;
 
   /// No description provided for @habitCheckMarkDone.
@@ -2466,6 +3708,54 @@ abstract class AppLocalizations {
   /// **'{total} of {target} {unit}'**
   String habitTargetProgress(int total, int target, String unit);
 
+  /// No description provided for @habitTargetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Target'**
+  String get habitTargetLabel;
+
+  /// No description provided for @habitPeriodEachDay.
+  ///
+  /// In en, this message translates to:
+  /// **'each day'**
+  String get habitPeriodEachDay;
+
+  /// No description provided for @habitPeriodEachWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'each week'**
+  String get habitPeriodEachWeek;
+
+  /// No description provided for @habitPeriodEachMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'each month'**
+  String get habitPeriodEachMonth;
+
+  /// No description provided for @habitTargetBooleanDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Check in {period}'**
+  String habitTargetBooleanDesc(String period);
+
+  /// No description provided for @habitTargetAbstinenceDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay clear {period}'**
+  String habitTargetAbstinenceDesc(String period);
+
+  /// No description provided for @habitTargetCountDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 time {period}} other{{count} times {period}}}'**
+  String habitTargetCountDesc(int count, String period);
+
+  /// No description provided for @habitTargetMeasuredDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} {unit} {period}'**
+  String habitTargetMeasuredDesc(String value, String unit, String period);
+
   /// No description provided for @habitConsistencyNoData.
   ///
   /// In en, this message translates to:
@@ -2529,7 +3819,7 @@ abstract class AppLocalizations {
   /// No description provided for @habitHistoryEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No occurrences yet'**
+  /// **'No occurrences yet. Check in once and the history builds here.'**
   String get habitHistoryEmpty;
 
   /// No description provided for @habitHistoryLabel.
@@ -2736,6 +4026,162 @@ abstract class AppLocalizations {
   /// **'Technical detail: {detail}'**
   String recoveryDetail(String detail);
 
+  /// No description provided for @settingsAppLock.
+  ///
+  /// In en, this message translates to:
+  /// **'App lock (PIN)'**
+  String get settingsAppLock;
+
+  /// No description provided for @settingsAppLockSubtitleSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Protect Forge with a PIN'**
+  String get settingsAppLockSubtitleSet;
+
+  /// No description provided for @settingsAppLockSubtitleChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Your PIN is on. Change it here.'**
+  String get settingsAppLockSubtitleChange;
+
+  /// No description provided for @settingsAppLockSubtitleUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available on this device'**
+  String get settingsAppLockSubtitleUnavailable;
+
+  /// No description provided for @pinSetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set app lock PIN'**
+  String get pinSetTitle;
+
+  /// No description provided for @pinSetInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a 4 to 12 digit PIN. It unlocks the same encrypted data — it is never a new key.'**
+  String get pinSetInstructions;
+
+  /// No description provided for @pinChangeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change app lock PIN'**
+  String get pinChangeTitle;
+
+  /// No description provided for @pinChangeInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your current PIN, then choose a new 4 to 12 digit PIN.'**
+  String get pinChangeInstructions;
+
+  /// No description provided for @pinEntryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your PIN'**
+  String get pinEntryTitle;
+
+  /// No description provided for @pinEntrySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your PIN to unlock Forge.'**
+  String get pinEntrySubtitle;
+
+  /// No description provided for @pinFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN'**
+  String get pinFieldLabel;
+
+  /// No description provided for @pinConfirmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm PIN'**
+  String get pinConfirmLabel;
+
+  /// No description provided for @pinCurrentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current PIN'**
+  String get pinCurrentLabel;
+
+  /// No description provided for @pinNewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New PIN'**
+  String get pinNewLabel;
+
+  /// No description provided for @pinFormatError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 4 to 12 digits.'**
+  String get pinFormatError;
+
+  /// No description provided for @pinMismatchError.
+  ///
+  /// In en, this message translates to:
+  /// **'Those PINs do not match.'**
+  String get pinMismatchError;
+
+  /// No description provided for @pinActionSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save PIN'**
+  String get pinActionSave;
+
+  /// No description provided for @pinActionChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change PIN'**
+  String get pinActionChange;
+
+  /// No description provided for @pinActionUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get pinActionUnlock;
+
+  /// No description provided for @pinSetSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Your app lock PIN is set.'**
+  String get pinSetSuccess;
+
+  /// No description provided for @pinChangeSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Your app lock PIN is changed.'**
+  String get pinChangeSuccess;
+
+  /// No description provided for @pinIncorrectCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'That current PIN is not right. Your PIN was not changed.'**
+  String get pinIncorrectCurrent;
+
+  /// No description provided for @pinRemainingAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{That PIN is not right. 1 attempt left.} other{That PIN is not right. {count} attempts left.}}'**
+  String pinRemainingAttempts(int count);
+
+  /// No description provided for @pinRetryLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Forge is locked to protect your data.'**
+  String get pinRetryLimited;
+
+  /// No description provided for @pinUnavailableMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'App lock with a PIN is not available on this device.'**
+  String get pinUnavailableMessage;
+
+  /// No description provided for @pinRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Forge could not update your PIN. Your data is unchanged.'**
+  String get pinRejected;
+
   /// No description provided for @searchTitle.
   ///
   /// In en, this message translates to:
@@ -2916,6 +4362,144 @@ abstract class AppLocalizations {
   /// **'Enter a search before saving.'**
   String get searchSaveNothing;
 
+  /// No description provided for @searchFilterBarLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get searchFilterBarLabel;
+
+  /// No description provided for @searchFilterTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get searchFilterTag;
+
+  /// No description provided for @searchFilterGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal'**
+  String get searchFilterGoal;
+
+  /// No description provided for @searchFilterCourse.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning'**
+  String get searchFilterCourse;
+
+  /// No description provided for @searchFilterDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get searchFilterDate;
+
+  /// No description provided for @searchFilterAnyGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Any goal'**
+  String get searchFilterAnyGoal;
+
+  /// No description provided for @searchFilterAnyCourse.
+  ///
+  /// In en, this message translates to:
+  /// **'Any resource'**
+  String get searchFilterAnyCourse;
+
+  /// No description provided for @searchFilterNoTags.
+  ///
+  /// In en, this message translates to:
+  /// **'No tags yet'**
+  String get searchFilterNoTags;
+
+  /// No description provided for @searchFilterNoGoals.
+  ///
+  /// In en, this message translates to:
+  /// **'No goals yet'**
+  String get searchFilterNoGoals;
+
+  /// No description provided for @searchFilterNoCourses.
+  ///
+  /// In en, this message translates to:
+  /// **'No learning resources yet'**
+  String get searchFilterNoCourses;
+
+  /// No description provided for @searchFilterClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get searchFilterClearAll;
+
+  /// No description provided for @searchFilterTagCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 tag} other{{count} tags}}'**
+  String searchFilterTagCount(int count);
+
+  /// No description provided for @searchFilterDateRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} – {end}'**
+  String searchFilterDateRange(String start, String end);
+
+  /// No description provided for @searchFilterDateStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start date'**
+  String get searchFilterDateStart;
+
+  /// No description provided for @searchFilterDateEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End date'**
+  String get searchFilterDateEnd;
+
+  /// No description provided for @searchFilterDatePickStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a start date'**
+  String get searchFilterDatePickStart;
+
+  /// No description provided for @searchFilterDatePickEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick an end date'**
+  String get searchFilterDatePickEnd;
+
+  /// No description provided for @searchFilterDateApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply date range'**
+  String get searchFilterDateApply;
+
+  /// No description provided for @searchFilterDateClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear date range'**
+  String get searchFilterDateClear;
+
+  /// No description provided for @searchFilterInvalidRange.
+  ///
+  /// In en, this message translates to:
+  /// **'The start date must be on or before the end date.'**
+  String get searchFilterInvalidRange;
+
+  /// No description provided for @searchFilterDroppedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Some saved filters are no longer available and were not applied.'**
+  String get searchFilterDroppedNotice;
+
+  /// No description provided for @dialogClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get dialogClear;
+
+  /// No description provided for @dialogClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get dialogClose;
+
   /// No description provided for @commandPaletteTitle.
   ///
   /// In en, this message translates to:
@@ -2982,11 +4566,197 @@ abstract class AppLocalizations {
   /// **'Manage Life Areas'**
   String get commandManageAreas;
 
+  /// Heading for the command palette group that holds global actions (UXR-SCR-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get commandGroupActions;
+
+  /// Heading for the command palette group that navigates to a place (UXR-SCR-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Go to'**
+  String get commandGroupNavigation;
+
+  /// Shows the resolved keyboard shortcut that opens the command palette (UXR-SCR-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Open with {shortcut}'**
+  String commandPaletteOpenShortcut(String shortcut);
+
+  /// Shown in place of the palette open shortcut when a higher-priority binding won the chord (UXR-SCR-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcut not assigned'**
+  String get commandPaletteShortcutUnassigned;
+
+  /// Command palette no-match state heading (UXR-SCR-011).
+  ///
+  /// In en, this message translates to:
+  /// **'No matching commands'**
+  String get commandPaletteNoMatchTitle;
+
+  /// Command palette no-match state explanation (UXR-SCR-011).
+  ///
+  /// In en, this message translates to:
+  /// **'No commands match “{query}”. Try a different word, or use the navigation and menus.'**
+  String commandPaletteNoMatchBody(String query);
+
+  /// Command palette empty state heading when there are no commands to show (UXR-SCR-011).
+  ///
+  /// In en, this message translates to:
+  /// **'No commands available'**
+  String get commandPaletteEmptyTitle;
+
+  /// Command palette empty state explanation (UXR-SCR-011).
+  ///
+  /// In en, this message translates to:
+  /// **'There are no commands to show right now. Use the navigation and menus to move around.'**
+  String get commandPaletteEmptyBody;
+
+  /// Command palette loading state heading (UXR-SCR-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Loading commands'**
+  String get commandPaletteLoadingTitle;
+
+  /// Command palette loading state explanation (UXR-SCR-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Getting the available commands ready.'**
+  String get commandPaletteLoadingBody;
+
+  /// Command palette error state heading (UXR-SCR-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load commands'**
+  String get commandPaletteErrorTitle;
+
+  /// Command palette error state explanation (UXR-SCR-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong loading the command list. Your navigation and menus still work.'**
+  String get commandPaletteErrorBody;
+
+  /// Command palette error state retry action (UXR-SCR-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get commandPaletteRetry;
+
+  /// Menu item that opens the Recent activity sheet, the visible non-palette path for the Recent activity command (UXR-A11Y-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Recent activity'**
+  String get menuRecentActivity;
+
   /// No description provided for @settingsTitle.
   ///
   /// In en, this message translates to:
   /// **'Settings'**
   String get settingsTitle;
+
+  /// Accessible label and hint for the Settings category search field (UXR-SCR-008).
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings'**
+  String get settingsSearchLabel;
+
+  /// Tooltip/label for clearing the Settings search field (UXR-SCR-008).
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get settingsSearchClear;
+
+  /// Settings category grouping experience/customization options (UXR-SCR-008).
+  ///
+  /// In en, this message translates to:
+  /// **'Experience'**
+  String get settingsCategoryExperience;
+
+  /// Settings category grouping privacy and security options such as the app lock (UXR-SCR-008).
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy & security'**
+  String get settingsCategoryPrivacy;
+
+  /// Settings category grouping optional capabilities/feature surfaces (UXR-SCR-008).
+  ///
+  /// In en, this message translates to:
+  /// **'Capabilities'**
+  String get settingsCategoryCapabilities;
+
+  /// Title of the Settings > Experience row that chooses the app theme: light, dark, or follow the system (G1).
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsTheme;
+
+  /// Explanation under the Theme row in Settings > Experience (G1).
+  ///
+  /// In en, this message translates to:
+  /// **'Forge is dark by default. Pick light, or follow your device.'**
+  String get settingsThemeSubtitle;
+
+  /// Theme option that follows the device light/dark setting (G1).
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get settingsThemeSystem;
+
+  /// Theme option that always renders the light theme (G1).
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get settingsThemeLight;
+
+  /// Theme option that always renders the dark theme; the Forge default (G1).
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get settingsThemeDark;
+
+  /// Title of the Settings > Experience row that chooses between the Calm and Forge visual intensities (G2).
+  ///
+  /// In en, this message translates to:
+  /// **'Visual intensity'**
+  String get settingsIntensity;
+
+  /// Explanation under the Visual intensity row in Settings > Experience (G2).
+  ///
+  /// In en, this message translates to:
+  /// **'Forge keeps the ember glow and motion. Calm turns off decorative glow and motion.'**
+  String get settingsIntensitySubtitle;
+
+  /// Visual intensity option: no ember glow and no decorative motion, essential transitions kept (G2).
+  ///
+  /// In en, this message translates to:
+  /// **'Calm'**
+  String get settingsIntensityCalm;
+
+  /// Visual intensity option: full Forge identity with ember glow and motion; the default (G2).
+  ///
+  /// In en, this message translates to:
+  /// **'Forge'**
+  String get settingsIntensityForge;
+
+  /// Footnote clarifying that Calm is an additional choice on top of the OS reduced-motion setting, never a replacement for it (G2).
+  ///
+  /// In en, this message translates to:
+  /// **'Your device\'s reduced-motion setting is always respected.'**
+  String get settingsIntensityReducedMotionNote;
+
+  /// Heading for the Settings search no-match state (UXR-SCR-008, UXR-SCR-009).
+  ///
+  /// In en, this message translates to:
+  /// **'No matching settings'**
+  String get settingsNoMatchTitle;
+
+  /// Body for the Settings search no-match state (UXR-SCR-008, UXR-SCR-009).
+  ///
+  /// In en, this message translates to:
+  /// **'No settings match \"{query}\". Try a different word.'**
+  String settingsNoMatchBody(String query);
 
   /// No description provided for @settingsSectionGeneral.
   ///
@@ -3066,23 +4836,35 @@ abstract class AppLocalizations {
   /// **'Body weight'**
   String get fitnessSectionBodyWeight;
 
-  /// No description provided for @fitnessTemplatesEmpty.
+  /// Fitness templates empty-state body naming the section action (E3).
   ///
   /// In en, this message translates to:
-  /// **'No workout templates yet. Create one to get started.'**
+  /// **'No templates yet. Create one for a session you repeat, so you never rebuild it.'**
   String get fitnessTemplatesEmpty;
 
-  /// No description provided for @fitnessSessionsEmpty.
+  /// Fitness sessions empty-state body naming the section action (E3).
   ///
   /// In en, this message translates to:
-  /// **'No workouts logged yet.'**
+  /// **'No workouts logged yet. Log one and the record starts here.'**
   String get fitnessSessionsEmpty;
 
-  /// No description provided for @fitnessBodyWeightEmpty.
+  /// Fitness body-weight empty-state body naming the section action (E3).
   ///
   /// In en, this message translates to:
-  /// **'No body-weight measurements yet.'**
+  /// **'No body-weight measurements yet. Record one to start tracking the trend.'**
   String get fitnessBodyWeightEmpty;
+
+  /// No description provided for @fitnessListLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fitness records'**
+  String get fitnessListLabel;
+
+  /// No description provided for @fitnessLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your fitness records…'**
+  String get fitnessLoading;
 
   /// No description provided for @fitnessNewTemplate.
   ///
@@ -3228,10 +5010,16 @@ abstract class AppLocalizations {
   /// **'Life Areas aren\'t available yet.'**
   String get areasUnavailable;
 
-  /// No description provided for @areasEmpty.
+  /// Life Areas empty-state title (E3).
   ///
   /// In en, this message translates to:
-  /// **'No Life Areas yet. Add one to start organizing.'**
+  /// **'No Life Areas yet'**
+  String get areasEmptyTitle;
+
+  /// Life Areas empty-state body naming the action that fills it (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Life Areas are the buckets your work belongs to. Add the first one and start sorting.'**
   String get areasEmpty;
 
   /// No description provided for @areaAdd.
@@ -3504,6 +5292,42 @@ abstract class AppLocalizations {
   /// **'Passphrase'**
   String get recoveryCenterPassphraseLabel;
 
+  /// No description provided for @recoveryCenterReplaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace current data with this backup?'**
+  String get recoveryCenterReplaceTitle;
+
+  /// No description provided for @recoveryCenterReplaceAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace and restore'**
+  String get recoveryCenterReplaceAction;
+
+  /// No description provided for @recoveryCenterReplaceSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected backup: {label}'**
+  String recoveryCenterReplaceSelected(String label);
+
+  /// No description provided for @recoveryCenterReplaceConsequence.
+  ///
+  /// In en, this message translates to:
+  /// **'Forge builds and verifies a fresh copy from this backup, then switches to it in one step. This replaces the data currently on this device.'**
+  String get recoveryCenterReplaceConsequence;
+
+  /// No description provided for @recoveryCenterReplaceBackupImplication.
+  ///
+  /// In en, this message translates to:
+  /// **'Your current data is saved as an automatic safety backup before the switch.'**
+  String get recoveryCenterReplaceBackupImplication;
+
+  /// No description provided for @recoveryCenterReplaceUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'You can restore your current data from that automatic safety backup.'**
+  String get recoveryCenterReplaceUndo;
+
   /// No description provided for @settingsBackup.
   ///
   /// In en, this message translates to:
@@ -3702,10 +5526,16 @@ abstract class AppLocalizations {
   /// **'Learning resources'**
   String get learningListLabel;
 
-  /// No description provided for @learningEmpty.
+  /// Learning list empty-state title in the forge voice (E3).
   ///
   /// In en, this message translates to:
-  /// **'No learning resources yet. Add one to start tracking what you\'re learning.'**
+  /// **'Nothing on the bench yet'**
+  String get learningEmptyTitle;
+
+  /// Learning list empty-state body naming the action that fills it (E3).
+  ///
+  /// In en, this message translates to:
+  /// **'Track a course, book, or paper here and log what you work through. Add the first resource.'**
   String get learningEmpty;
 
   /// No description provided for @learnNew.
@@ -3713,6 +5543,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New resource'**
   String get learnNew;
+
+  /// No description provided for @learnEmptyCreateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the first resource'**
+  String get learnEmptyCreateAction;
 
   /// No description provided for @learnCreateTitle.
   ///
@@ -3864,6 +5700,54 @@ abstract class AppLocalizations {
   /// **'All items complete'**
   String get learnResumeComplete;
 
+  /// No description provided for @learnResumeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get learnResumeAction;
+
+  /// No description provided for @learnResumeActionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume at {title}'**
+  String learnResumeActionLabel(String title);
+
+  /// No description provided for @learnOpenSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Open source'**
+  String get learnOpenSource;
+
+  /// No description provided for @learnOpenSourceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open source'**
+  String get learnOpenSourceTitle;
+
+  /// No description provided for @learnOpenSourceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {host} in your browser?'**
+  String learnOpenSourceBody(String host);
+
+  /// No description provided for @learnOpenSourceConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get learnOpenSourceConfirm;
+
+  /// No description provided for @learnOpenSourceBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'This source link can\'t be opened.'**
+  String get learnOpenSourceBlocked;
+
+  /// No description provided for @learnOpenSourceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The source couldn\'t be opened.'**
+  String get learnOpenSourceFailed;
+
   /// No description provided for @learnStartStudy.
   ///
   /// In en, this message translates to:
@@ -3972,6 +5856,126 @@ abstract class AppLocalizations {
   /// **'Plan saved'**
   String get plannerSaved;
 
+  /// No description provided for @plannerDateNavigationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Planning day navigation'**
+  String get plannerDateNavigationLabel;
+
+  /// No description provided for @plannerPreviousDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous day'**
+  String get plannerPreviousDay;
+
+  /// No description provided for @plannerNextDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Next day'**
+  String get plannerNextDay;
+
+  /// No description provided for @plannerToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get plannerToday;
+
+  /// No description provided for @plannerAgendaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Agenda'**
+  String get plannerAgendaTitle;
+
+  /// No description provided for @plannerAgendaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Planner agenda'**
+  String get plannerAgendaLabel;
+
+  /// No description provided for @plannerAgendaEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing linked to this day yet. Link a task or goal to plan the day\'s work.'**
+  String get plannerAgendaEmpty;
+
+  /// No description provided for @plannerReferenceTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get plannerReferenceTask;
+
+  /// No description provided for @plannerReferenceGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal'**
+  String get plannerReferenceGoal;
+
+  /// No description provided for @plannerReferenceHabit.
+  ///
+  /// In en, this message translates to:
+  /// **'Habit'**
+  String get plannerReferenceHabit;
+
+  /// No description provided for @plannerReferenceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get plannerReferenceNote;
+
+  /// No description provided for @plannerReferenceCarried.
+  ///
+  /// In en, this message translates to:
+  /// **'Carried forward'**
+  String get plannerReferenceCarried;
+
+  /// No description provided for @plannerReferenceRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from agenda'**
+  String get plannerReferenceRemove;
+
+  /// No description provided for @plannerCarryForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Carry forward'**
+  String get plannerCarryForward;
+
+  /// No description provided for @plannerCarryForwardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Carry forward incomplete work'**
+  String get plannerCarryForwardTitle;
+
+  /// No description provided for @plannerCarryForwardDatesUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Task dates will not change.'**
+  String get plannerCarryForwardDatesUnchanged;
+
+  /// No description provided for @plannerCarryForwardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Select incomplete items from {date} to carry into this day.'**
+  String plannerCarryForwardBody(String date);
+
+  /// No description provided for @plannerCarryForwardEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s no incomplete work from the previous day to carry forward.'**
+  String get plannerCarryForwardEmpty;
+
+  /// No description provided for @plannerCarryForwardConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Carry forward'**
+  String get plannerCarryForwardConfirm;
+
+  /// No description provided for @plannerCarryForwardApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 item carried forward} other{{count} items carried forward}}'**
+  String plannerCarryForwardApplied(int count);
+
   /// No description provided for @settingsInsights.
   ///
   /// In en, this message translates to:
@@ -3996,6 +6000,12 @@ abstract class AppLocalizations {
   /// **'Insights aren\'t available yet.'**
   String get insightsUnavailable;
 
+  /// Insights no-data body explaining what produces the numbers (E3, UXR-SCR-008).
+  ///
+  /// In en, this message translates to:
+  /// **'Insights are derived from work you log. Log tasks, habits, or focus time and the numbers build here.'**
+  String get insightsNoData;
+
   /// No description provided for @insightsWeekly.
   ///
   /// In en, this message translates to:
@@ -4014,6 +6024,84 @@ abstract class AppLocalizations {
   /// **'Insight period'**
   String get insightsPeriodLabel;
 
+  /// No description provided for @settingsDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard'**
+  String get settingsDashboard;
+
+  /// No description provided for @settingsDashboardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal progress and explainable metrics'**
+  String get settingsDashboardSubtitle;
+
+  /// No description provided for @dashboardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard'**
+  String get dashboardTitle;
+
+  /// No description provided for @dashboardUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The dashboard isn\'t available yet.'**
+  String get dashboardUnavailable;
+
+  /// No description provided for @dashboardGoalProgressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal progress'**
+  String get dashboardGoalProgressTitle;
+
+  /// No description provided for @dashboardGoalColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal'**
+  String get dashboardGoalColumn;
+
+  /// No description provided for @dashboardProgressColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress'**
+  String get dashboardProgressColumn;
+
+  /// No description provided for @dashboardAllGoals.
+  ///
+  /// In en, this message translates to:
+  /// **'All goals'**
+  String get dashboardAllGoals;
+
+  /// No description provided for @dashboardNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'No data'**
+  String get dashboardNoData;
+
+  /// No description provided for @dashboardNoGoalData.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal progress is derived from roadmap topics. Add topics to a goal and the progress shows here.'**
+  String get dashboardNoGoalData;
+
+  /// No description provided for @dashboardGoalFormulaNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress is derived from completed roadmap-topic weight over eligible topic weight; goals with no eligible topics are omitted.'**
+  String get dashboardGoalFormulaNote;
+
+  /// No description provided for @dashboardMetricsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Period metrics'**
+  String get dashboardMetricsTitle;
+
+  /// No description provided for @todayDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard'**
+  String get todayDashboard;
+
   /// No description provided for @tasksSavedFilterNotFoundTitle.
   ///
   /// In en, this message translates to:
@@ -4023,7 +6111,7 @@ abstract class AppLocalizations {
   /// No description provided for @tasksSavedFilterNotFoundBody.
   ///
   /// In en, this message translates to:
-  /// **'This saved filter is no longer available.'**
+  /// **'This saved filter is no longer available. Open Tasks and set the filters again.'**
   String get tasksSavedFilterNotFoundBody;
 
   /// No description provided for @learnItemNotFound.
@@ -4277,6 +6365,870 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{seconds} s'**
   String fitnessSetDurationSec(int seconds);
+
+  /// No description provided for @remindersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get remindersTitle;
+
+  /// No description provided for @remindersManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get remindersManage;
+
+  /// No description provided for @remindersAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add reminder'**
+  String get remindersAdd;
+
+  /// No description provided for @remindersEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No reminders yet. Add one to be told when this comes due.'**
+  String get remindersEmpty;
+
+  /// No description provided for @remindersUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders aren\'t available yet.'**
+  String get remindersUnavailable;
+
+  /// No description provided for @reminderDeleteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete reminder'**
+  String get reminderDeleteLabel;
+
+  /// No description provided for @reminderDeletedConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder deleted'**
+  String get reminderDeletedConfirm;
+
+  /// No description provided for @reminderCreatedConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder added'**
+  String get reminderCreatedConfirm;
+
+  /// No description provided for @reminderSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Forge could not save the reminder. Your entry was kept — try again.'**
+  String get reminderSaveFailed;
+
+  /// No description provided for @reminderRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get reminderRetry;
+
+  /// No description provided for @reminderPermissionExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Forge will ask your device for permission to show notifications after you add a reminder.'**
+  String get reminderPermissionExplanation;
+
+  /// No description provided for @reminderAt.
+  ///
+  /// In en, this message translates to:
+  /// **'At {datetime}'**
+  String reminderAt(String datetime);
+
+  /// No description provided for @reminderBeforeDue.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min before it\'s due'**
+  String reminderBeforeDue(int minutes);
+
+  /// No description provided for @reminderCategoryTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get reminderCategoryTask;
+
+  /// No description provided for @reminderCategoryHabit.
+  ///
+  /// In en, this message translates to:
+  /// **'Habit'**
+  String get reminderCategoryHabit;
+
+  /// No description provided for @reminderCategoryStudy.
+  ///
+  /// In en, this message translates to:
+  /// **'Study'**
+  String get reminderCategoryStudy;
+
+  /// No description provided for @reminderCategoryDeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Deadline'**
+  String get reminderCategoryDeadline;
+
+  /// No description provided for @reminderCategoryWorkout.
+  ///
+  /// In en, this message translates to:
+  /// **'Workout'**
+  String get reminderCategoryWorkout;
+
+  /// No description provided for @reminderTriggerAbsolute.
+  ///
+  /// In en, this message translates to:
+  /// **'At a time'**
+  String get reminderTriggerAbsolute;
+
+  /// No description provided for @reminderTriggerOffset.
+  ///
+  /// In en, this message translates to:
+  /// **'Before it\'s due'**
+  String get reminderTriggerOffset;
+
+  /// No description provided for @reminderStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get reminderStatusPending;
+
+  /// No description provided for @reminderStatusScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get reminderStatusScheduled;
+
+  /// No description provided for @reminderStatusSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Not scheduled'**
+  String get reminderStatusSkipped;
+
+  /// No description provided for @reminderStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not schedule'**
+  String get reminderStatusFailed;
+
+  /// No description provided for @reminderDiagnosticPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification permission is off.'**
+  String get reminderDiagnosticPermissionDenied;
+
+  /// No description provided for @reminderDiagnosticOsQuotaExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'The system reminder limit was reached.'**
+  String get reminderDiagnosticOsQuotaExceeded;
+
+  /// No description provided for @reminderDiagnosticExactAlarmUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact alarms are unavailable; this may fire inexactly.'**
+  String get reminderDiagnosticExactAlarmUnavailable;
+
+  /// No description provided for @reminderDiagnosticUnsupportedActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification actions aren\'t supported on this device.'**
+  String get reminderDiagnosticUnsupportedActions;
+
+  /// No description provided for @reminderDiagnosticSchedulerFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'The system scheduler rejected this reminder.'**
+  String get reminderDiagnosticSchedulerFailure;
+
+  /// No description provided for @reminderDiagnosticCategoryDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This reminder category is turned off.'**
+  String get reminderDiagnosticCategoryDisabled;
+
+  /// No description provided for @reminderDiagnosticSchedulerUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications aren\'t available on this device.'**
+  String get reminderDiagnosticSchedulerUnavailable;
+
+  /// No description provided for @reminderDiagnosticOsNotificationsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'System notifications aren\'t available on Windows. Forge shows due reminders in the in-app list below.'**
+  String get reminderDiagnosticOsNotificationsUnavailable;
+
+  /// No description provided for @reminderEditorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New reminder'**
+  String get reminderEditorTitle;
+
+  /// No description provided for @reminderEditorCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get reminderEditorCancel;
+
+  /// No description provided for @reminderEditorCategoryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get reminderEditorCategoryLabel;
+
+  /// No description provided for @reminderEditorTriggerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'When'**
+  String get reminderEditorTriggerLabel;
+
+  /// No description provided for @reminderEditorPickDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick date'**
+  String get reminderEditorPickDate;
+
+  /// No description provided for @reminderEditorPickTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick time'**
+  String get reminderEditorPickTime;
+
+  /// No description provided for @reminderEditorOffsetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes before due'**
+  String get reminderEditorOffsetLabel;
+
+  /// No description provided for @reminderEditorOffsetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 30'**
+  String get reminderEditorOffsetHint;
+
+  /// No description provided for @reminderEditorOffsetInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive number of minutes.'**
+  String get reminderEditorOffsetInvalid;
+
+  /// No description provided for @reminderEditorConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Add reminder'**
+  String get reminderEditorConfirm;
+
+  /// No description provided for @reminderEditorSelectDateTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a date and time.'**
+  String get reminderEditorSelectDateTime;
+
+  /// No description provided for @reminderEditorEnterOffset.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter how many minutes before it\'s due.'**
+  String get reminderEditorEnterOffset;
+
+  /// No description provided for @reminderEditorTimezone.
+  ///
+  /// In en, this message translates to:
+  /// **'Timezone: {timezone}'**
+  String reminderEditorTimezone(String timezone);
+
+  /// No description provided for @notificationSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders & notifications'**
+  String get notificationSettingsTitle;
+
+  /// No description provided for @notificationSettingsQuietHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet hours'**
+  String get notificationSettingsQuietHours;
+
+  /// No description provided for @notificationSettingsQuietHoursSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Defer reminders during these hours.'**
+  String get notificationSettingsQuietHoursSubtitle;
+
+  /// No description provided for @notificationSettingsQuietStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get notificationSettingsQuietStart;
+
+  /// No description provided for @notificationSettingsQuietEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get notificationSettingsQuietEnd;
+
+  /// No description provided for @notificationSettingsCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get notificationSettingsCategories;
+
+  /// No description provided for @notificationSettingsCategoriesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which reminders can notify you.'**
+  String get notificationSettingsCategoriesSubtitle;
+
+  /// No description provided for @notificationSettingsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get notificationSettingsSave;
+
+  /// No description provided for @notificationSettingsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings saved'**
+  String get notificationSettingsSaved;
+
+  /// No description provided for @notificationSettingsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Forge could not save settings. Try again.'**
+  String get notificationSettingsSaveFailed;
+
+  /// No description provided for @inAppRemindersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Due reminders'**
+  String get inAppRemindersTitle;
+
+  /// No description provided for @inAppRemindersDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'System notifications aren\'t available on Windows, so Forge shows reminders that are due here.'**
+  String get inAppRemindersDescription;
+
+  /// No description provided for @inAppRemindersEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No reminders are due right now.'**
+  String get inAppRemindersEmpty;
+
+  /// No description provided for @inAppReminderDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Due {datetime}'**
+  String inAppReminderDue(String datetime);
+
+  /// No description provided for @settingsNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders & notifications'**
+  String get settingsNotifications;
+
+  /// No description provided for @settingsNotificationsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet hours and reminder categories'**
+  String get settingsNotificationsSubtitle;
+
+  /// No description provided for @desktopWidgetTabRoadmap.
+  ///
+  /// In en, this message translates to:
+  /// **'Roadmap'**
+  String get desktopWidgetTabRoadmap;
+
+  /// No description provided for @desktopWidgetTabFocus.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus'**
+  String get desktopWidgetTabFocus;
+
+  /// No description provided for @desktopWidgetRoadmapEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No goals to show yet.'**
+  String get desktopWidgetRoadmapEmpty;
+
+  /// No description provided for @desktopWidgetRoadmapUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Roadmap progress is unavailable right now.'**
+  String get desktopWidgetRoadmapUnavailable;
+
+  /// No description provided for @desktopWidgetFocusUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus is unavailable right now.'**
+  String get desktopWidgetFocusUnavailable;
+
+  /// No description provided for @desktopWidgetFocusStartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No focus session running. Start one to track focused time.'**
+  String get desktopWidgetFocusStartHint;
+
+  /// No description provided for @desktopWidgetGoalProgressSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}: {progress}'**
+  String desktopWidgetGoalProgressSemantics(String title, String progress);
+
+  /// Full public label for the Learning Resources destination, used in the Progress group switcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning Resources'**
+  String get navLearningResources;
+
+  /// Navigation label for the Dashboard destination in the More group switcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard'**
+  String get navDashboard;
+
+  /// Navigation label for the Insights destination in the More group switcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Insights'**
+  String get navInsights;
+
+  /// Navigation label for the Fitness destination in the More group switcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Fitness'**
+  String get navFitness;
+
+  /// Navigation label for the Account & Sync destination in the More group switcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Account & Sync'**
+  String get navAccountSync;
+
+  /// Navigation label for the Recovery destination in the More group switcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery'**
+  String get navRecovery;
+
+  /// Heading announced at the top of a grouped-navigation switcher.
+  ///
+  /// In en, this message translates to:
+  /// **'{group} sections'**
+  String navGroupSwitcherHeading(String group);
+
+  /// Position semantics for an item within a grouped-navigation switcher list.
+  ///
+  /// In en, this message translates to:
+  /// **'{position} of {total}'**
+  String navGroupSwitcherItemPosition(int position, int total);
+
+  /// Title of the confirmation shown when leaving a surface that has unsaved edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get dirtyDraftDiscardTitle;
+
+  /// Body of the confirmation shown when leaving a surface that has unsaved edits.
+  ///
+  /// In en, this message translates to:
+  /// **'This draft has unsaved changes. Discard them or keep editing.'**
+  String get dirtyDraftDiscardBody;
+
+  /// Action that keeps the unsaved draft and stays on the surface.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get dirtyDraftKeepEditing;
+
+  /// Action that explicitly discards the unsaved draft and leaves the surface.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get dirtyDraftDiscard;
+
+  /// Heading for the Notes list route.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get notesListHeading;
+
+  /// Row title shown when a note has no usable title.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled note'**
+  String get noteUntitled;
+
+  /// Primary action on the empty Notes state that starts note creation.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the first note'**
+  String get noteEmptyCreateAction;
+
+  /// Metadata line for a note row showing when it was last edited.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited {date}'**
+  String noteRowModified(String date);
+
+  /// Metadata line for a note row showing its Life Area.
+  ///
+  /// In en, this message translates to:
+  /// **'Area: {area}'**
+  String noteRowArea(String area);
+
+  /// Badge shown on a note row or status when local unsaved edits exist.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get noteDraftBadge;
+
+  /// Quiet save-status label when all edits are committed locally.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get noteStatusSavedLabel;
+
+  /// Quiet save-status label when the editor holds dirty edits.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved changes'**
+  String get noteStatusUnsavedLabel;
+
+  /// Quiet save-status label while an edit is being journaled/saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get noteStatusSavingLabel;
+
+  /// Save-status label when the note changed elsewhere while editing.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing conflict'**
+  String get noteStatusConflictLabel;
+
+  /// Save-status label when a save failed; the text is retained.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save'**
+  String get noteStatusFailureLabel;
+
+  /// Detail action on the conflict status that opens the resolution surface.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolve'**
+  String get noteStatusResolveAction;
+
+  /// Title of the editor conflict banner.
+  ///
+  /// In en, this message translates to:
+  /// **'This note changed elsewhere'**
+  String get noteConflictTitle;
+
+  /// Body of the editor conflict banner explaining both copies are kept.
+  ///
+  /// In en, this message translates to:
+  /// **'Your edits are safe. Review the other version before you save.'**
+  String get noteConflictBody;
+
+  /// Conflict action that keeps the local edits and clears the conflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep my version'**
+  String get noteConflictKeepMine;
+
+  /// Conflict action that shows the other (remote) version without overwriting local edits.
+  ///
+  /// In en, this message translates to:
+  /// **'View other version'**
+  String get noteConflictViewOther;
+
+  /// Title of the dialog that shows the other version's content.
+  ///
+  /// In en, this message translates to:
+  /// **'Other version'**
+  String get noteConflictOtherTitle;
+
+  /// Action that closes the other-version dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get noteConflictClose;
+
+  /// Notice stating attachment import is local-only and remote sync is Post-V1.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments stay on this device. Remote attachment sync is planned after V1.'**
+  String get attachmentRemoteSyncPostV1;
+
+  /// Heading of the first-run/onboarding welcome step.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Forge'**
+  String get onboardingTitle;
+
+  /// Explanation on the onboarding welcome step describing the local-first, offline-first experience.
+  ///
+  /// In en, this message translates to:
+  /// **'Forge keeps your work on this device. You can start right now — no account and no connection required.'**
+  String get onboardingBody;
+
+  /// Note on the onboarding welcome step explaining that default Life Areas are created.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ll set up your default Life Areas so you can start right away.'**
+  String get onboardingDefaultAreasNote;
+
+  /// Primary action on onboarding that continues fully offline into a usable Today.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue offline'**
+  String get onboardingContinueOffline;
+
+  /// Secondary, optional action on onboarding that proceeds and opens Account & Sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to sync (optional)'**
+  String get onboardingSignIn;
+
+  /// Optional action on onboarding that opens the reminders capability step.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up reminders'**
+  String get onboardingRemindersSetup;
+
+  /// Label shown on the onboarding reminders control once reminders were enabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders are on'**
+  String get onboardingRemindersOn;
+
+  /// Note shown on the onboarding welcome step when the device is offline; continue-offline stays the primary path.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. That\'s fine — Forge works fully offline and everything stays on this device.'**
+  String get onboardingOfflineBody;
+
+  /// Title of the onboarding loading state while default Life Areas are confirmed/created.
+  ///
+  /// In en, this message translates to:
+  /// **'Setting up Forge'**
+  String get onboardingLoadingTitle;
+
+  /// Explanation of the onboarding loading state.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting your Life Areas ready…'**
+  String get onboardingLoadingBody;
+
+  /// Title of the optional onboarding reminders capability step.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on reminders?'**
+  String get onboardingPermissionTitle;
+
+  /// Explanation of the onboarding reminders capability step.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders can nudge you about scheduled work. You can change this anytime in Settings.'**
+  String get onboardingPermissionBody;
+
+  /// Honest alternative explanation shown when the reminders capability is denied or unsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders aren\'t available on this device right now. You can continue without them and set them up later in Settings.'**
+  String get onboardingPermissionUnsupportedBody;
+
+  /// Primary action on the onboarding reminders capability step that requests the permission.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable reminders'**
+  String get onboardingPermissionEnable;
+
+  /// Secondary action on the onboarding reminders capability step that skips reminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get onboardingPermissionSkip;
+
+  /// Title of the onboarding command-failure state.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup didn\'t finish'**
+  String get onboardingFailureTitle;
+
+  /// Explanation of the onboarding failure state; states that transient choices are retained.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong finishing setup. Your choices are saved — try again, or continue offline.'**
+  String get onboardingFailureBody;
+
+  /// Primary action on the onboarding failure state that retries setup with the retained choices.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get onboardingRetry;
+
+  /// DateTimeField mode toggle: date-only segment (UXR-LOC-001, UXR-LOC-002).
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get dateFieldModeDate;
+
+  /// DateTimeField mode toggle: exact date-and-time segment (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Date & time'**
+  String get dateFieldModeDateTime;
+
+  /// DateTimeField placeholder shown when no due value is set (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'No due date'**
+  String get dateFieldNoValue;
+
+  /// DateTimeField tooltip for the date/time picker affordance (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a date'**
+  String get dateFieldPickerTooltip;
+
+  /// DateTimeField tooltip for the clear affordance (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Clear due date'**
+  String get dateFieldClearTooltip;
+
+  /// DateTimeField typed-entry label in date-only mode (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Type a date'**
+  String get dateFieldTypedEntryDate;
+
+  /// DateTimeField typed-entry label in exact-time mode (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Type a date and time'**
+  String get dateFieldTypedEntryDateTime;
+
+  /// RecurrenceEditor frequency dropdown label (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Repeats'**
+  String get recurrenceEditorRepeats;
+
+  /// RecurrenceEditor weekday picker label (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'On days'**
+  String get recurrenceEditorOnDays;
+
+  /// RecurrenceEditor day-of-month stepper label (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Day of month'**
+  String get recurrenceEditorDayOfMonth;
+
+  /// RecurrenceEditor end-mode option: ends on a specific date (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'On date'**
+  String get recurrenceEditorEndOnDate;
+
+  /// RecurrenceEditor end-mode option: ends after a number of occurrences (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'After'**
+  String get recurrenceEditorEndAfter;
+
+  /// RecurrenceEditor stepper decrease tooltip (UXR-LOC-001, UXR-LOC-005).
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease'**
+  String get recurrenceEditorDecrease;
+
+  /// RecurrenceEditor stepper increase tooltip (UXR-LOC-001, UXR-LOC-005).
+  ///
+  /// In en, this message translates to:
+  /// **'Increase'**
+  String get recurrenceEditorIncrease;
+
+  /// RecurrenceEditor occurrence-impact preview heading (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Next occurrences'**
+  String get recurrenceEditorNextOccurrences;
+
+  /// RecurrenceEditor edit-scope choice: only this occurrence (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'This event'**
+  String get recurrenceEditorScopeThis;
+
+  /// RecurrenceEditor edit-scope choice: the whole series (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'All events'**
+  String get recurrenceEditorScopeAll;
+
+  /// RecurrenceEditor commit button label (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Save recurrence'**
+  String get recurrenceEditorSave;
+
+  /// ActionRow trailing overflow-menu button tooltip (UXR-LOC-001, UXR-LOC-005).
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get actionRowMenuTooltip;
+
+  /// ActionRow just-committed state chip label (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get actionRowDone;
+
+  /// ActionRow accessible label announced while a completion toggle is in flight (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Saving'**
+  String get actionRowSaving;
+
+  /// Section error-state retry action label (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get sectionRetry;
+
+  /// DestructivePreview statement shown when the action is reversible (UXR-LOC-001, UXR-SAFE-002).
+  ///
+  /// In en, this message translates to:
+  /// **'This action can be undone.'**
+  String get destructiveUndoAvailable;
+
+  /// DestructivePreview statement shown when the action is irreversible (UXR-LOC-001, UXR-SAFE-002).
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone.'**
+  String get destructiveNoUndo;
+
+  /// DestructivePreview label shown while counting affected records (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Counting affected items…'**
+  String get destructiveCounting;
+
+  /// DestructivePreview accessible label for the affected-counts region (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Affected items'**
+  String get destructiveAffectedItems;
+
+  /// DestructivePreview heading for the blocking-reasons notice (UXR-LOC-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get destructiveBlocked;
 }
 
 class _AppLocalizationsDelegate

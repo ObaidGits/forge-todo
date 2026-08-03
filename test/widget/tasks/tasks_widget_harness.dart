@@ -160,11 +160,21 @@ final class TasksWidgetHarness {
 
   /// Pumps the real Forge router (shell + routes) at [initialLocation] with the
   /// tasks stack wired to this harness.
+  /// Pumps the real Forge router (shell + routes) at [initialLocation] with the
+  /// tasks stack wired to this harness.
+  ///
+  /// The optional [size], [textScale] and [textDirection] knobs let
+  /// localization-tolerance tests stress the layout under 40%-expansion
+  /// proxies, RTL mirroring, and compact widths without disturbing existing
+  /// callers (the defaults reproduce the prior behavior).
   Future<void> pumpApp(
     WidgetTester tester, {
     String initialLocation = '/tasks',
+    Size size = const Size(1100, 1800),
+    double textScale = 1.0,
+    TextDirection textDirection = TextDirection.ltr,
   }) async {
-    tester.view.physicalSize = const Size(1100, 1800);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -191,6 +201,15 @@ final class TasksWidgetHarness {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: ForgeTheme.light(),
+          builder: (BuildContext context, Widget? child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: Directionality(
+              textDirection: textDirection,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
           routerConfig: router,
         ),
       ),

@@ -5,15 +5,21 @@ import 'package:forge/app/infrastructure/database/command/command_write.dart';
 import 'package:forge/core/domain/clock.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/result.dart';
+import 'package:forge/core/ui/components/forge_milestone.dart';
+import 'package:forge/core/ui/components/state_view.dart';
+import 'package:forge/core/ui/forge_theme.dart';
+import 'package:forge/core/ui/motifs/forge_ember.dart';
 import 'package:forge/features/focus/application/focus_command_service.dart';
 import 'package:forge/features/focus/application/focus_commands.dart';
 import 'package:forge/features/focus/application/focus_today_contract.dart';
 import 'package:forge/features/focus/domain/focus_mode.dart';
+import 'package:forge/features/focus/domain/focus_time_policy.dart';
 import 'package:forge/features/focus/presentation/focus_providers.dart';
 import 'package:forge/features/focus/presentation/focus_screen.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 
-/// Widget, semantics and interaction tests for the Focus screen.
+/// Widget, semantics and interaction tests for the Foundry-migrated Focus
+/// screen (`UXR-SCR-007`, `UXR-MTF-003`, `UXR-SCR-009`).
 ///
 /// **Validates: Requirements R-FOCUS-001, R-FOCUS-002, R-FOCUS-003,
 /// R-FOCUS-004, R-FOCUS-006, NFR-A11Y-001, NFR-A11Y-002, NFR-A11Y-003**
@@ -24,33 +30,41 @@ void main() {
   );
 
   MaterialApp app() => MaterialApp(
+    theme: ForgeTheme.light(),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    home: const Scaffold(body: FocusScreen()),
+    // The shell owns the Ember viewport scope in production; the test provides
+    // one so the active-focus accent registers against the budget.
+    home: const ForgeEmberScope(child: Scaffold(body: FocusScreen())),
   );
 
   // Not wired: no profile / command service, so the screen is unavailable.
   Widget unwired() => ProviderScope(overrides: [tickerOverride], child: app());
 
-  Widget wiredHost(_FakeFocus fake) => ProviderScope(
-    overrides: [
-      tickerOverride,
-      focusProfileProvider.overrideWithValue(ProfileId('p1')),
-      focusContractProvider.overrideWithValue(fake),
-      focusCommandServiceProvider.overrideWithValue(fake),
-      focusDefaultAreaProvider.overrideWithValue(LifeAreaId('area1')),
-      focusClockProvider.overrideWithValue(_FixedClock()),
-    ],
-    child: app(),
-  );
+  Widget wiredHost(_FakeFocus fake, {FocusTimeCorrection? correction}) =>
+      ProviderScope(
+        overrides: [
+          tickerOverride,
+          focusProfileProvider.overrideWithValue(ProfileId('p1')),
+          focusContractProvider.overrideWithValue(fake),
+          focusCommandServiceProvider.overrideWithValue(fake),
+          focusDefaultAreaProvider.overrideWithValue(LifeAreaId('area1')),
+          focusClockProvider.overrideWithValue(_FixedClock()),
+          if (correction != null)
+            focusTimeCorrectionProvider.overrideWithValue(correction),
+        ],
+        child: app(),
+      );
 
-  testWidgets('shows a calm unavailable state when the stack is not wired', (
+  testWidgets('shows a calm unavailable state via the shared StateView', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(unwired());
     await tester.pumpAndSettle();
 
+    expect(find.byType(StateView), findsOneWidget);
     expect(find.text("Focus isn't available yet"), findsOneWidget);
+    // No dominant action in the unavailable state.
     expect(find.byType(FilledButton), findsNothing);
   });
 
@@ -142,6 +156,207 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(fake.calls, contains('end'));
+    expect(find.text('Start a focus session'), findsOneWidget);
+  });
+
+  testWidgets('timer position and dominant control size are stable across '
+      'pause/resume (UXR-SCR-007)', (WidgetTester tester) async {
+    final _FakeFocus fake = _FakeFocus(
+      initial: const FocusTodaySnapshot(
+        sessionId: 's1',
+        statusWire: 'running',
+        modeWire: 'count_up',
+        accumulatedDurationSec: 65,
+      ),
+    );
+    await tester.pumpWidget(wiredHost(fake));
+    await tester.pumpAndSettle();
+
+    final Finder timer = find.byKey(const ValueKey<String>('focus-elapsed'));
+    final Offset timerRunning = tester.getTopLeft(timer);
+    final Size controlRunning = tester.getSize(
+      find.byKey(const ValueKey<String>('focus-pause')),
+    );
+
+    await tester.tap(find.byKey(const ValueKey<String>('focus-pause')));
+    await tester.pumpAndSettle();
+
+    // The timer has not moved and the dominant control keeps its dimensions
+    // even though its label switched from Pause to Resume (UXR-SCR-007).
+    expect(tester.getTopLeft(timer), timerRunning);
+    final Size controlPaused = tester.getSize(
+      find.byKey(const ValueKey<String>('focus-resume')),
+    );
+    expect(controlPaused, controlRunning);
+  });
+
+  testWidgets(
+    'active session is the reserved Ember active-focus accent (UXR-MTF-003)',
+    (WidgetTester tester) async {
+      final _FakeFocus fake = _FakeFocus(
+        initial: const FocusTodaySnapshot(
+          sessionId: 's1',
+          statusWire: 'running',
+          modeWire: 'count_up',
+          accumulatedDurationSec: 0,
+        ),
+      );
+      await tester.pumpWidget(wiredHost(fake));
+      await tester.pumpAndSettle();
+
+      final ForgeEmberAccent accent = tester.widget<ForgeEmberAccent>(
+        find.byType(ForgeEmberAccent),
+      );
+      expect(accent.purpose, ForgeEmberPurpose.activeFocus);
+      // No assertion should have tripped for the one-dominant-per-viewport
+      // budget.
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'reboot/discontinuity time-correction is explained, not fabricated '
+    '(UXR-SCR-007, R-FOCUS-002)',
+    (WidgetTester tester) async {
+      final _FakeFocus fake = _FakeFocus(
+        initial: const FocusTodaySnapshot(
+          sessionId: 's1',
+          statusWire: 'running',
+          modeWire: 'count_up',
+          accumulatedDurationSec: 0,
+        ),
+      );
+      await tester.pumpWidget(
+        wiredHost(
+          fake,
+          correction: const FocusTimeCorrection(
+            sessionId: 's1',
+            reason: AmbiguityReason.wallDeltaExceedsBound,
+            floorSeconds: 1500,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text("Check this session's time"), findsOneWidget);
+      // The explanation states the safe lower bound (25:00), never a
+      // fabricated duration.
+      expect(find.textContaining('25:00'), findsOneWidget);
+
+      // It can be acknowledged and dismissed.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('focus-time-correction-dismiss')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text("Check this session's time"), findsNothing);
+    },
+  );
+
+  testWidgets('a time correction for a different session is not shown', (
+    WidgetTester tester,
+  ) async {
+    final _FakeFocus fake = _FakeFocus(
+      initial: const FocusTodaySnapshot(
+        sessionId: 's1',
+        statusWire: 'running',
+        modeWire: 'count_up',
+        accumulatedDurationSec: 0,
+      ),
+    );
+    await tester.pumpWidget(
+      wiredHost(
+        fake,
+        correction: const FocusTimeCorrection(
+          sessionId: 'other-session',
+          reason: AmbiguityReason.wallClockWentBackwards,
+          floorSeconds: 60,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("Check this session's time"), findsNothing);
+  });
+
+  testWidgets('the running accent breathes and a paused one holds still '
+      '(UXR-MTF-003, UXR-SCR-007)', (WidgetTester tester) async {
+    final _FakeFocus fake = _FakeFocus(
+      initial: const FocusTodaySnapshot(
+        sessionId: 's1',
+        statusWire: 'running',
+        modeWire: 'count_up',
+        accumulatedDurationSec: 65,
+      ),
+    );
+    await tester.pumpWidget(wiredHost(fake));
+    await tester.pumpAndSettle();
+
+    final Finder breath = find.byType(ForgeEmberBreath);
+    expect(tester.widget<ForgeEmberBreath>(breath).breathing, isTrue);
+    // The breath rides the same cosmetic heartbeat as the timer.
+    expect(tester.widget<ForgeEmberBreath>(breath).phaseSeconds, 65);
+
+    final Offset timer = tester.getTopLeft(
+      find.byKey(const ValueKey<String>('focus-elapsed')),
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('focus-pause')));
+    await tester.pumpAndSettle();
+
+    // Paused: static glow, and the glow never moved the timer.
+    expect(tester.widget<ForgeEmberBreath>(breath).breathing, isFalse);
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey<String>('focus-elapsed'))),
+      timer,
+    );
+  });
+
+  testWidgets('a completed timed block earns one milestone moment on end '
+      '(UXR-MTF-003)', (WidgetTester tester) async {
+    final _FakeFocus fake = _FakeFocus(
+      initial: const FocusTodaySnapshot(
+        sessionId: 's1',
+        statusWire: 'running',
+        modeWire: 'interval',
+        accumulatedDurationSec: 1500,
+        plannedDurationSec: 1500,
+      ),
+    );
+    await tester.pumpWidget(wiredHost(fake));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey<String>('focus-end')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(ForgeMilestone), findsOneWidget);
+    expect(find.text('Deep focus block complete'), findsOneWidget);
+    expect(find.text('25:00'), findsWidgets);
+
+    // One shot: the moment leaves on its own.
+    await tester.pumpAndSettle();
+    expect(find.byType(ForgeMilestone), findsNothing);
+    expect(find.text('Start a focus session'), findsOneWidget);
+  });
+
+  testWidgets('an unfinished session ends quietly, with no celebration', (
+    WidgetTester tester,
+  ) async {
+    final _FakeFocus fake = _FakeFocus(
+      initial: const FocusTodaySnapshot(
+        sessionId: 's1',
+        statusWire: 'running',
+        modeWire: 'interval',
+        accumulatedDurationSec: 120,
+        plannedDurationSec: 1500,
+      ),
+    );
+    await tester.pumpWidget(wiredHost(fake));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey<String>('focus-end')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ForgeMilestone), findsNothing);
     expect(find.text('Start a focus session'), findsOneWidget);
   });
 

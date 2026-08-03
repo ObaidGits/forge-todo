@@ -3,8 +3,11 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/features/search/application/saved_filters_store.dart';
+import 'package:forge/features/search/application/search_filter_engine.dart';
+import 'package:forge/features/search/application/search_filter_options.dart';
 import 'package:forge/features/search/application/search_service.dart';
 import 'package:forge/features/search/domain/saved_search_filter.dart';
+import 'package:forge/features/search/domain/search_date_range.dart';
 import 'package:forge/features/search/domain/search_document.dart';
 
 // ---------------------------------------------------------------------------
@@ -24,6 +27,16 @@ final Provider<SearchService?> searchServiceProvider = Provider<SearchService?>(
   (Ref ref) => null,
 );
 
+/// The filtered-search engine (R-SEARCH-006). Null until wired; when absent the
+/// UI falls back to the plain [searchServiceProvider] with no filter controls.
+final Provider<SearchFilterEngine?> searchFilterEngineProvider =
+    Provider<SearchFilterEngine?>((Ref ref) => null);
+
+/// Supplies the available tag/goal/course filter options (R-SEARCH-006). Null
+/// until wired.
+final Provider<SearchFilterOptionsSource?> searchFilterOptionsProvider =
+    Provider<SearchFilterOptionsSource?>((Ref ref) => null);
+
 /// The durable saved-filters store. Null until wired.
 final Provider<SavedFiltersStore?> savedFiltersStoreProvider =
     Provider<SavedFiltersStore?>((Ref ref) => null);
@@ -33,6 +46,13 @@ final Provider<SavedFiltersStore?> savedFiltersStoreProvider =
 final Provider<bool> searchConfiguredProvider = Provider<bool>((Ref ref) {
   return ref.watch(searchProfileProvider) != null &&
       ref.watch(searchServiceProvider) != null;
+});
+
+/// Whether the R-SEARCH-006 filter dimensions are available (engine + options
+/// source wired). When false the filter bar is hidden entirely.
+final Provider<bool> searchFiltersAvailableProvider = Provider<bool>((Ref ref) {
+  return ref.watch(searchFilterEngineProvider) != null &&
+      ref.watch(searchFilterOptionsProvider) != null;
 });
 
 // ---------------------------------------------------------------------------
@@ -74,29 +94,189 @@ final NotifierProvider<SearchTypesController, Set<String>> searchTypesProvider =
       SearchTypesController.new,
     );
 
-/// The grouped results for the current query/type scope (R-SEARCH-001,
-/// R-SEARCH-002). Reads run against the local index, so results are available
-/// offline (R-SEARCH-003). An empty query yields no results without querying.
-final searchResultsProvider = FutureProvider.autoDispose<SearchResults>((
-  Ref ref,
-) async {
-  final ProfileId? profile = ref.watch(searchProfileProvider);
-  final SearchService? service = ref.watch(searchServiceProvider);
-  final String query = ref.watch(searchQueryProvider).trim();
-  final Set<String> types = ref.watch(searchTypesProvider);
-  if (profile == null || service == null || query.isEmpty) {
-    return SearchResults.empty;
+// ---------------------------------------------------------------------------
+// R-SEARCH-006 filter-dimension state (tag / goal / course / date).
+// ---------------------------------------------------------------------------
+
+/// Selected tag ids, OR within the tag dimension (R-SEARCH-006). Empty means
+/// the tag dimension is unapplied.
+final class SearchTagFilterController extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => <String>{};
+
+  void toggle(String tagId) {
+    final Set<String> next = <String>{...state};
+    if (!next.remove(tagId)) {
+      next.add(tagId);
+    }
+    state = next;
   }
-  return service.search(
-    profile,
-    query,
-    types: types.isEmpty ? null : types,
-    prefix: true,
+
+  void set(Set<String> tagIds) => state = <String>{...tagIds};
+  void clear() => state = <String>{};
+}
+
+final NotifierProvider<SearchTagFilterController, Set<String>>
+searchTagFilterProvider =
+    NotifierProvider<SearchTagFilterController, Set<String>>(
+      SearchTagFilterController.new,
+    );
+
+/// The selected goal id, or null when the goal dimension is unapplied.
+final class SearchGoalFilterController extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? goalId) => state = goalId;
+  void clear() => state = null;
+}
+
+final NotifierProvider<SearchGoalFilterController, String?>
+searchGoalFilterProvider =
+    NotifierProvider<SearchGoalFilterController, String?>(
+      SearchGoalFilterController.new,
+    );
+
+/// The selected Learning Resource (`course`) id, or null when unapplied.
+final class SearchCourseFilterController extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? courseId) => state = courseId;
+  void clear() => state = null;
+}
+
+final NotifierProvider<SearchCourseFilterController, String?>
+searchCourseFilterProvider =
+    NotifierProvider<SearchCourseFilterController, String?>(
+      SearchCourseFilterController.new,
+    );
+
+/// The selected inclusive date range, or null when the date dimension is
+/// unapplied.
+final class SearchDateFilterController extends Notifier<SearchDateRange?> {
+  @override
+  SearchDateRange? build() => null;
+
+  void set(SearchDateRange? range) => state = range;
+  void clear() => state = null;
+}
+
+final NotifierProvider<SearchDateFilterController, SearchDateRange?>
+searchDateFilterProvider =
+    NotifierProvider<SearchDateFilterController, SearchDateRange?>(
+      SearchDateFilterController.new,
+    );
+
+/// The composed active [SearchFilters] from the four dimension controllers.
+final Provider<SearchFilters> searchFiltersProvider = Provider<SearchFilters>((
+  Ref ref,
+) {
+  return SearchFilters(
+    tagIds: ref.watch(searchTagFilterProvider),
+    goalId: ref.watch(searchGoalFilterProvider),
+    courseId: ref.watch(searchCourseFilterProvider),
+    dateRange: ref.watch(searchDateFilterProvider),
   );
 });
 
+/// Clears every applied filter dimension in one call (R-SEARCH-006 "clearing a
+/// dimension yields results as if it were unapplied").
+void clearAllSearchFilters(WidgetRef ref) {
+  ref.read(searchTagFilterProvider.notifier).clear();
+  ref.read(searchGoalFilterProvider.notifier).clear();
+  ref.read(searchCourseFilterProvider.notifier).clear();
+  ref.read(searchDateFilterProvider.notifier).clear();
+}
+
 // ---------------------------------------------------------------------------
-// Saved filters (R-SEARCH-002 "support filters").
+// Filter option sources (R-SEARCH-006).
+// ---------------------------------------------------------------------------
+
+final FutureProvider<List<SearchFilterOption>> searchTagOptionsProvider =
+    FutureProvider<List<SearchFilterOption>>((Ref ref) async {
+      final ProfileId? profile = ref.watch(searchProfileProvider);
+      final SearchFilterOptionsSource? source = ref.watch(
+        searchFilterOptionsProvider,
+      );
+      if (profile == null || source == null) {
+        return const <SearchFilterOption>[];
+      }
+      return source.tags(profile);
+    });
+
+final FutureProvider<List<SearchFilterOption>> searchGoalOptionsProvider =
+    FutureProvider<List<SearchFilterOption>>((Ref ref) async {
+      final ProfileId? profile = ref.watch(searchProfileProvider);
+      final SearchFilterOptionsSource? source = ref.watch(
+        searchFilterOptionsProvider,
+      );
+      if (profile == null || source == null) {
+        return const <SearchFilterOption>[];
+      }
+      return source.goals(profile);
+    });
+
+final FutureProvider<List<SearchFilterOption>> searchCourseOptionsProvider =
+    FutureProvider<List<SearchFilterOption>>((Ref ref) async {
+      final ProfileId? profile = ref.watch(searchProfileProvider);
+      final SearchFilterOptionsSource? source = ref.watch(
+        searchFilterOptionsProvider,
+      );
+      if (profile == null || source == null) {
+        return const <SearchFilterOption>[];
+      }
+      return source.courses(profile);
+    });
+
+// ---------------------------------------------------------------------------
+// Results (R-SEARCH-001, R-SEARCH-002, R-SEARCH-006).
+// ---------------------------------------------------------------------------
+
+/// The grouped results for the current query/type scope and filter dimensions.
+/// Reads run against the local index, so results are available offline
+/// (R-SEARCH-003). An empty query yields no results without querying. When
+/// filters are applied and the engine is wired, the filtered path pushes the
+/// dimensions down as SQL predicates (R-SEARCH-006); otherwise the plain search
+/// service is used.
+final searchResultsProvider = FutureProvider.autoDispose<FilteredSearchResults>(
+  (Ref ref) async {
+    final ProfileId? profile = ref.watch(searchProfileProvider);
+    final SearchService? service = ref.watch(searchServiceProvider);
+    final String query = ref.watch(searchQueryProvider).trim();
+    final Set<String> types = ref.watch(searchTypesProvider);
+    if (profile == null || service == null || query.isEmpty) {
+      return const FilteredSearchResults(results: SearchResults.empty);
+    }
+
+    final SearchFilters filters = ref.watch(searchFiltersProvider);
+    final SearchFilterEngine? engine = ref.watch(searchFilterEngineProvider);
+    if (engine != null && filters.isNotEmpty) {
+      return engine.searchFiltered(
+        profile,
+        query,
+        types: types.isEmpty ? null : types,
+        filters: filters,
+        prefix: true,
+      );
+    }
+
+    final SearchResults results = await service.search(
+      profile,
+      query,
+      types: types.isEmpty ? null : types,
+      prefix: true,
+    );
+    return FilteredSearchResults(results: results);
+  },
+);
+
+// The prior-valid-results region for invalid date ranges (`UXR-SAFE-003`) is
+// retained by the Search screen's own state, so an invalid range keeps the
+// previous results on screen without a shared provider round-trip.
+
+// ---------------------------------------------------------------------------
+// Saved filters (R-SEARCH-002 "support filters"; R-SEARCH-006 dimensions).
 // ---------------------------------------------------------------------------
 
 /// Loads and mutates the profile's saved search filters. Every change is
@@ -113,12 +293,14 @@ final class SavedFiltersController
     return store.load(profile);
   }
 
-  /// Saves the current query/types under [name]. Returns false when the store
-  /// is unavailable, the name is blank, or the name already exists.
+  /// Saves the current query/types and filter dimensions under [name]. Returns
+  /// false when the store is unavailable, the name is blank, or the name
+  /// already exists.
   Future<bool> saveCurrent({
     required String name,
     required String query,
     required Set<String> types,
+    SearchFilters filters = SearchFilters.none,
   }) async {
     final ProfileId? profile = ref.read(searchProfileProvider);
     final SavedFiltersStore? store = ref.read(savedFiltersStoreProvider);
@@ -140,6 +322,10 @@ final class SavedFiltersController
         name: trimmed,
         query: query,
         types: <String>{...types},
+        tagIds: <String>{...filters.tagIds},
+        goalId: filters.goalId,
+        courseId: filters.courseId,
+        dateRange: filters.dateRange,
       ),
     ];
     await store.save(profile, next);
@@ -161,10 +347,17 @@ final class SavedFiltersController
     ref.invalidateSelf();
   }
 
-  /// Applies [filter] to the live query/type scope (R-SEARCH-002 recall).
+  /// Applies [filter] to the live query/type scope and filter dimensions
+  /// (R-SEARCH-002 recall, R-SEARCH-006). A referenced goal/course/tag that no
+  /// longer exists is still applied here; the engine drops it at query time and
+  /// reports it, so the surface can indicate it is no longer available.
   void apply(SavedSearchFilter filter) {
     ref.read(searchQueryProvider.notifier).set(filter.query);
     ref.read(searchTypesProvider.notifier).set(filter.types);
+    ref.read(searchTagFilterProvider.notifier).set(filter.tagIds);
+    ref.read(searchGoalFilterProvider.notifier).set(filter.goalId);
+    ref.read(searchCourseFilterProvider.notifier).set(filter.courseId);
+    ref.read(searchDateFilterProvider.notifier).set(filter.dateRange);
   }
 
   String _id() {

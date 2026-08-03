@@ -10,9 +10,26 @@ package app.forge.forge.widgets
  * secret, using unsigned 64-bit (`ULong`) lanes so multiplication wraps mod
  * 2^64 exactly like the masked Dart arithmetic.
  *
- * NOTE: cross-platform tag agreement is validated on-device by the spoof/stale
- * platform tests (task 11.4, MANUAL-WIDGET-SIGNER-CROSSCHECK). Hardening the
- * secret behind the Android keystore is tracked as MANUAL-WIDGET-SECRET.
+ * ## Tag agreement is verified, not assumed
+ *
+ * The rendered tag is a wire format: this side signs and the Dart side verifies,
+ * so a rendering difference is indistinguishable from a forgery — the tap is
+ * rejected as `invalidSignature` and the widget's action silently never works.
+ *
+ * `tool/widgets/check_signer_vectors.py` compiles this file standalone (it has no
+ * Android imports) and RUNS it against the known-answer vectors in
+ * `test/fixtures/widgets/widget_intent_signer_vectors.json`, so agreement is
+ * proven on every quality run rather than deferred to a device. That check found
+ * a real divergence: the Dart signer had been rendering negative lanes in signed
+ * form (`-1616e623805a029e`, 17 chars) while this `ULong` implementation renders
+ * `e9e919dc7fa5fd62`. THIS side was correct; Dart was fixed to match.
+ *
+ * Two consequences for anyone editing this file:
+ *  - keep the accumulator UNSIGNED (`ULong`), and
+ *  - keep the rendering fixed-width `padStart(16, '0')` lowercase hex.
+ *
+ * Hardening the secret behind the Android keystore is still tracked as
+ * MANUAL-WIDGET-SECRET.
  */
 class WidgetIntentSigner(private val secret: String) {
     init {

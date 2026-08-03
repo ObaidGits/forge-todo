@@ -26,7 +26,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.text('Today'), findsWidgets);
+    expect(find.text('The Forge'), findsWidgets);
     expect(find.text('Tasks'), findsOneWidget);
     expect(find.text('Progress'), findsOneWidget);
     expect(find.text('Notes'), findsOneWidget);
@@ -122,7 +122,69 @@ void main() {
 
     expect(find.text('This link cannot be opened'), findsOneWidget);
     expect(find.textContaining('private-note-title'), findsNothing);
-    expect(find.text('Return to Today'), findsOneWidget);
+    expect(find.text('Return to The Forge'), findsOneWidget);
+  });
+
+  testWidgets(
+    'More-owned route selects the More tab, not The Forge (UXR-IA-003)',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final GoRouter router = createForgeRouter(initialLocation: '/dashboard');
+      addTearDown(router.dispose);
+      await tester.pumpWidget(ForgeApp(config: config, router: router));
+      await tester.pumpAndSettle();
+
+      // Compact primaries are The Forge(0), Tasks(1), Progress(2), Notes(3),
+      // More(4).
+      final NavigationBar bar = tester.widget(find.byType(NavigationBar));
+      expect(bar.selectedIndex, 4);
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('More')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('The Forge'),
+        ),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets('Search selects The Forge tab but titles the bar "Search"', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final GoRouter router = createForgeRouter(initialLocation: '/search');
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ForgeApp(config: config, router: router));
+    await tester.pumpAndSettle();
+
+    // Search routes under the home destination, so its tab (index 0) is
+    // selected...
+    final NavigationBar bar = tester.widget(find.byType(NavigationBar));
+    expect(bar.selectedIndex, 0);
+    // ...but the visible app-bar title reads "Search", not "The Forge".
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('Search')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('The Forge'),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('two hundred percent text reflows to the compact shell', (

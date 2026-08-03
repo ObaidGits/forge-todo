@@ -18,7 +18,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagline => 'Build Better Every Day.';
 
   @override
-  String get navToday => 'Today';
+  String get navToday => 'The Forge';
 
   @override
   String get navTasks => 'Tasks';
@@ -66,6 +66,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortcutQuickCapture => 'Quick capture — Ctrl or Command + N';
 
   @override
+  String get shortcutQuickCaptureNotAssigned => 'Not assigned';
+
+  @override
+  String get captureShortcutSettingsTitle => 'Quick capture shortcut';
+
+  @override
+  String get captureShortcutSettingsAssigned =>
+      'Press this shortcut from anywhere to open Quick Capture.';
+
+  @override
+  String get captureShortcutSettingsNotAssigned =>
+      'Not assigned — another command uses this shortcut. Quick capture stays available from the app bar, menu, command palette, and the capture button.';
+
+  @override
+  String get captureShortcutReassign => 'Reassign';
+
+  @override
+  String get captureShortcutResetDefault => 'Reset to default';
+
+  @override
+  String captureShortcutDuplicate(String command) {
+    return 'That shortcut is already used by $command. Choose another.';
+  }
+
+  @override
+  String captureShortcutConflictNamed(String command) {
+    return 'Reserved by $command.';
+  }
+
+  @override
   String get shortcutHelp => 'Keyboard shortcuts — ?';
 
   @override
@@ -75,7 +105,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionRetry => 'Try again';
 
   @override
-  String get actionReturnToday => 'Return to Today';
+  String get actionReturnToday => 'Return to The Forge';
 
   @override
   String get errorTitle => 'Something needs attention';
@@ -112,6 +142,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Forge is completing maintenance. Try again shortly.';
 
   @override
+  String get shellLockedTitle => 'Forge is locked';
+
+  @override
+  String get shellLockedMessage =>
+      'Forge is locked to protect your data. Unlock Forge to continue — your encrypted data is safe and unchanged, and nothing you were editing has been discarded.';
+
+  @override
+  String get shellMaintenanceTitle => 'Forge is completing maintenance';
+
+  @override
+  String get shellMaintenanceMessage =>
+      'Forge is finishing maintenance and will be ready shortly. Your encrypted data is safe and unchanged, and nothing you were editing has been discarded. Try again in a moment.';
+
+  @override
   String get invalidLinkTitle => 'This link cannot be opened';
 
   @override
@@ -127,13 +171,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get todayHeading => 'Today';
+  String get todayHeading => 'The Forge';
 
   @override
-  String get homeEmptyTitle => 'Nothing scheduled yet';
+  String get homeEmptyTitle => 'Nothing on the anvil yet';
 
   @override
-  String get homeEmptyBody => 'Capture a task to start your day.';
+  String get homeEmptyBody => 'Add the first task and start the day\'s work.';
 
   @override
   String get quickCaptureLabel => 'Add a task';
@@ -160,7 +204,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeSectionToday => 'Today';
 
   @override
-  String get homeSectionCompleted => 'Completed';
+  String get homeSectionCompleted => 'Forged';
 
   @override
   String get homeSectionProgress => 'Progress';
@@ -282,6 +326,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get focusEnd => 'End session';
 
   @override
+  String get focusTimeCorrectionTitle => 'Check this session\'s time';
+
+  @override
+  String focusTimeCorrectionBody(String floor) {
+    return 'Your device restarted while this session was open, so its exact length couldn\'t be measured. The timer shows at least $floor.';
+  }
+
+  @override
+  String get focusTimeCorrectionDismiss => 'Got it';
+
+  @override
+  String get focusMilestoneDeepBlock => 'Deep focus block complete';
+
+  @override
   String progressHabitsLabel(int completed, int total) {
     return '$completed of $total habits done';
   }
@@ -301,11 +359,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String homeCompletedCount(int count) {
-    return '$count completed';
+    return '$count forged';
   }
 
   @override
-  String get homeCustomize => 'Customize Today';
+  String get homeCustomize => 'Customize The Forge';
 
   @override
   String get homeResetLayout => 'Reset layout';
@@ -314,10 +372,230 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeHideSection => 'Hide section';
 
   @override
+  String get homeShowSection => 'Show section';
+
+  @override
   String get homeMoveSectionUp => 'Move up';
 
   @override
   String get homeMoveSectionDown => 'Move down';
+
+  @override
+  String get homeSectionQuickNote => 'Quick note';
+
+  @override
+  String get homeSectionDailySummary => 'Daily summary';
+
+  @override
+  String get homeQuickNotePrompt => 'Jot a quick note';
+
+  @override
+  String get homeQuickNoteHint => 'Capture a thought and connect it in Notes.';
+
+  @override
+  String homeShowAll(int count) {
+    return 'Show all ($count)';
+  }
+
+  @override
+  String get homeThemeSwitchToLight => 'Switch to light theme';
+
+  @override
+  String get homeThemeSwitchToDark => 'Switch to dark theme';
+
+  @override
+  String get homeReorderSections => 'Reorder sections';
+
+  @override
+  String get homeReorderModeTitle => 'Reorder The Forge sections';
+
+  @override
+  String get homeReorderHint =>
+      'Move sections up or down, or drag to reorder. Completed always stays last.';
+
+  @override
+  String get homeReorderDone => 'Done';
+
+  @override
+  String homeReorderDragHandle(String title) {
+    return 'Drag to reorder $title';
+  }
+
+  @override
+  String homeSectionMoved(String title, int position, int total) {
+    return '$title moved to position $position of $total';
+  }
+
+  @override
+  String get homeTodayGlance => 'Today at a glance';
+
+  @override
+  String homeGlanceCooling(String dimension, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$dimension · cold for $days days',
+      one: '$dimension · cold for 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeGlanceHeatTrail(int total, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$total forged in the last $days days',
+      one: '$total forged in the last day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeSummaryHeadline => 'How today is going';
+
+  @override
+  String get homeSummaryReflectionPrompt =>
+      'Take a calm moment to reflect on your day.';
+
+  @override
+  String get homeSummaryNothingYet => 'Your day is just getting started.';
+
+  @override
+  String homeSummaryTasksDone(int completed, int total) {
+    return '$completed of $total tasks done today';
+  }
+
+  @override
+  String homeSummaryOverdue(int count) {
+    return '$count overdue';
+  }
+
+  @override
+  String homeDimensionCoolingDown(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Cooling down · cold for $days days',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeDimensionNoDataYet => 'No data yet';
+
+  @override
+  String get homeHeroMetricLabel => 'forged today';
+
+  @override
+  String homeHeroMetricSemantics(int forged, int planned) {
+    return '$forged of $planned forged today';
+  }
+
+  @override
+  String get homeHeroNothingPlanned => 'nothing on the anvil';
+
+  @override
+  String get homeStrengthTitle => 'Strength';
+
+  @override
+  String get homeDimensionWork => 'Work';
+
+  @override
+  String get homeDimensionHabits => 'Habits';
+
+  @override
+  String get homeDimensionStudy => 'Study';
+
+  @override
+  String get homeDimensionFitness => 'Fitness';
+
+  @override
+  String homeDimensionReading(int done, int total) {
+    return '$done / $total';
+  }
+
+  @override
+  String get homeDimensionNotTracked => 'not tracked';
+
+  @override
+  String get homeDimensionNothingScheduled => 'nothing scheduled';
+
+  @override
+  String get homeAnvilEyebrow => 'On the anvil';
+
+  @override
+  String get homeAnvilEyebrowOverdue => 'On the anvil · overdue';
+
+  @override
+  String get homeHeatStripTitle => 'Heat';
+
+  @override
+  String homeHeatStripRange(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Last $days days',
+      one: 'Last day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeHeatStripSummary(int total, int days, int busiest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total forged over the last $days days, busiest day $busiest',
+      one: '1 forged over the last $days days, busiest day $busiest',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeHeatStripEmptySummary(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Nothing forged in the last $days days',
+      one: 'Nothing forged in the last day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeHeatStripDay(String date, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$date, $count forged',
+      one: '$date, 1 forged',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeHeatStripDayEmpty(String date) {
+    return '$date, nothing forged';
+  }
+
+  @override
+  String get progressRingTasks => 'Tasks forged today';
+
+  @override
+  String get progressRingHabits => 'Habits forged today';
+
+  @override
+  String get progressCompleted => 'Completed';
+
+  @override
+  String get progressRemaining => 'Remaining';
+
+  @override
+  String get progressTotal => 'Total';
+
+  @override
+  String get progressViewDetails => 'View details';
 
   @override
   String get taskOverdueBadge => 'Overdue';
@@ -380,25 +658,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskViewTrash => 'Trash';
 
   @override
-  String get tasksEmptyToday => 'Nothing due today';
+  String get tasksEmptyTodayTitle => 'Nothing on the anvil for today';
 
   @override
-  String get tasksEmptyUpcoming => 'Nothing scheduled ahead';
+  String get tasksEmptyTodayBody =>
+      'This is the work you set for today. Add a task and start it.';
 
   @override
-  String get tasksEmptyInbox => 'Your inbox is clear';
+  String get tasksEmptyUpcomingTitle => 'Nothing scheduled ahead';
 
   @override
-  String get tasksEmptyCompleted => 'No completed tasks yet';
+  String get tasksEmptyUpcomingBody =>
+      'Upcoming holds work with a date still to come. Add a task and give it a due date.';
 
   @override
-  String get tasksEmptyTrash => 'Trash is empty';
+  String get tasksEmptyInboxTitle => 'The inbox is clear';
 
   @override
-  String get tasksEmptyFiltered => 'No tasks match these filters';
+  String get tasksEmptyInboxBody =>
+      'Anything you capture without a date lands here. Add a task, then sort it later.';
+
+  @override
+  String get tasksEmptyCompletedTitle => 'Nothing forged yet';
+
+  @override
+  String get tasksEmptyCompletedBody =>
+      'Finished tasks collect here as the record of work you have done.';
+
+  @override
+  String get tasksEmptyTrashTitle => 'Trash is empty';
+
+  @override
+  String get tasksEmptyTrashBody =>
+      'Deleted tasks rest here until you restore them or clear them out.';
+
+  @override
+  String get tasksEmptyFilteredTitle => 'No tasks match these filters';
+
+  @override
+  String get tasksEmptyFilteredBody =>
+      'Nothing here matches the filters you set. Change them, or add a task that does.';
 
   @override
   String get taskNew => 'New task';
+
+  @override
+  String get tasksEmptyCreateAction => 'Add a task';
 
   @override
   String get taskOpenDetail => 'Open task';
@@ -516,6 +821,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskUndoDeletedMany => 'Tasks moved to Trash';
 
   @override
+  String get captureCreatedSummary => 'Task created';
+
+  @override
+  String get captureOpenAction => 'Open';
+
+  @override
+  String get captureUndoShortcutHint => 'Press Control or Command + Z to undo';
+
+  @override
+  String get captureUndoneAnnouncement => 'Task creation undone';
+
+  @override
+  String get captureUndoFailed => 'Couldn\'t undo. The task was kept.';
+
+  @override
+  String get captureRecentActivityTitle => 'Recent activity';
+
+  @override
+  String captureUndoCreation(String name) {
+    return 'Undo creation of $name';
+  }
+
+  @override
+  String get captureRecentActivityEmpty => 'No recent captures to undo.';
+
+  @override
   String get taskFilters => 'Filters';
 
   @override
@@ -534,6 +865,67 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get taskFiltersClear => 'Clear filters';
+
+  @override
+  String get tasksTodayViewTitle => 'Tasks — Today';
+
+  @override
+  String tasksFilterSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count filters',
+      one: '1 filter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tasksFilterChipText(String text) {
+    return 'Search: $text';
+  }
+
+  @override
+  String get tasksFilterChipRecurring => 'Repeating';
+
+  @override
+  String get tasksFilterChipArea => 'Life Area';
+
+  @override
+  String get tasksFilterChipTag => 'Tag';
+
+  @override
+  String get tasksFilterChipDate => 'Due date range';
+
+  @override
+  String get tasksReorder => 'Reorder';
+
+  @override
+  String get tasksReorderDone => 'Done reordering';
+
+  @override
+  String get tasksManualOrderNotice =>
+      'Reordering — move tasks with the up and down buttons.';
+
+  @override
+  String get taskMoveUp => 'Move up';
+
+  @override
+  String get taskMoveDown => 'Move down';
+
+  @override
+  String taskMovedAnnouncement(String title, int position, int total) {
+    return 'Moved $title to position $position of $total';
+  }
+
+  @override
+  String get tasksLoadingTitle => 'Loading tasks';
+
+  @override
+  String get tasksErrorTitle => 'Couldn\'t load tasks';
+
+  @override
+  String get tasksErrorBody => 'Something went wrong loading your tasks.';
 
   @override
   String get taskFilterPriority => 'Priority';
@@ -679,6 +1071,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskEditorSaved => 'Saved';
 
   @override
+  String get taskEditorStatusUnsaved => 'Unsaved changes';
+
+  @override
+  String get taskEditorStatusSaving => 'Saving…';
+
+  @override
+  String get taskEditorStatusFailed => 'Couldn\'t save';
+
+  @override
   String get taskEditorMoreOptions => 'More options';
 
   @override
@@ -763,6 +1164,178 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recurrenceEndCount => 'Number of times';
 
   @override
+  String get recurrenceEditThisAndFutureShort => 'This and following';
+
+  @override
+  String get recurrenceEditAllOccurrences => 'All occurrences';
+
+  @override
+  String get taskSectionStatus => 'Status';
+
+  @override
+  String get taskSectionSchedule => 'Schedule';
+
+  @override
+  String get taskSectionRecurrence => 'Recurrence';
+
+  @override
+  String get taskSectionReminders => 'Reminders';
+
+  @override
+  String get taskSectionOrganization => 'Organization';
+
+  @override
+  String get taskSectionRelations => 'Hierarchy & relations';
+
+  @override
+  String get taskSectionNotes => 'Notes';
+
+  @override
+  String get taskSectionActivity => 'Activity';
+
+  @override
+  String get taskSectionDanger => 'Danger zone';
+
+  @override
+  String get taskDetailTags => 'Tags';
+
+  @override
+  String get taskDetailNoTags => 'No tags';
+
+  @override
+  String get taskDetailNoRecurrence => 'Does not repeat';
+
+  @override
+  String get taskDetailRepeatsSummary => 'This task repeats.';
+
+  @override
+  String get taskDetailNoParent => 'No parent task';
+
+  @override
+  String get taskDetailNoSubtasks => 'No subtasks';
+
+  @override
+  String taskDetailCreated(String date) {
+    return 'Created $date';
+  }
+
+  @override
+  String taskDetailUpdated(String date) {
+    return 'Updated $date';
+  }
+
+  @override
+  String taskDueInstantLabel(String date, String time) {
+    return 'Due $date at $time';
+  }
+
+  @override
+  String taskDueTimezone(String timezone) {
+    return 'Time zone: $timezone';
+  }
+
+  @override
+  String get taskDueModeExplainDate =>
+      'Stored as a floating calendar date with no time or time zone.';
+
+  @override
+  String get taskDueModeExplainInstant =>
+      'Stored as an exact time in the shown time zone.';
+
+  @override
+  String get taskPurgeConsequence =>
+      'The task and its history are permanently removed.';
+
+  @override
+  String get taskPurgeAffectedLabel => 'Tasks';
+
+  @override
+  String recurrenceSummaryDaily(int interval) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'Repeats every $interval days',
+      one: 'Repeats every day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recurrenceSummaryWeekly(int interval) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'Repeats every $interval weeks',
+      one: 'Repeats every week',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recurrenceSummaryMonthly(int interval) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'Repeats every $interval months',
+      one: 'Repeats every month',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recurrenceSummaryYearly(int interval) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'Repeats every $interval years',
+      one: 'Repeats every year',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recurrenceSummaryOnDays(String days) {
+    return 'on $days';
+  }
+
+  @override
+  String recurrenceSummaryEndCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: ', $count times',
+      one: ', once',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recurrenceTimezone(String timezone) {
+    return 'Times shown in $timezone';
+  }
+
+  @override
+  String get weekdayShortMon => 'Mon';
+
+  @override
+  String get weekdayShortTue => 'Tue';
+
+  @override
+  String get weekdayShortWed => 'Wed';
+
+  @override
+  String get weekdayShortThu => 'Thu';
+
+  @override
+  String get weekdayShortFri => 'Fri';
+
+  @override
+  String get weekdayShortSat => 'Sat';
+
+  @override
+  String get weekdayShortSun => 'Sun';
+
+  @override
   String get errorTaskNotFound => 'This task could not be found.';
 
   @override
@@ -796,16 +1369,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noteOpen => 'Open note';
 
   @override
-  String get notesEmptyAll => 'No notes yet';
+  String get notesEmptyAll => 'No notes forged yet';
 
   @override
-  String get notesEmptyPinned => 'No pinned notes';
+  String get notesEmptyAllBody =>
+      'Notes are where you think a thing through and link it to your work. Write the first one.';
 
   @override
-  String get notesEmptyArchived => 'No archived notes';
+  String get notesEmptyPinned => 'Nothing pinned yet';
+
+  @override
+  String get notesEmptyPinnedBody =>
+      'Pin the notes you keep coming back to and they stay at the top of this list.';
+
+  @override
+  String get notesEmptyArchived => 'Nothing archived yet';
+
+  @override
+  String get notesEmptyArchivedBody =>
+      'Archive a note to keep it without it crowding your working list.';
 
   @override
   String get notesEmptyTrash => 'Trash is empty';
+
+  @override
+  String get notesEmptyTrashBody =>
+      'Deleted notes rest here until you restore them or clear them out.';
 
   @override
   String get noteViewAll => 'All';
@@ -970,11 +1559,195 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String noteWikiLinkChooseTitle(String target) {
+    return 'Which \"$target\"?';
+  }
+
+  @override
+  String get noteWikiLinkCreateTitle => 'Create note?';
+
+  @override
+  String noteWikiLinkCreateBody(String title) {
+    return 'No note titled \"$title\" exists yet. Create it?';
+  }
+
+  @override
+  String get noteWikiLinkCreate => 'Create note';
+
+  @override
   String get noteLargeDocumentNotice =>
       'This note is large. Preview shows the first part; the full note is saved and editable.';
 
   @override
   String get notePreviewEmpty => 'Nothing to preview yet.';
+
+  @override
+  String get attachmentSectionTitle => 'Attachments';
+
+  @override
+  String get attachmentAdd => 'Add attachment';
+
+  @override
+  String get attachmentEmpty =>
+      'No attachments yet. Add a file to keep it with this note.';
+
+  @override
+  String get attachmentListError =>
+      'Forge couldn\'t load this note\'s attachments.';
+
+  @override
+  String get attachmentUnavailable => 'Attachments aren\'t available yet.';
+
+  @override
+  String attachmentImageLabel(String name) {
+    return '$name, image attachment';
+  }
+
+  @override
+  String attachmentPdfLabel(String name) {
+    return '$name, PDF attachment';
+  }
+
+  @override
+  String get attachmentPreviewUnavailable => 'Preview unavailable';
+
+  @override
+  String get attachmentOpen => 'Open externally';
+
+  @override
+  String get attachmentOpenTitle => 'Open attachment externally?';
+
+  @override
+  String attachmentOpenBody(String name) {
+    return 'This opens $name in another app outside Forge.';
+  }
+
+  @override
+  String get attachmentOpenBlocked =>
+      'Forge\'s privacy policy doesn\'t allow opening this attachment externally.';
+
+  @override
+  String get attachmentOpenFailed => 'Forge couldn\'t open that attachment.';
+
+  @override
+  String get attachmentDelete => 'Delete';
+
+  @override
+  String get attachmentDeleteTitle => 'Delete attachment?';
+
+  @override
+  String attachmentDeleteBody(String name) {
+    return 'This permanently removes $name from this note.';
+  }
+
+  @override
+  String get attachmentDeleted => 'Attachment deleted';
+
+  @override
+  String get attachmentImportFailed =>
+      'Forge couldn\'t import that attachment. Your note is unchanged.';
+
+  @override
+  String attachmentRejectedType(String types) {
+    return 'That file type isn\'t supported. Permitted types: $types.';
+  }
+
+  @override
+  String get attachmentRejectedEmpty =>
+      'That file is empty and can\'t be attached.';
+
+  @override
+  String attachmentRejectedTooLarge(String limit) {
+    return 'That file is too large. The maximum file size is $limit.';
+  }
+
+  @override
+  String attachmentRejectedStorageFull(String limit, String remaining) {
+    return 'Your attachment storage is full. The limit is $limit; $remaining remain.';
+  }
+
+  @override
+  String attachmentRejectedCount(int limit, int remaining) {
+    return 'You\'ve reached the limit of $limit attachments; $remaining remain.';
+  }
+
+  @override
+  String get noteLinksHeading => 'Linked items';
+
+  @override
+  String get noteLinksButton => 'Linked items';
+
+  @override
+  String get noteRelationshipsInspector => 'Relationships';
+
+  @override
+  String get noteLinksEmpty =>
+      'No linked items yet. Link a task, goal, or note to connect this to your work.';
+
+  @override
+  String get noteLinkAdd => 'Add link';
+
+  @override
+  String get noteLinkRemove => 'Remove link';
+
+  @override
+  String get noteLinkAdded => 'Link added';
+
+  @override
+  String get noteLinkRemoved => 'Link removed';
+
+  @override
+  String get noteLinkFailed => 'This link couldn\'t be completed.';
+
+  @override
+  String get noteLinkTargetUnavailable =>
+      'That item isn\'t available in this profile.';
+
+  @override
+  String get noteLinkTypeTask => 'Task';
+
+  @override
+  String get noteLinkTypeGoal => 'Goal';
+
+  @override
+  String get noteLinkTypeRoadmap => 'Roadmap';
+
+  @override
+  String get noteLinkTypeLearningResource => 'Learning resource';
+
+  @override
+  String get noteLinkTypeHabit => 'Habit';
+
+  @override
+  String get noteLinkTypeWorkout => 'Workout';
+
+  @override
+  String get noteLinkPickerTitle => 'Link to an item';
+
+  @override
+  String get noteLinkPickerTypeLabel => 'Item type';
+
+  @override
+  String get noteLinkPickerSearchLabel => 'Search';
+
+  @override
+  String get noteLinkPickerSearchHint => 'Search for an item to link';
+
+  @override
+  String get noteLinkPickerNoMatches => 'No matching items found.';
+
+  @override
+  String get noteLinkPickerUnavailable => 'Search isn\'t available right now.';
+
+  @override
+  String get noteLinkPickerPrompt => 'Search to find an item to link.';
+
+  @override
+  String get backlinksHeading => 'Linked notes';
+
+  @override
+  String get backlinksEmpty =>
+      'No notes link here yet. Link this note from another and it shows up here.';
 
   @override
   String get errorNoteNotFound => 'This note could not be found.';
@@ -1013,14 +1786,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goalViewTrash => 'Trash';
 
   @override
-  String get goalsEmptyActive =>
-      'No goals yet. Add one to connect daily work to an outcome.';
+  String get goalEmptyCreateAction => 'Set your first goal';
 
   @override
-  String get goalsEmptyArchived => 'No archived goals';
+  String get goalsEmptyActive => 'No goals forged yet';
+
+  @override
+  String get goalsEmptyActiveBody =>
+      'A goal ties the day\'s work to an outcome. Set one and give it a roadmap.';
+
+  @override
+  String get goalsEmptyArchived => 'Nothing archived yet';
+
+  @override
+  String get goalsEmptyArchivedBody =>
+      'Archive a goal to keep its record without it sitting in your active list.';
 
   @override
   String get goalsEmptyTrash => 'Trash is empty';
+
+  @override
+  String get goalsEmptyTrashBody =>
+      'Deleted goals rest here until you restore them or clear them out.';
 
   @override
   String get goalArchive => 'Archive';
@@ -1100,7 +1887,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get goalMilestonesEmpty => 'No milestones yet';
+  String get goalMilestonesEmpty =>
+      'No milestones yet. Add one to mark real progress on this goal.';
 
   @override
   String get goalMilestoneAdd => 'Add milestone';
@@ -1218,7 +2006,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goalTopicTitleLabel => 'Topic title';
 
   @override
-  String get goalTopicsEmpty => 'No topics yet';
+  String get goalTopicsEmpty =>
+      'No topics yet. Add one to break this section into work you can do.';
 
   @override
   String get goalRebalanceTopics => 'Rebalance topics';
@@ -1276,6 +2065,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goalDialogAdd => 'Add';
 
   @override
+  String get goalOutlineTreeLabel => 'Roadmap outline';
+
+  @override
+  String get goalRelationshipsInspector => 'Relationships';
+
+  @override
+  String get goalRelationshipGoalHeading => 'Goal';
+
+  @override
+  String get goalRelationshipRoadmapHeading => 'Roadmap';
+
+  @override
+  String get goalRelationshipOpenGoal => 'Open goal';
+
+  @override
+  String get goalRelationshipOpenRoadmap => 'Open roadmap';
+
+  @override
+  String goalSectionCollapse(String label) {
+    return 'Collapse $label';
+  }
+
+  @override
+  String goalSectionExpand(String label) {
+    return 'Expand $label';
+  }
+
+  @override
   String get habitsUnavailable => 'Habits aren\'t available yet.';
 
   @override
@@ -1286,8 +2103,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get habitsListLabel => 'Today\'s habits';
 
   @override
+  String get habitsTodayEmptyTitle => 'No habits due today';
+
+  @override
   String get habitsTodayEmpty =>
-      'No habits scheduled for today. When one comes due, it shows up here.';
+      'Habits are the work you repeat. Pick one thing you will do daily and it shows up here when it comes due.';
 
   @override
   String habitCheckMarkDone(String title) {
@@ -1347,6 +2167,44 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get habitTargetLabel => 'Target';
+
+  @override
+  String get habitPeriodEachDay => 'each day';
+
+  @override
+  String get habitPeriodEachWeek => 'each week';
+
+  @override
+  String get habitPeriodEachMonth => 'each month';
+
+  @override
+  String habitTargetBooleanDesc(String period) {
+    return 'Check in $period';
+  }
+
+  @override
+  String habitTargetAbstinenceDesc(String period) {
+    return 'Stay clear $period';
+  }
+
+  @override
+  String habitTargetCountDesc(int count, String period) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count times $period',
+      one: '1 time $period',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String habitTargetMeasuredDesc(String value, String unit, String period) {
+    return '$value $unit $period';
+  }
+
+  @override
   String get habitConsistencyNoData => 'No eligible data yet';
 
   @override
@@ -1381,7 +2239,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get habitDetailNotFound => 'This habit could not be found.';
 
   @override
-  String get habitHistoryEmpty => 'No occurrences yet';
+  String get habitHistoryEmpty =>
+      'No occurrences yet. Check in once and the history builds here.';
 
   @override
   String get habitHistoryLabel => 'Occurrence history';
@@ -1515,6 +2374,99 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsAppLock => 'App lock (PIN)';
+
+  @override
+  String get settingsAppLockSubtitleSet => 'Protect Forge with a PIN';
+
+  @override
+  String get settingsAppLockSubtitleChange => 'Your PIN is on. Change it here.';
+
+  @override
+  String get settingsAppLockSubtitleUnavailable =>
+      'Not available on this device';
+
+  @override
+  String get pinSetTitle => 'Set app lock PIN';
+
+  @override
+  String get pinSetInstructions =>
+      'Choose a 4 to 12 digit PIN. It unlocks the same encrypted data — it is never a new key.';
+
+  @override
+  String get pinChangeTitle => 'Change app lock PIN';
+
+  @override
+  String get pinChangeInstructions =>
+      'Enter your current PIN, then choose a new 4 to 12 digit PIN.';
+
+  @override
+  String get pinEntryTitle => 'Enter your PIN';
+
+  @override
+  String get pinEntrySubtitle => 'Enter your PIN to unlock Forge.';
+
+  @override
+  String get pinFieldLabel => 'PIN';
+
+  @override
+  String get pinConfirmLabel => 'Confirm PIN';
+
+  @override
+  String get pinCurrentLabel => 'Current PIN';
+
+  @override
+  String get pinNewLabel => 'New PIN';
+
+  @override
+  String get pinFormatError => 'Enter 4 to 12 digits.';
+
+  @override
+  String get pinMismatchError => 'Those PINs do not match.';
+
+  @override
+  String get pinActionSave => 'Save PIN';
+
+  @override
+  String get pinActionChange => 'Change PIN';
+
+  @override
+  String get pinActionUnlock => 'Unlock';
+
+  @override
+  String get pinSetSuccess => 'Your app lock PIN is set.';
+
+  @override
+  String get pinChangeSuccess => 'Your app lock PIN is changed.';
+
+  @override
+  String get pinIncorrectCurrent =>
+      'That current PIN is not right. Your PIN was not changed.';
+
+  @override
+  String pinRemainingAttempts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'That PIN is not right. $count attempts left.',
+      one: 'That PIN is not right. 1 attempt left.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pinRetryLimited =>
+      'Too many attempts. Forge is locked to protect your data.';
+
+  @override
+  String get pinUnavailableMessage =>
+      'App lock with a PIN is not available on this device.';
+
+  @override
+  String get pinRejected =>
+      'Forge could not update your PIN. Your data is unchanged.';
+
+  @override
   String get searchTitle => 'Search';
 
   @override
@@ -1622,6 +2574,87 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchSaveNothing => 'Enter a search before saving.';
 
   @override
+  String get searchFilterBarLabel => 'Filters';
+
+  @override
+  String get searchFilterTag => 'Tags';
+
+  @override
+  String get searchFilterGoal => 'Goal';
+
+  @override
+  String get searchFilterCourse => 'Learning';
+
+  @override
+  String get searchFilterDate => 'Date';
+
+  @override
+  String get searchFilterAnyGoal => 'Any goal';
+
+  @override
+  String get searchFilterAnyCourse => 'Any resource';
+
+  @override
+  String get searchFilterNoTags => 'No tags yet';
+
+  @override
+  String get searchFilterNoGoals => 'No goals yet';
+
+  @override
+  String get searchFilterNoCourses => 'No learning resources yet';
+
+  @override
+  String get searchFilterClearAll => 'Clear filters';
+
+  @override
+  String searchFilterTagCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tags',
+      one: '1 tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String searchFilterDateRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String get searchFilterDateStart => 'Start date';
+
+  @override
+  String get searchFilterDateEnd => 'End date';
+
+  @override
+  String get searchFilterDatePickStart => 'Pick a start date';
+
+  @override
+  String get searchFilterDatePickEnd => 'Pick an end date';
+
+  @override
+  String get searchFilterDateApply => 'Apply date range';
+
+  @override
+  String get searchFilterDateClear => 'Clear date range';
+
+  @override
+  String get searchFilterInvalidRange =>
+      'The start date must be on or before the end date.';
+
+  @override
+  String get searchFilterDroppedNotice =>
+      'Some saved filters are no longer available and were not applied.';
+
+  @override
+  String get dialogClear => 'Clear';
+
+  @override
+  String get dialogClose => 'Close';
+
+  @override
   String get commandPaletteTitle => 'Command palette';
 
   @override
@@ -1658,7 +2691,112 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandManageAreas => 'Manage Life Areas';
 
   @override
+  String get commandGroupActions => 'Actions';
+
+  @override
+  String get commandGroupNavigation => 'Go to';
+
+  @override
+  String commandPaletteOpenShortcut(String shortcut) {
+    return 'Open with $shortcut';
+  }
+
+  @override
+  String get commandPaletteShortcutUnassigned => 'Shortcut not assigned';
+
+  @override
+  String get commandPaletteNoMatchTitle => 'No matching commands';
+
+  @override
+  String commandPaletteNoMatchBody(String query) {
+    return 'No commands match “$query”. Try a different word, or use the navigation and menus.';
+  }
+
+  @override
+  String get commandPaletteEmptyTitle => 'No commands available';
+
+  @override
+  String get commandPaletteEmptyBody =>
+      'There are no commands to show right now. Use the navigation and menus to move around.';
+
+  @override
+  String get commandPaletteLoadingTitle => 'Loading commands';
+
+  @override
+  String get commandPaletteLoadingBody =>
+      'Getting the available commands ready.';
+
+  @override
+  String get commandPaletteErrorTitle => 'Couldn’t load commands';
+
+  @override
+  String get commandPaletteErrorBody =>
+      'Something went wrong loading the command list. Your navigation and menus still work.';
+
+  @override
+  String get commandPaletteRetry => 'Try again';
+
+  @override
+  String get menuRecentActivity => 'Recent activity';
+
+  @override
   String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsSearchLabel => 'Search settings';
+
+  @override
+  String get settingsSearchClear => 'Clear search';
+
+  @override
+  String get settingsCategoryExperience => 'Experience';
+
+  @override
+  String get settingsCategoryPrivacy => 'Privacy & security';
+
+  @override
+  String get settingsCategoryCapabilities => 'Capabilities';
+
+  @override
+  String get settingsTheme => 'Theme';
+
+  @override
+  String get settingsThemeSubtitle =>
+      'Forge is dark by default. Pick light, or follow your device.';
+
+  @override
+  String get settingsThemeSystem => 'System';
+
+  @override
+  String get settingsThemeLight => 'Light';
+
+  @override
+  String get settingsThemeDark => 'Dark';
+
+  @override
+  String get settingsIntensity => 'Visual intensity';
+
+  @override
+  String get settingsIntensitySubtitle =>
+      'Forge keeps the ember glow and motion. Calm turns off decorative glow and motion.';
+
+  @override
+  String get settingsIntensityCalm => 'Calm';
+
+  @override
+  String get settingsIntensityForge => 'Forge';
+
+  @override
+  String get settingsIntensityReducedMotionNote =>
+      'Your device\'s reduced-motion setting is always respected.';
+
+  @override
+  String get settingsNoMatchTitle => 'No matching settings';
+
+  @override
+  String settingsNoMatchBody(String query) {
+    return 'No settings match \"$query\". Try a different word.';
+  }
 
   @override
   String get settingsSectionGeneral => 'General';
@@ -1703,13 +2841,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fitnessTemplatesEmpty =>
-      'No workout templates yet. Create one to get started.';
+      'No templates yet. Create one for a session you repeat, so you never rebuild it.';
 
   @override
-  String get fitnessSessionsEmpty => 'No workouts logged yet.';
+  String get fitnessSessionsEmpty =>
+      'No workouts logged yet. Log one and the record starts here.';
 
   @override
-  String get fitnessBodyWeightEmpty => 'No body-weight measurements yet.';
+  String get fitnessBodyWeightEmpty =>
+      'No body-weight measurements yet. Record one to start tracking the trend.';
+
+  @override
+  String get fitnessListLabel => 'Fitness records';
+
+  @override
+  String get fitnessLoading => 'Loading your fitness records…';
 
   @override
   String get fitnessNewTemplate => 'New template';
@@ -1790,7 +2936,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get areasUnavailable => 'Life Areas aren\'t available yet.';
 
   @override
-  String get areasEmpty => 'No Life Areas yet. Add one to start organizing.';
+  String get areasEmptyTitle => 'No Life Areas yet';
+
+  @override
+  String get areasEmpty =>
+      'Life Areas are the buckets your work belongs to. Add the first one and start sorting.';
 
   @override
   String get areaAdd => 'Add Life Area';
@@ -1947,6 +3097,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recoveryCenterPassphraseLabel => 'Passphrase';
 
   @override
+  String get recoveryCenterReplaceTitle =>
+      'Replace current data with this backup?';
+
+  @override
+  String get recoveryCenterReplaceAction => 'Replace and restore';
+
+  @override
+  String recoveryCenterReplaceSelected(String label) {
+    return 'Selected backup: $label';
+  }
+
+  @override
+  String get recoveryCenterReplaceConsequence =>
+      'Forge builds and verifies a fresh copy from this backup, then switches to it in one step. This replaces the data currently on this device.';
+
+  @override
+  String get recoveryCenterReplaceBackupImplication =>
+      'Your current data is saved as an automatic safety backup before the switch.';
+
+  @override
+  String get recoveryCenterReplaceUndo =>
+      'You can restore your current data from that automatic safety backup.';
+
+  @override
   String get settingsBackup => 'Backup & recovery';
 
   @override
@@ -2057,11 +3231,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get learningListLabel => 'Learning resources';
 
   @override
+  String get learningEmptyTitle => 'Nothing on the bench yet';
+
+  @override
   String get learningEmpty =>
-      'No learning resources yet. Add one to start tracking what you\'re learning.';
+      'Track a course, book, or paper here and log what you work through. Add the first resource.';
 
   @override
   String get learnNew => 'New resource';
+
+  @override
+  String get learnEmptyCreateAction => 'Add the first resource';
 
   @override
   String get learnCreateTitle => 'New learning resource';
@@ -2150,6 +3330,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get learnResumeComplete => 'All items complete';
 
   @override
+  String get learnResumeAction => 'Resume';
+
+  @override
+  String learnResumeActionLabel(String title) {
+    return 'Resume at $title';
+  }
+
+  @override
+  String get learnOpenSource => 'Open source';
+
+  @override
+  String get learnOpenSourceTitle => 'Open source';
+
+  @override
+  String learnOpenSourceBody(String host) {
+    return 'Open $host in your browser?';
+  }
+
+  @override
+  String get learnOpenSourceConfirm => 'Open';
+
+  @override
+  String get learnOpenSourceBlocked => 'This source link can\'t be opened.';
+
+  @override
+  String get learnOpenSourceFailed => 'The source couldn\'t be opened.';
+
+  @override
   String get learnStartStudy => 'Start studying';
 
   @override
@@ -2214,6 +3422,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerSaved => 'Plan saved';
 
   @override
+  String get plannerDateNavigationLabel => 'Planning day navigation';
+
+  @override
+  String get plannerPreviousDay => 'Previous day';
+
+  @override
+  String get plannerNextDay => 'Next day';
+
+  @override
+  String get plannerToday => 'Today';
+
+  @override
+  String get plannerAgendaTitle => 'Agenda';
+
+  @override
+  String get plannerAgendaLabel => 'Planner agenda';
+
+  @override
+  String get plannerAgendaEmpty =>
+      'Nothing linked to this day yet. Link a task or goal to plan the day\'s work.';
+
+  @override
+  String get plannerReferenceTask => 'Task';
+
+  @override
+  String get plannerReferenceGoal => 'Goal';
+
+  @override
+  String get plannerReferenceHabit => 'Habit';
+
+  @override
+  String get plannerReferenceNote => 'Note';
+
+  @override
+  String get plannerReferenceCarried => 'Carried forward';
+
+  @override
+  String get plannerReferenceRemove => 'Remove from agenda';
+
+  @override
+  String get plannerCarryForward => 'Carry forward';
+
+  @override
+  String get plannerCarryForwardTitle => 'Carry forward incomplete work';
+
+  @override
+  String get plannerCarryForwardDatesUnchanged => 'Task dates will not change.';
+
+  @override
+  String plannerCarryForwardBody(String date) {
+    return 'Select incomplete items from $date to carry into this day.';
+  }
+
+  @override
+  String get plannerCarryForwardEmpty =>
+      'There\'s no incomplete work from the previous day to carry forward.';
+
+  @override
+  String get plannerCarryForwardConfirm => 'Carry forward';
+
+  @override
+  String plannerCarryForwardApplied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items carried forward',
+      one: '1 item carried forward',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settingsInsights => 'Insights';
 
   @override
@@ -2226,6 +3506,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get insightsUnavailable => 'Insights aren\'t available yet.';
 
   @override
+  String get insightsNoData =>
+      'Insights are derived from work you log. Log tasks, habits, or focus time and the numbers build here.';
+
+  @override
   String get insightsWeekly => 'Weekly';
 
   @override
@@ -2235,11 +3519,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get insightsPeriodLabel => 'Insight period';
 
   @override
+  String get settingsDashboard => 'Dashboard';
+
+  @override
+  String get settingsDashboardSubtitle =>
+      'Goal progress and explainable metrics';
+
+  @override
+  String get dashboardTitle => 'Dashboard';
+
+  @override
+  String get dashboardUnavailable => 'The dashboard isn\'t available yet.';
+
+  @override
+  String get dashboardGoalProgressTitle => 'Goal progress';
+
+  @override
+  String get dashboardGoalColumn => 'Goal';
+
+  @override
+  String get dashboardProgressColumn => 'Progress';
+
+  @override
+  String get dashboardAllGoals => 'All goals';
+
+  @override
+  String get dashboardNoData => 'No data';
+
+  @override
+  String get dashboardNoGoalData =>
+      'Goal progress is derived from roadmap topics. Add topics to a goal and the progress shows here.';
+
+  @override
+  String get dashboardGoalFormulaNote =>
+      'Progress is derived from completed roadmap-topic weight over eligible topic weight; goals with no eligible topics are omitted.';
+
+  @override
+  String get dashboardMetricsTitle => 'Period metrics';
+
+  @override
+  String get todayDashboard => 'Dashboard';
+
+  @override
   String get tasksSavedFilterNotFoundTitle => 'Filter not found';
 
   @override
   String get tasksSavedFilterNotFoundBody =>
-      'This saved filter is no longer available.';
+      'This saved filter is no longer available. Open Tasks and set the filters again.';
 
   @override
   String get learnItemNotFound => 'This item could not be found.';
@@ -2384,4 +3710,483 @@ class AppLocalizationsEn extends AppLocalizations {
   String fitnessSetDurationSec(int seconds) {
     return '$seconds s';
   }
+
+  @override
+  String get remindersTitle => 'Reminders';
+
+  @override
+  String get remindersManage => 'Reminders';
+
+  @override
+  String get remindersAdd => 'Add reminder';
+
+  @override
+  String get remindersEmpty =>
+      'No reminders yet. Add one to be told when this comes due.';
+
+  @override
+  String get remindersUnavailable => 'Reminders aren\'t available yet.';
+
+  @override
+  String get reminderDeleteLabel => 'Delete reminder';
+
+  @override
+  String get reminderDeletedConfirm => 'Reminder deleted';
+
+  @override
+  String get reminderCreatedConfirm => 'Reminder added';
+
+  @override
+  String get reminderSaveFailed =>
+      'Forge could not save the reminder. Your entry was kept — try again.';
+
+  @override
+  String get reminderRetry => 'Try again';
+
+  @override
+  String get reminderPermissionExplanation =>
+      'Forge will ask your device for permission to show notifications after you add a reminder.';
+
+  @override
+  String reminderAt(String datetime) {
+    return 'At $datetime';
+  }
+
+  @override
+  String reminderBeforeDue(int minutes) {
+    return '$minutes min before it\'s due';
+  }
+
+  @override
+  String get reminderCategoryTask => 'Task';
+
+  @override
+  String get reminderCategoryHabit => 'Habit';
+
+  @override
+  String get reminderCategoryStudy => 'Study';
+
+  @override
+  String get reminderCategoryDeadline => 'Deadline';
+
+  @override
+  String get reminderCategoryWorkout => 'Workout';
+
+  @override
+  String get reminderTriggerAbsolute => 'At a time';
+
+  @override
+  String get reminderTriggerOffset => 'Before it\'s due';
+
+  @override
+  String get reminderStatusPending => 'Pending';
+
+  @override
+  String get reminderStatusScheduled => 'Scheduled';
+
+  @override
+  String get reminderStatusSkipped => 'Not scheduled';
+
+  @override
+  String get reminderStatusFailed => 'Could not schedule';
+
+  @override
+  String get reminderDiagnosticPermissionDenied =>
+      'Notification permission is off.';
+
+  @override
+  String get reminderDiagnosticOsQuotaExceeded =>
+      'The system reminder limit was reached.';
+
+  @override
+  String get reminderDiagnosticExactAlarmUnavailable =>
+      'Exact alarms are unavailable; this may fire inexactly.';
+
+  @override
+  String get reminderDiagnosticUnsupportedActions =>
+      'Notification actions aren\'t supported on this device.';
+
+  @override
+  String get reminderDiagnosticSchedulerFailure =>
+      'The system scheduler rejected this reminder.';
+
+  @override
+  String get reminderDiagnosticCategoryDisabled =>
+      'This reminder category is turned off.';
+
+  @override
+  String get reminderDiagnosticSchedulerUnavailable =>
+      'Notifications aren\'t available on this device.';
+
+  @override
+  String get reminderDiagnosticOsNotificationsUnavailable =>
+      'System notifications aren\'t available on Windows. Forge shows due reminders in the in-app list below.';
+
+  @override
+  String get reminderEditorTitle => 'New reminder';
+
+  @override
+  String get reminderEditorCancel => 'Cancel';
+
+  @override
+  String get reminderEditorCategoryLabel => 'Category';
+
+  @override
+  String get reminderEditorTriggerLabel => 'When';
+
+  @override
+  String get reminderEditorPickDate => 'Pick date';
+
+  @override
+  String get reminderEditorPickTime => 'Pick time';
+
+  @override
+  String get reminderEditorOffsetLabel => 'Minutes before due';
+
+  @override
+  String get reminderEditorOffsetHint => 'e.g. 30';
+
+  @override
+  String get reminderEditorOffsetInvalid =>
+      'Enter a positive number of minutes.';
+
+  @override
+  String get reminderEditorConfirm => 'Add reminder';
+
+  @override
+  String get reminderEditorSelectDateTime => 'Choose a date and time.';
+
+  @override
+  String get reminderEditorEnterOffset =>
+      'Enter how many minutes before it\'s due.';
+
+  @override
+  String reminderEditorTimezone(String timezone) {
+    return 'Timezone: $timezone';
+  }
+
+  @override
+  String get notificationSettingsTitle => 'Reminders & notifications';
+
+  @override
+  String get notificationSettingsQuietHours => 'Quiet hours';
+
+  @override
+  String get notificationSettingsQuietHoursSubtitle =>
+      'Defer reminders during these hours.';
+
+  @override
+  String get notificationSettingsQuietStart => 'Start';
+
+  @override
+  String get notificationSettingsQuietEnd => 'End';
+
+  @override
+  String get notificationSettingsCategories => 'Categories';
+
+  @override
+  String get notificationSettingsCategoriesSubtitle =>
+      'Choose which reminders can notify you.';
+
+  @override
+  String get notificationSettingsSave => 'Save';
+
+  @override
+  String get notificationSettingsSaved => 'Settings saved';
+
+  @override
+  String get notificationSettingsSaveFailed =>
+      'Forge could not save settings. Try again.';
+
+  @override
+  String get inAppRemindersTitle => 'Due reminders';
+
+  @override
+  String get inAppRemindersDescription =>
+      'System notifications aren\'t available on Windows, so Forge shows reminders that are due here.';
+
+  @override
+  String get inAppRemindersEmpty => 'No reminders are due right now.';
+
+  @override
+  String inAppReminderDue(String datetime) {
+    return 'Due $datetime';
+  }
+
+  @override
+  String get settingsNotifications => 'Reminders & notifications';
+
+  @override
+  String get settingsNotificationsSubtitle =>
+      'Quiet hours and reminder categories';
+
+  @override
+  String get desktopWidgetTabRoadmap => 'Roadmap';
+
+  @override
+  String get desktopWidgetTabFocus => 'Focus';
+
+  @override
+  String get desktopWidgetRoadmapEmpty => 'No goals to show yet.';
+
+  @override
+  String get desktopWidgetRoadmapUnavailable =>
+      'Roadmap progress is unavailable right now.';
+
+  @override
+  String get desktopWidgetFocusUnavailable => 'Focus is unavailable right now.';
+
+  @override
+  String get desktopWidgetFocusStartHint =>
+      'No focus session running. Start one to track focused time.';
+
+  @override
+  String desktopWidgetGoalProgressSemantics(String title, String progress) {
+    return '$title: $progress';
+  }
+
+  @override
+  String get navLearningResources => 'Learning Resources';
+
+  @override
+  String get navDashboard => 'Dashboard';
+
+  @override
+  String get navInsights => 'Insights';
+
+  @override
+  String get navFitness => 'Fitness';
+
+  @override
+  String get navAccountSync => 'Account & Sync';
+
+  @override
+  String get navRecovery => 'Recovery';
+
+  @override
+  String navGroupSwitcherHeading(String group) {
+    return '$group sections';
+  }
+
+  @override
+  String navGroupSwitcherItemPosition(int position, int total) {
+    return '$position of $total';
+  }
+
+  @override
+  String get dirtyDraftDiscardTitle => 'Discard changes?';
+
+  @override
+  String get dirtyDraftDiscardBody =>
+      'This draft has unsaved changes. Discard them or keep editing.';
+
+  @override
+  String get dirtyDraftKeepEditing => 'Keep editing';
+
+  @override
+  String get dirtyDraftDiscard => 'Discard';
+
+  @override
+  String get notesListHeading => 'Notes';
+
+  @override
+  String get noteUntitled => 'Untitled note';
+
+  @override
+  String get noteEmptyCreateAction => 'Write the first note';
+
+  @override
+  String noteRowModified(String date) {
+    return 'Edited $date';
+  }
+
+  @override
+  String noteRowArea(String area) {
+    return 'Area: $area';
+  }
+
+  @override
+  String get noteDraftBadge => 'Draft';
+
+  @override
+  String get noteStatusSavedLabel => 'Saved';
+
+  @override
+  String get noteStatusUnsavedLabel => 'Unsaved changes';
+
+  @override
+  String get noteStatusSavingLabel => 'Saving…';
+
+  @override
+  String get noteStatusConflictLabel => 'Editing conflict';
+
+  @override
+  String get noteStatusFailureLabel => 'Couldn\'t save';
+
+  @override
+  String get noteStatusResolveAction => 'Resolve';
+
+  @override
+  String get noteConflictTitle => 'This note changed elsewhere';
+
+  @override
+  String get noteConflictBody =>
+      'Your edits are safe. Review the other version before you save.';
+
+  @override
+  String get noteConflictKeepMine => 'Keep my version';
+
+  @override
+  String get noteConflictViewOther => 'View other version';
+
+  @override
+  String get noteConflictOtherTitle => 'Other version';
+
+  @override
+  String get noteConflictClose => 'Close';
+
+  @override
+  String get attachmentRemoteSyncPostV1 =>
+      'Attachments stay on this device. Remote attachment sync is planned after V1.';
+
+  @override
+  String get onboardingTitle => 'Welcome to Forge';
+
+  @override
+  String get onboardingBody =>
+      'Forge keeps your work on this device. You can start right now — no account and no connection required.';
+
+  @override
+  String get onboardingDefaultAreasNote =>
+      'We\'ll set up your default Life Areas so you can start right away.';
+
+  @override
+  String get onboardingContinueOffline => 'Continue offline';
+
+  @override
+  String get onboardingSignIn => 'Sign in to sync (optional)';
+
+  @override
+  String get onboardingRemindersSetup => 'Set up reminders';
+
+  @override
+  String get onboardingRemindersOn => 'Reminders are on';
+
+  @override
+  String get onboardingOfflineBody =>
+      'You\'re offline. That\'s fine — Forge works fully offline and everything stays on this device.';
+
+  @override
+  String get onboardingLoadingTitle => 'Setting up Forge';
+
+  @override
+  String get onboardingLoadingBody => 'Getting your Life Areas ready…';
+
+  @override
+  String get onboardingPermissionTitle => 'Turn on reminders?';
+
+  @override
+  String get onboardingPermissionBody =>
+      'Reminders can nudge you about scheduled work. You can change this anytime in Settings.';
+
+  @override
+  String get onboardingPermissionUnsupportedBody =>
+      'Reminders aren\'t available on this device right now. You can continue without them and set them up later in Settings.';
+
+  @override
+  String get onboardingPermissionEnable => 'Enable reminders';
+
+  @override
+  String get onboardingPermissionSkip => 'Not now';
+
+  @override
+  String get onboardingFailureTitle => 'Setup didn\'t finish';
+
+  @override
+  String get onboardingFailureBody =>
+      'Something went wrong finishing setup. Your choices are saved — try again, or continue offline.';
+
+  @override
+  String get onboardingRetry => 'Try again';
+
+  @override
+  String get dateFieldModeDate => 'Date';
+
+  @override
+  String get dateFieldModeDateTime => 'Date & time';
+
+  @override
+  String get dateFieldNoValue => 'No due date';
+
+  @override
+  String get dateFieldPickerTooltip => 'Pick a date';
+
+  @override
+  String get dateFieldClearTooltip => 'Clear due date';
+
+  @override
+  String get dateFieldTypedEntryDate => 'Type a date';
+
+  @override
+  String get dateFieldTypedEntryDateTime => 'Type a date and time';
+
+  @override
+  String get recurrenceEditorRepeats => 'Repeats';
+
+  @override
+  String get recurrenceEditorOnDays => 'On days';
+
+  @override
+  String get recurrenceEditorDayOfMonth => 'Day of month';
+
+  @override
+  String get recurrenceEditorEndOnDate => 'On date';
+
+  @override
+  String get recurrenceEditorEndAfter => 'After';
+
+  @override
+  String get recurrenceEditorDecrease => 'Decrease';
+
+  @override
+  String get recurrenceEditorIncrease => 'Increase';
+
+  @override
+  String get recurrenceEditorNextOccurrences => 'Next occurrences';
+
+  @override
+  String get recurrenceEditorScopeThis => 'This event';
+
+  @override
+  String get recurrenceEditorScopeAll => 'All events';
+
+  @override
+  String get recurrenceEditorSave => 'Save recurrence';
+
+  @override
+  String get actionRowMenuTooltip => 'More actions';
+
+  @override
+  String get actionRowDone => 'Done';
+
+  @override
+  String get actionRowSaving => 'Saving';
+
+  @override
+  String get sectionRetry => 'Retry';
+
+  @override
+  String get destructiveUndoAvailable => 'This action can be undone.';
+
+  @override
+  String get destructiveNoUndo => 'This cannot be undone.';
+
+  @override
+  String get destructiveCounting => 'Counting affected items…';
+
+  @override
+  String get destructiveAffectedItems => 'Affected items';
+
+  @override
+  String get destructiveBlocked => 'Blocked';
 }

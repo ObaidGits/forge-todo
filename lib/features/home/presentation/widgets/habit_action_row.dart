@@ -27,19 +27,20 @@ final class HabitActionRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
-    return Card(
+    // The row is deliberately flat: Today draws the habits *section* as a metal
+    // panel, so a card here would be a second tonal level on the same plane —
+    // both invisible against the panel and past the two-level Layered Clarity
+    // cap (`UXR-MTF-004`).
+    return ListTile(
       key: ValueKey<String>('home-habit-${slot.habitId}'),
-      margin: EdgeInsets.zero,
-      child: ListTile(
-        leading: _leading(context, ref),
-        title: Text(slot.title),
-        subtitle: Text(
-          slot.isPaused ? context.l10n.homeHabitPaused : _statusText(context),
-          style: theme.textTheme.bodySmall,
-        ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => context.push('/habits/${slot.habitId}'),
+      leading: _leading(context, ref),
+      title: Text(slot.title),
+      subtitle: Text(
+        slot.isPaused ? context.l10n.homeHabitPaused : _statusText(context),
+        style: theme.textTheme.bodySmall,
       ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => context.push('/habits/${slot.habitId}'),
     );
   }
 

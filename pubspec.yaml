@@ -1,7 +1,7 @@
 name: forge
 description: Forge — Build Better Every Day.
 publish_to: none
-version: 0.1.0+1
+version: 0.2.0+2
 homepage: https://github.com/forge-productivity/forge
 repository: https://github.com/forge-productivity/forge
 issue_tracker: https://github.com/forge-productivity/forge/issues
@@ -12,6 +12,7 @@ environment:
   flutter: 3.44.6
 
 dependencies:
+  app_links: 7.2.1
   drift: 2.33.0
   flutter:
     sdk: flutter
@@ -64,6 +65,7 @@ dependencies:
   # Desktop "sticky widget": system tray icon + context menu. Used ONLY behind
   # lib/app/desktop/*, guarded by platform so Android/iOS is unaffected.
   tray_manager: ^0.5.0
+  url_launcher: 6.3.2
   # Desktop "sticky widget": frameless, always-on-top, drag/resize, and window
   # geometry persistence. Used ONLY behind lib/app/desktop/*, guarded by platform.
   window_manager: ^0.5.1
@@ -93,6 +95,32 @@ flutter:
   uses-material-design: true
   assets:
     - assets/licenses/
+    # Deterministic, pinned Material Symbols icon-subset delivery: the
+    # subset binary, its reproducible manifest, and the shipped Apache-2.0
+    # license notice (UXR-TKN-010, UXR-PRF-003). Regenerate the subset with
+    # tool/material_symbols/build_subset.py.
+    - assets/fonts/material_symbols/
+    # Industrial/condensed display typeface (Oswald, SIL OFL 1.1) used for
+    # HEADINGS AND HERO METRICS ONLY; body/label roles stay on the platform
+    # system font. Bundled binary + license live next to each other so the
+    # attribution ships with the asset (assets/licenses/NOTICE.txt).
+    - assets/fonts/oswald/
     # Desktop system-tray icon (Linux uses the PNG, Windows the ICO). Loaded
     # only by the desktop tray binding, guarded by platform.
     - assets/tray/
+  fonts:
+    # Material Symbols is a VARIABLE font: the single subset asset carries the
+    # FILL/GRAD/opsz/wght axes, so it is declared without a `weight:` key and
+    # `FontVariation` drives the pinned axes. FILL 0/1 supplies the
+    # outlined-unselected / filled-selected pair. Consumed only via
+    # `ForgeIconResolver` / `ForgeIcon` (UXR-TKN-010, UXR-PRF-003).
+    - family: MaterialSymbolsOutlined
+      fonts:
+        - asset: assets/fonts/material_symbols/MaterialSymbolsOutlined.ttf
+    # Oswald is a VARIABLE font: a single asset carries the whole `wght` axis
+    # (200..700), so it is declared without a `weight:` key and Flutter honours
+    # `fontWeight` through the axis. Consumed only via
+    # `ForgeTypography.displayFamily`.
+    - family: Oswald
+      fonts:
+        - asset: assets/fonts/oswald/Oswald.ttf

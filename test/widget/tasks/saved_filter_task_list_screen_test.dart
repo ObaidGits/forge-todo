@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forge/app/routing/saved_filter_task_list_screen.dart';
 import 'package:forge/core/domain/id.dart';
+import 'package:forge/core/ui/forge_theme.dart';
 import 'package:forge/features/search/application/saved_filters_store.dart';
 import 'package:forge/features/search/domain/saved_search_filter.dart';
 import 'package:forge/features/search/presentation/search_providers.dart';
-import 'package:forge/features/tasks/presentation/saved_filter_task_list_screen.dart';
 import 'package:forge/features/tasks/presentation/task_list_screen.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 
@@ -14,10 +15,11 @@ import 'package:forge/l10n/generated/app_localizations.dart';
 void main() {
   const Widget child = SavedFilterTaskListScreen(filterId: 'f1');
 
-  MaterialApp app() => const MaterialApp(
+  MaterialApp app() => MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    home: Scaffold(body: child),
+    theme: ForgeTheme.light(),
+    home: const Scaffold(body: child),
   );
 
   Widget host(List<SavedSearchFilter> filters) => ProviderScope(

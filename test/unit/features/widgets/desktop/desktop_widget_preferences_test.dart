@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/app/desktop/desktop_settings_store.dart';
-import 'package:forge/features/widgets/desktop/desktop_widget_preferences.dart';
+import 'package:forge/app/desktop/desktop_widget_preferences.dart';
 
 /// Unit tests for the desktop-widget preference value object and its store.
 void main() {

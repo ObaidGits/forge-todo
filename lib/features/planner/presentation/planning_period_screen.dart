@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:forge/core/ui/forge_empty_state.dart';
+import 'package:forge/app/navigation/forge_navigation_safety.dart';
+import 'package:forge/core/ui/components/state_view.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/planner/domain/planning_period.dart';
@@ -47,10 +48,14 @@ final class PlanningPeriodScreen extends ConsumerWidget {
     });
 
     if (!ref.watch(plannerConfiguredProvider)) {
-      return ForgeEmptyState(
-        icon: Icons.calendar_month_outlined,
-        title: l10n.navPlanner,
-        body: l10n.plannerUnavailable,
+      return StateView(
+        autofocus: false,
+        state: StateViewState(
+          kind: StateViewKind.permission,
+          title: l10n.navPlanner,
+          explanation: l10n.plannerUnavailable,
+        ),
+        intents: const _NoopStateIntents(),
       );
     }
 
@@ -58,15 +63,34 @@ final class PlanningPeriodScreen extends ConsumerWidget {
       plannerRecordProvider(periodId),
     );
     return record.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (Object error, StackTrace _) =>
-          Center(child: Text(l10n.errorUnexpected)),
+      loading: () => StateView(
+        autofocus: false,
+        state: StateViewState(
+          kind: StateViewKind.loading,
+          title: l10n.navPlanner,
+          explanation: l10n.plannerFormLabel,
+        ),
+        intents: const _NoopStateIntents(),
+      ),
+      error: (Object error, StackTrace _) => StateView(
+        autofocus: false,
+        state: StateViewState(
+          kind: StateViewKind.error,
+          title: l10n.errorTitle,
+          explanation: l10n.errorUnexpected,
+        ),
+        intents: const _NoopStateIntents(),
+      ),
       data: (PlanningPeriod? period) {
         if (period == null) {
-          return ForgeEmptyState(
-            icon: Icons.calendar_month_outlined,
-            title: l10n.navPlanner,
-            body: l10n.plannerRecordNotFound,
+          return StateView(
+            autofocus: false,
+            state: StateViewState(
+              kind: StateViewKind.empty,
+              title: l10n.plannerRecordNotFound,
+              explanation: l10n.plannerUnavailable,
+            ),
+            intents: const _NoopStateIntents(),
           );
         }
         return _PlanningPeriodBody(
@@ -169,8 +193,8 @@ class _PlanningPeriodBodyState extends ConsumerState<_PlanningPeriodBody> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Semantics(
-                      header: true,
+                    ForgeHeadingFocus(
+                      debugLabel: 'planning-period-heading',
                       child: Text(
                         _kindTitle(l10n, p.kind),
                         style: theme.textTheme.headlineSmall,
@@ -254,6 +278,17 @@ class _PlanningPeriodBodyState extends ConsumerState<_PlanningPeriodBody> {
       PlanningPeriodKind.month => l10n.plannerPeriodMonth,
     };
   }
+}
+
+/// An inert [StateViewIntents] for the states that offer no action.
+final class _NoopStateIntents implements StateViewIntents {
+  const _NoopStateIntents();
+
+  @override
+  void primaryActionInvoked() {}
+
+  @override
+  void secondaryActionInvoked() {}
 }
 
 /// One labelled, multiline free-text section (mirrors the Planner tab). The

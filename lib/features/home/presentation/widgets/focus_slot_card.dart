@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/core/domain/id.dart';
+import 'package:forge/core/ui/forge_surfaces.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/home/application/home_content.dart';
 import 'package:forge/features/home/presentation/home_providers.dart';
@@ -24,8 +25,7 @@ final class FocusSlotCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final FocusSlot? active = focus;
     if (active != null) {
-      return Card(
-        margin: EdgeInsets.zero,
+      return ForgeMetalCardBody(
         child: ListTile(
           key: const ValueKey<String>('focus-active-tile'),
           leading: Icon(
@@ -44,8 +44,7 @@ final class FocusSlotCard extends ConsumerWidget {
     }
 
     final LifeAreaId? area = ref.watch(quickCaptureAreaProvider);
-    return Card(
-      margin: EdgeInsets.zero,
+    return ForgeMetalCardBody(
       child: ListTile(
         key: const ValueKey<String>('focus-start-tile'),
         leading: const Icon(Icons.play_circle_outline),

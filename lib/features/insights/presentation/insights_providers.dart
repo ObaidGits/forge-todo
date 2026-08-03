@@ -144,6 +144,15 @@ LocalDate _previousAnchor(InsightPeriodKind kind, LocalDate anchor) =>
       InsightPeriodKind.monthly => anchor.addMonths(-1),
     };
 
+/// Resolves the weekly or monthly [InsightPeriod] window for [kind] containing
+/// [anchor]. Shared with the Dashboard so both surfaces resolve the identical
+/// window (and therefore the identical cache key) for the same anchor date.
+InsightPeriod resolveInsightPeriod(
+  InsightPeriodKind kind,
+  LocalDate anchor,
+  String timezoneId,
+) => _resolvePeriod(kind, anchor, timezoneId);
+
 /// Resolves the weekly or monthly [InsightPeriod] containing [anchor], with the
 /// UTC-micros range bounds the interval-unioned focus/study time is read over.
 InsightPeriod _resolvePeriod(

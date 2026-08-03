@@ -98,6 +98,18 @@ abstract interface class OAuthGateway {
   });
 }
 
+/// Opens the provider authorization request in a trusted external browser.
+abstract interface class OAuthAuthorizationLauncher {
+  Future<bool> launchGoogle(AuthorizationRequest request);
+}
+
+/// Delivers only callbacks matching the exact registered OAuth redirect.
+abstract interface class OAuthCallbackSource {
+  Future<Uri?> initialCallback();
+
+  Stream<Uri> get callbacks;
+}
+
 /// Platform secure storage for auth material. Tokens, the in-flight pending
 /// authorization (which holds the PKCE verifier/state/nonce secrets), and the
 /// one-use callback receipts all live here — never in the Drift database.

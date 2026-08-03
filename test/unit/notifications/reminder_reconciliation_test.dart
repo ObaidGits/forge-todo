@@ -184,6 +184,62 @@ void main() {
     });
   });
 
+  // Windows in-app-only reminders (design §17, R-NOTIFY-003). The transport
+  // reports `inAppOnly`; the reconciler honestly surfaces that there is no OS
+  // notification transport while still reconciling reminders into the in-app
+  // scheduler, and it does not report OS-only degradations that do not apply.
+  group('given an in-app-only platform (Windows)', () {
+    const SchedulerCapability inAppCapability = SchedulerCapability(
+      permission: PermissionStatus.granted,
+      available: true,
+      exactAlarms: true,
+      actionsSupported: false,
+      inAppOnly: true,
+      evidenceId: 'WINDOWS-IN-APP-ONLY',
+    );
+
+    test('surfaces the honest osNotificationsUnavailable diagnostic', () {
+      final ReconciliationPlan plan = HorizonReconciler.plan(
+        nowUtc: now,
+        horizonEndUtc: horizonEnd,
+        resolved: <ResolvedReminder>[_r('a', 2, 9)],
+        currentlyScheduled: const <ScheduledEntry>[],
+        settings: NotificationSettings.defaults(),
+        capability: inAppCapability,
+      );
+
+      expect(
+        plan.hasDiagnostic(ReminderDiagnosticCode.osNotificationsUnavailable),
+        isTrue,
+      );
+      // Future reminders are still reconciled into the in-app scheduler so
+      // state is recorded, not dropped.
+      expect(plan.toSchedule.map((DesiredSchedule d) => d.reminderId), <String>[
+        'a',
+      ]);
+    });
+
+    test('does not report OS-only actions/exact-alarm degradations', () {
+      final ReconciliationPlan plan = HorizonReconciler.plan(
+        nowUtc: now,
+        horizonEndUtc: horizonEnd,
+        resolved: <ResolvedReminder>[_r('a', 2, 9)],
+        currentlyScheduled: const <ScheduledEntry>[],
+        settings: NotificationSettings.defaults(),
+        capability: inAppCapability,
+      );
+
+      expect(
+        plan.hasDiagnostic(ReminderDiagnosticCode.unsupportedActions),
+        isFalse,
+      );
+      expect(
+        plan.hasDiagnostic(ReminderDiagnosticCode.exactAlarmUnavailable),
+        isFalse,
+      );
+    });
+  });
+
   group('given cross-midnight quiet hours', () {
     LocalDateTime at(int day, int hour, int minute) =>
         LocalDateTime(LocalDate(2024, 6, day), LocalTime(hour, minute));

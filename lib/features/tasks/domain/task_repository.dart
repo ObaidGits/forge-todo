@@ -133,6 +133,31 @@ abstract interface class TaskRepository {
   /// The ids of the tags linked to [taskId] through `entity_tags`.
   Future<List<String>> tagIdsFor(ProfileId profileId, TaskId taskId);
 
+  /// The completion instants (UTC microseconds, ascending) of the non-deleted
+  /// tasks completed within the half-open range
+  /// `[fromUtcMicros, toUtcMicros)`, optionally narrowed to [lifeAreaId].
+  ///
+  /// A narrow projection for per-day forged-activity reads (R-HOME-001): it
+  /// returns instants rather than aggregates so a whole activity window costs
+  /// one query.
+  Future<List<int>> completionInstants(
+    ProfileId profileId, {
+    required int fromUtcMicros,
+    required int toUtcMicros,
+    LifeAreaId? lifeAreaId,
+  });
+
+  /// The most recent completion instant strictly before [beforeUtcMicros], or
+  /// null when no task was ever completed before it.
+  ///
+  /// The unbounded lookback that lets a caller tell "never completed anything"
+  /// apart from "nothing completed recently" (R-HOME-001).
+  Future<int?> lastCompletionInstantBefore(
+    ProfileId profileId, {
+    required int beforeUtcMicros,
+    LifeAreaId? lifeAreaId,
+  });
+
   /// The chain of ancestor ids from [taskId]'s parent upward to the root,
   /// parent first. Empty when [taskId] is top-level.
   Future<List<String>> ancestorChain(ProfileId profileId, TaskId taskId);

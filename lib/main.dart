@@ -4,7 +4,9 @@ import 'dart:io' as io;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forge/app/appearance/appearance_providers.dart';
 import 'package:forge/app/bootstrap.dart';
+import 'package:forge/app/capture/capture_undo_providers.dart';
 import 'package:forge/app/composition_root.dart';
 // Desktop "sticky widget" shell (Linux + Windows). Imported unconditionally
 // (the plugin Dart APIs compile on every platform), but every use is guarded by
@@ -16,9 +18,12 @@ import 'package:forge/app/desktop/desktop_providers.dart';
 import 'package:forge/app/desktop/desktop_settings_store.dart';
 import 'package:forge/app/desktop/desktop_shell_binder.dart';
 import 'package:forge/app/desktop/desktop_window_manager.dart';
+import 'package:forge/app/desktop/presentation/desktop_companion_tabs.dart';
+import 'package:forge/app/desktop/presentation/desktop_widget_host.dart';
 import 'package:forge/app/desktop/window_state.dart';
 import 'package:forge/app/infrastructure/database/recovery_mode.dart';
 import 'package:forge/app/infrastructure/security/local_auth_biometric_authenticator.dart';
+import 'package:forge/app/routing/canonical_route.dart';
 import 'package:forge/config/app_config.dart';
 import 'package:forge/core/security/app_lock.dart';
 import 'package:forge/core/ui/forge_theme.dart';
@@ -28,17 +33,27 @@ import 'package:forge/features/fitness/presentation/fitness_providers.dart';
 import 'package:forge/features/focus/presentation/focus_providers.dart';
 import 'package:forge/features/goals/presentation/goal_providers.dart';
 import 'package:forge/features/habits/presentation/habit_providers.dart';
+import 'package:forge/features/home/infrastructure/global_shortcut_capture_port.dart';
 import 'package:forge/features/home/infrastructure/share_intent_capture_port.dart';
 import 'package:forge/features/home/presentation/home_providers.dart';
 import 'package:forge/features/home/presentation/inbound_capture_providers.dart';
+import 'package:forge/features/insights/presentation/dashboard_providers.dart';
 import 'package:forge/features/insights/presentation/insights_providers.dart';
 import 'package:forge/features/learning/presentation/learning_providers.dart';
+import 'package:forge/features/notes/domain/note_entity_link.dart';
+import 'package:forge/features/notes/presentation/note_link_providers.dart';
 import 'package:forge/features/notes/presentation/note_providers.dart';
 import 'package:forge/features/notifications/domain/reminder_reconciliation.dart';
+import 'package:forge/features/notifications/presentation/reminder_providers.dart';
 import 'package:forge/features/planner/presentation/planner_providers.dart';
+import 'package:forge/features/redesign/presentation/presentation_performance_host.dart';
+import 'package:forge/features/search/domain/search_document.dart';
 import 'package:forge/features/search/presentation/search_providers.dart';
 import 'package:forge/features/security/presentation/app_lock_providers.dart';
+import 'package:forge/features/security/presentation/pin_entry_screen.dart';
+import 'package:forge/features/security/presentation/pin_providers.dart';
 import 'package:forge/features/security/presentation/recovery_mode_screen.dart';
+import 'package:forge/features/sync/presentation/content_sealing_providers.dart';
 import 'package:forge/features/sync/presentation/sync_providers.dart';
 import 'package:forge/features/tasks/presentation/task_providers.dart';
 import 'package:forge/features/widgets/application/forge_widget_bridge.dart';
@@ -46,7 +61,6 @@ import 'package:forge/features/widgets/application/widget_bridge.dart';
 import 'package:forge/features/widgets/application/widget_intent_verifier.dart';
 import 'package:forge/features/widgets/application/widget_publisher.dart';
 import 'package:forge/features/widgets/application/widget_snapshot_builder.dart';
-import 'package:forge/features/widgets/desktop/desktop_widget_host.dart';
 import 'package:forge/features/widgets/infrastructure/habit_widget_command_handler.dart';
 import 'package:forge/features/widgets/infrastructure/home_widget_host_channel.dart';
 import 'package:forge/features/widgets/infrastructure/in_memory_widget_snapshot_store.dart';
@@ -56,13 +70,40 @@ import 'package:forge/features/widgets/presentation/widget_providers.dart';
 import 'package:forge/forge_app.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 
-/// True on the desktop targets Forge's sticky widget supports (Windows + Linux;
-/// macOS included for completeness). Never true on Android/iOS or web.
+/// True on the desktop targets that run the sticky-widget + desktop
+/// integration shell: Windows and Linux (supported), plus macOS as a
+/// preview/unsigned, non-supported target (design.md §17). The `macos/` runner
+/// added in Wave 13 makes this guard live on macOS so `_DesktopIntegration`
+/// wires the window manager, tray, launch-at-startup, and shared hotkey
+/// registry on a best-effort basis. Never true on Android/iOS or web.
 bool get _isDesktopPlatform =>
     !kIsWeb &&
     (defaultTargetPlatform == TargetPlatform.windows ||
         defaultTargetPlatform == TargetPlatform.linux ||
         defaultTargetPlatform == TargetPlatform.macOS);
+
+/// True only on the macOS preview/unsigned target (design.md §17). Used to
+/// offer the `local_auth` biometric app-lock capability (Touch ID / device
+/// credential) when the machine supports it — best-effort and preview-only,
+/// with no change to Windows/Linux (which keep the unavailable default). On
+/// failure or cancellation the existing `AppLockController` keeps the session
+/// locked; when no factor is available the biometric surface hides/disables.
+bool get _isMacOSPreview =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+
+/// True on the desktops that cannot place a reminder with the OS and therefore
+/// surface due reminders in Forge's in-app list instead (design §17,
+/// R-NOTIFY-003).
+///
+/// Windows by deliberate scope decision (task 14.14); Linux because
+/// `flutter_local_notifications_linux` implements no `zonedSchedule`, so a
+/// placement throws however it is called (ADR 0004). Kept as one predicate
+/// because the user-visible consequence is identical — the divergent *reason* is
+/// carried on the capability's evidence id, not here.
+bool get _remindersAreInAppOnly =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -191,6 +232,7 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    widget.ready.syncService?.dispose();
     _mobile?.dispose();
     _desktop?.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -224,6 +266,11 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
     );
   }
 
+  /// The route the app opens on: the retained first-run/onboarding flow on a
+  /// genuine first launch, otherwise the usable zero-config Today.
+  String get _initialLocation =>
+      widget.ready.wasSeeded ? '/onboarding' : '/today';
+
   @override
   Widget build(BuildContext context) {
     final BootstrapReady ready = widget.ready;
@@ -235,13 +282,25 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
         quickCaptureAreaProvider.overrideWithValue(ready.quickCaptureAreaId),
         homeClockProvider.overrideWithValue(ready.clock),
         homeLayoutStoreProvider.overrideWithValue(ready.layoutStore),
+
+        // Appearance preferences (`G1`, `G2`): theme mode (Light/Dark/System)
+        // and visual intensity (Calm/Forge). Device-local presentation
+        // preferences persisted in the profile-owned `settings` table and never
+        // synced, so two devices may legitimately render differently.
+        appearanceProfileProvider.overrideWithValue(ready.profileId),
+        appearancePreferencesStoreProvider.overrideWithValue(
+          ready.appearanceStore,
+        ),
         taskQueryServiceProvider.overrideWithValue(ready.taskQuery),
         taskCommandServiceProvider.overrideWithValue(ready.taskCommands),
         learningResumeContractProvider.overrideWithValue(ready.learningResume),
+        homeLearningActivityProvider.overrideWithValue(ready.learningActivity),
         homeHabitQueryServiceProvider.overrideWithValue(ready.habitQuery),
         homeHabitCommandServiceProvider.overrideWithValue(ready.habitCommands),
         homeFocusContractProvider.overrideWithValue(ready.focusContract),
+        homeFocusActivityProvider.overrideWithValue(ready.focusActivity),
         homeFocusCommandServiceProvider.overrideWithValue(ready.focusCommands),
+        homeFitnessActivityProvider.overrideWithValue(ready.fitnessActivity),
 
         // Focus tab (R-FOCUS-*): active-session read + durable commands.
         focusProfileProvider.overrideWithValue(ready.profileId),
@@ -260,6 +319,10 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
         tasksPurgePreviewServiceProvider.overrideWithValue(
           ready.taskPurgePreview,
         ),
+        // Quick Capture success feedback (`UXR-CAP-007`): the canonical
+        // superseding command that reverses a just-created task is the same
+        // soft-delete kernel the tasks feature uses.
+        captureDeletionServiceProvider.overrideWithValue(ready.taskDeletion),
         tasksClockProvider.overrideWithValue(ready.clock),
         tasksDefaultAreaProvider.overrideWithValue(ready.quickCaptureAreaId),
 
@@ -281,6 +344,14 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
           notesDraftJournalProvider.overrideWithValue(ready.noteDraftJournal),
         notesClockProvider.overrideWithValue(ready.clock),
         notesDefaultAreaProvider.overrideWithValue(ready.quickCaptureAreaId),
+        // Note→entity linking + backlinks (R-NOTE-002): the additive read
+        // facade, and the candidate-target search seam bound to the unified
+        // search index. Roadmaps have no search projector, so the picker shows
+        // no roadmap candidates; the other five types resolve through search.
+        noteLinkReadServiceProvider.overrideWithValue(ready.noteLinkReads),
+        noteLinkTargetSearchProvider.overrideWithValue(
+          _noteLinkTargetSearch(ready),
+        ),
 
         // Learn tab (R-LEARN-*): resource read + durable commands.
         learningProfileProvider.overrideWithValue(ready.profileId),
@@ -304,9 +375,14 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
         habitsCommandServiceProvider.overrideWithValue(ready.habitCommands),
         habitsClockProvider.overrideWithValue(ready.clock),
 
-        // Search tab (R-SEARCH-*): unified search + saved filters.
+        // Search tab (R-SEARCH-*): unified search + saved filters + the
+        // R-SEARCH-006 filter engine and option sources.
         searchProfileProvider.overrideWithValue(ready.profileId),
         searchServiceProvider.overrideWithValue(ready.searchService),
+        searchFilterEngineProvider.overrideWithValue(ready.searchFilterEngine),
+        searchFilterOptionsProvider.overrideWithValue(
+          ready.searchFilterOptions,
+        ),
         savedFiltersStoreProvider.overrideWithValue(ready.savedFilters),
 
         // Life Areas tab (R-GEN-002): query + command services.
@@ -330,6 +406,34 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
         insightsClockProvider.overrideWithValue(ready.clock),
         insightsLifeAreaProvider.overrideWithValue(ready.quickCaptureAreaId),
 
+        // Dashboard (R-INSIGHT-006): derived goal progress aggregated with the
+        // period metrics, reused from the Insights seams above. No composite
+        // score; no user configuration required to show content.
+        goalProgressServiceProvider.overrideWithValue(
+          ready.goalProgressMetricsService,
+        ),
+
+        // Reminders UI (R-NOTIFY-001/002/003/006): the durable command surface,
+        // the read projection, the settings store, and the scheduling service
+        // (for post-commit permission + reconciliation). Reachable from task/
+        // habit/workout/study/deadline flows and the Settings hub.
+        remindersProfileProvider.overrideWithValue(ready.profileId),
+        reminderCommandServiceProvider.overrideWithValue(
+          ready.reminderCommands,
+        ),
+        reminderReadServiceProvider.overrideWithValue(
+          ready.reminderReadService,
+        ),
+        notificationSettingsStoreProvider.overrideWithValue(
+          ready.notificationSettingsStore,
+        ),
+        reminderServiceProvider.overrideWithValue(ready.reminderService),
+        remindersClockProvider.overrideWithValue(ready.clock),
+        // Windows and Linux cannot place a reminder with the OS, so due
+        // reminders are shown in Forge's in-app list; Android/iOS/macOS keep OS
+        // notifications and this stays false (design §17, R-NOTIFY-003).
+        remindersInAppOnlyProvider.overrideWithValue(_remindersAreInAppOnly),
+
         // Recovery Center (R-BACKUP-003, R-BACKUP-004): reached from Settings
         // (no nav-rail tab). The seam stays at its safe default when unwired
         // (no production FBC1 backend in this build), so the surface shows an
@@ -344,11 +448,24 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
         if (ready.syncService != null)
           supabaseSyncServiceProvider.overrideWithValue(ready.syncService),
 
+        // Content encryption (R-SYNC-007). Wired regardless of whether a backend
+        // is configured in this build: the content key can be provisioned before
+        // an account is ever linked, and the gate must already know the account is
+        // sealed so a locked session blocks pushing rather than uploading
+        // cleartext. Both push and pull share this one gate instance, so a single
+        // unlock makes the two directions agree.
+        contentKeyServiceProvider.overrideWithValue(ready.contentKeyService),
+        contentSealingGateProvider.overrideWithValue(ready.sealingGate),
+
         // Mobile platform capabilities (Android/iOS only): home-screen widgets,
         // biometric app-lock, and share-intent capture — each behind its
         // existing port so desktop is unaffected.
         if (_mobile != null)
           appLockGateProvider.overrideWithValue(_mobile!.lockGate),
+        // The PIN surfaces read the same shared session gate through their own
+        // security-owned seam, so they never import the home gate provider.
+        if (_mobile != null)
+          pinAppLockGateProvider.overrideWithValue(_mobile!.lockGate),
         if (_mobile != null)
           biometricAuthenticatorProvider.overrideWithValue(_mobile!.biometric),
         if (_mobile != null)
@@ -357,6 +474,17 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
           widgetBridgeProvider.overrideWithValue(_mobile!.widgetBridge),
         if (_mobile != null)
           widgetPublisherProvider.overrideWithValue(_mobile!.widgetPublisher),
+
+        // macOS preview biometric app-lock (R-SEC-003, design.md §17): offer
+        // the `local_auth` Touch ID / device-credential capability on the macOS
+        // preview target only. When no factor is available the authenticator
+        // reports unavailable and the biometric surface hides/disables; on
+        // failure or cancel the AppLockController keeps the session locked and
+        // retains state. Windows/Linux keep the unavailable default unchanged.
+        if (_isMacOSPreview)
+          biometricAuthenticatorProvider.overrideWithValue(
+            LocalAuthBiometricAuthenticator(),
+          ),
 
         // Desktop sticky-widget platform bindings (Windows/Linux/macOS only):
         // real window manager, tray, autostart, and a durable local settings
@@ -376,12 +504,42 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
         if (_desktop != null)
           autostartControllerProvider.overrideWithValue(_desktop!.autostart),
       ],
-      child: _desktop == null
-          ? ForgeApp(config: config)
-          : DesktopShellBinder(
-              shell: _desktop!.shell,
-              child: DesktopWidgetHost(fullApp: ForgeApp(config: config)),
-            ),
+      // The PIN app-lock gate is presented full-screen, outside the shell,
+      // mirroring the Recovery-Mode surface (R-SEC-006). It passes the app
+      // through unchanged unless a machine-backed vault is configured and its
+      // key is not released, so the default local-first build is unaffected.
+      // On a genuine first launch (the run that seeded the default Life Areas)
+      // present the retained first-run/onboarding flow; otherwise open straight
+      // to Today (`UXR-SCR-010`).
+      // Wire the shared presentation performance recorder to real engine frame
+      // timings (`UXR-PRF-001`, task 7.3). It is a pass-through host that adds
+      // no behavior; it only lets the frame p99 budget be measured in
+      // production and read by the performance evidence matrix.
+      // Publish the chosen visual intensity (`G2`) above every MaterialApp in
+      // the session — the routed shell, the full-screen PIN/Recovery shell, and
+      // the compact desktop widget — so any widget can read the resolved
+      // Calm/Forge value (combined with the OS reduce-motion setting, which is
+      // always respected) without knowing where the preference is stored.
+      child: ForgeIntensityHost(
+        child: PresentationPerformanceHost(
+          child: AppLockGateHost(
+            child: _desktop == null
+                ? ForgeApp(config: config, initialLocation: _initialLocation)
+                : DesktopShellBinder(
+                    shell: _desktop!.shell,
+                    capturePort: _desktop!.capturePort,
+                    child: DesktopWidgetHost(
+                      fullApp: ForgeApp(
+                        config: config,
+                        initialLocation: _initialLocation,
+                      ),
+                      roadmapTab: const DesktopRoadmapTab(),
+                      focusTab: const DesktopFocusTab(),
+                    ),
+                  ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -518,6 +676,7 @@ final class _DesktopIntegration {
     required this.tray,
     required this.autostart,
     required this.shell,
+    required this.capturePort,
   });
 
   factory _DesktopIntegration.build() {
@@ -529,13 +688,24 @@ final class _DesktopIntegration {
         'desktop_settings.json',
       ),
     );
+    // The single shared registry owns BOTH global hotkeys (widget-toggle and
+    // quick capture) and rejects a conflicting binding (R13.1, R13.7).
+    final DesktopShell shell = DesktopShell(
+      hotkeys: HotkeyManagerGlobalHotkeyBinder(),
+    );
+    // The global-shortcut capture adapter: each capture-hotkey press opens+
+    // focuses quick capture and emits exactly one CaptureSource.globalShortcut
+    // request (R13.2, R13.3, R-SEARCH-004). The surface-open effect is bound to
+    // the live controller inside the wired ProviderScope (DesktopShellBinder).
+    final GlobalShortcutCapturePort capturePort = GlobalShortcutCapturePort();
     return _DesktopIntegration._(
       settings: settings,
       windowController: const WindowManagerWindowController(),
       windowManager: const WindowManagerDesktopWindowManager(),
       tray: const TrayManagerTrayController(),
       autostart: const LaunchAtStartupAutostartController(),
-      shell: DesktopShell(hotkeys: HotkeyManagerGlobalHotkeyBinder()),
+      shell: shell,
+      capturePort: capturePort,
     );
   }
 
@@ -545,9 +715,11 @@ final class _DesktopIntegration {
   final TrayController tray;
   final AutostartController autostart;
   final DesktopShell shell;
+  final GlobalShortcutCapturePort capturePort;
 
   void dispose() {
     unawaited(shell.stop());
+    unawaited(capturePort.dispose());
   }
 }
 
@@ -582,19 +754,31 @@ final class _ShellApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner:
-          config.environment != ForgeEnvironment.production,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      onGenerateTitle: (BuildContext context) =>
-          AppLocalizations.of(context).appName,
-      theme: ForgeTheme.light(),
-      darkTheme: ForgeTheme.dark(),
-      highContrastTheme: ForgeTheme.light(highContrast: true),
-      highContrastDarkTheme: ForgeTheme.dark(highContrast: true),
-      themeMode: ThemeMode.system,
-      home: child,
+    // This shell renders *before* the encrypted database is open (loading,
+    // open-failure, Recovery Mode), so the stored appearance preference cannot
+    // be read yet — the scope here resolves the appearance providers to their
+    // dark-first defaults (`G1`, `G2`). The binding is still the real one: the
+    // shell reads the same `forgeThemeModeProvider` the wired app does, so
+    // `themeMode` has a single source across the codebase.
+    return ProviderScope(
+      child: ForgeIntensityHost(
+        child: Consumer(
+          builder: (BuildContext context, WidgetRef ref, _) => MaterialApp(
+            debugShowCheckedModeBanner:
+                config.environment != ForgeEnvironment.production,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            onGenerateTitle: (BuildContext context) =>
+                AppLocalizations.of(context).appName,
+            theme: ForgeTheme.light(),
+            darkTheme: ForgeTheme.dark(),
+            highContrastTheme: ForgeTheme.light(highContrast: true),
+            highContrastDarkTheme: ForgeTheme.dark(highContrast: true),
+            themeMode: ref.watch(forgeThemeModeProvider),
+            home: child,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -608,4 +792,44 @@ final class _BootstrapLoading extends StatelessWidget {
       body: Center(child: CircularProgressIndicator.adaptive()),
     );
   }
+}
+
+/// Builds the candidate-target search seam for the note→entity link picker
+/// (R-NOTE-002) over the unified search index. Each recognized target type maps
+/// to its search projector's entity type; roadmaps have no projector, so they
+/// yield no candidates. Search is profile-scoped, so only same-profile targets
+/// surface — a cross-profile id can never appear (R-GEN-002).
+NoteLinkTargetSearch _noteLinkTargetSearch(BootstrapReady ready) {
+  return (NoteLinkTargetQuery request) async {
+    final String query = request.query.trim();
+    final String? searchType = switch (request.targetType) {
+      NoteEntityTargetType.task => CanonicalEntityType.task,
+      NoteEntityTargetType.goal => CanonicalEntityType.goal,
+      NoteEntityTargetType.learningResource =>
+        CanonicalEntityType.learningResourceSearch,
+      NoteEntityTargetType.habit => CanonicalEntityType.habit,
+      NoteEntityTargetType.workout => CanonicalEntityType.workout,
+      // Roadmaps are not indexed by a search projector; no candidates.
+      _ => null,
+    };
+    if (searchType == null || query.isEmpty) {
+      return const <NoteLinkTargetCandidate>[];
+    }
+    final SearchResults results = await ready.searchService.search(
+      ready.profileId,
+      query,
+      types: <String>{searchType},
+      prefix: true,
+      limit: 20,
+    );
+    return <NoteLinkTargetCandidate>[
+      for (final SearchResultGroup group in results.groups)
+        for (final SearchHit hit in group.hits)
+          NoteLinkTargetCandidate(
+            targetType: request.targetType,
+            targetId: hit.entityId,
+            title: hit.title,
+          ),
+    ];
+  };
 }

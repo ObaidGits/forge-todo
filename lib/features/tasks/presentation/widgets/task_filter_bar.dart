@@ -32,7 +32,9 @@ final class TaskFilterBar extends ConsumerWidget {
             children: <Widget>[
               for (final TaskListView v in TaskListView.values)
                 Padding(
-                  padding: const EdgeInsets.only(right: ForgeSpacing.xs),
+                  padding: const EdgeInsetsDirectional.only(
+                    end: ForgeSpacing.xs,
+                  ),
                   child: ChoiceChip(
                     label: Text(TaskLabels.view(l10n, v.wire)),
                     selected: view == v,
@@ -74,14 +76,20 @@ final class TaskFilterBar extends ConsumerWidget {
     );
   }
 
-  Future<void> _openFilterSheet(BuildContext context, WidgetRef ref) {
-    return showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (BuildContext sheetContext) => const _TaskFilterSheet(),
-    );
-  }
+  Future<void> _openFilterSheet(BuildContext context, WidgetRef ref) =>
+      openTaskFilterSheet(context);
+}
+
+/// Opens the composable task-filter bottom sheet (priority, status, recurrence,
+/// free text). Shared by the Foundry `FilterBar` composition in the migrated
+/// task list so the filter dimensions have one editing surface (`UXR-SCR-002`).
+Future<void> openTaskFilterSheet(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (BuildContext sheetContext) => const _TaskFilterSheet(),
+  );
 }
 
 final class _TaskFilterSheet extends ConsumerWidget {

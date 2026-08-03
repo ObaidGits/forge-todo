@@ -1,8 +1,10 @@
-/// The Android share-intent adapter behind the [InboundCapturePort]
-/// (task 4.7, R-SEARCH-004).
+/// The mobile share-intent adapter behind the [InboundCapturePort]
+/// (task 4.7 Android, task 14.7 iOS; R-SEARCH-004).
 ///
 /// `package:receive_sharing_intent` is imported ONLY here. It turns an inbound
-/// `ACTION_SEND` text/URL share into an idempotent [InboundCaptureRequest] that
+/// share — an Android `ACTION_SEND` `text/plain` intent or an iOS Share
+/// Extension `public.text`/`public.url` payload (see `ios/ShareExtension/`) —
+/// into an idempotent [InboundCaptureRequest] that
 /// the plugin-free [InboundCaptureService] validates (URI policy, sanitization,
 /// ownership, app-lock gate) and commits idempotently through the command bus.
 ///

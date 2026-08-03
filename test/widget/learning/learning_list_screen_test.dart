@@ -23,10 +23,11 @@ void main() {
     WidgetTester tester,
   ) async {
     await harness.pumpApp(tester);
+    expect(find.text('Nothing on the bench yet'), findsOneWidget);
     expect(
       find.text(
-        "No learning resources yet. Add one to start tracking what you're "
-        'learning.',
+        'Track a course, book, or paper here and log what you work through. '
+        'Add the first resource.',
       ),
       findsOneWidget,
     );

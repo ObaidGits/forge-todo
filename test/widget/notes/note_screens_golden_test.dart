@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forge/core/ui/forge_theme.dart';
 import 'package:forge/features/notes/presentation/note_editor_screen.dart';
 import 'package:forge/features/notes/presentation/note_list_screen.dart';
 
+import '../../helpers/forge_icon_font.dart';
 import 'notes_widget_harness.dart';
 
 /// Golden tests protecting the notes screens' visual contract (testing.md §6).
@@ -14,7 +16,16 @@ import 'notes_widget_harness.dart';
 ///
 /// **Validates: Requirements R-NOTE-001, R-NOTE-002, NFR-A11Y-003**
 void main() {
-  final ThemeData ahem = ThemeData(useMaterial3: true, fontFamily: 'Ahem');
+  setUpAll(loadForgeIconFont);
+
+  // Use the real Forge theme (so the Foundry component extensions such as
+  // ForgeSemanticColors are present) with the deterministic Ahem font applied
+  // for stable goldens across machines.
+  final ThemeData forgeBase = ForgeTheme.light();
+  final ThemeData ahem = forgeBase.copyWith(
+    textTheme: forgeBase.textTheme.apply(fontFamily: 'Ahem'),
+    primaryTextTheme: forgeBase.primaryTextTheme.apply(fontFamily: 'Ahem'),
+  );
 
   testWidgets('notes list — compact light golden', (WidgetTester tester) async {
     final NotesWidgetHarness h = await NotesWidgetHarness.open();

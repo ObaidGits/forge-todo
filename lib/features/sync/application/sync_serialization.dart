@@ -10,6 +10,8 @@
 library;
 
 import 'package:forge/core/domain/id.dart';
+import 'package:forge/features/sync/application/content_sealing_gate.dart';
+import 'package:forge/features/sync/application/sync_content_sealer.dart';
 import 'package:forge/features/sync/application/sync_transport.dart';
 import 'package:forge/features/sync/domain/remote_change.dart';
 import 'package:forge/features/sync/domain/replication_manifest.dart';
@@ -18,24 +20,77 @@ import 'package:forge/features/sync/domain/sync_cursor.dart';
 import 'package:forge/features/sync/domain/sync_identity.dart';
 import 'package:forge/features/sync/domain/sync_protocol.dart';
 
+/// Raised when the account seals content but the content key is not unlocked.
+///
+/// This is deliberately an exception rather than a silent no-op or a cleartext
+/// fallback. The two wrong answers are "push it in the clear" (downgrades an
+/// account the user believes is protected) and "drop it silently" (loses the
+/// change). Failing loudly surfaces as a blocked sync the user can resolve by
+/// unlocking, which is the only outcome that keeps both promises.
+final class ContentSealingLockedException implements Exception {
+  const ContentSealingLockedException(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'ContentSealingLockedException: $reason';
+}
+
 /// Builds a protocol-v2 [PushBatch] from local groups under the active link.
 final class PushEnvelopeBuilder {
-  const PushEnvelopeBuilder({required this.translator, required this.manifest});
+  const PushEnvelopeBuilder({
+    required this.translator,
+    required this.manifest,
+    this.sealing,
+  });
 
   final SyncIdentityTranslator translator;
   final ReplicationManifest manifest;
+
+  /// The live sealing state for this session (R-SYNC-007).
+  ///
+  /// A **gate** rather than a sealer, because sealing cannot be decided once at
+  /// composition time: the content key only becomes available when the user
+  /// unlocks it, which may happen long after bootstrap. The gate also keeps
+  /// "sealing is off" distinct from "sealing is on but locked" — collapsing those
+  /// would let a locked session upload cleartext for an account that believes it
+  /// is sealed.
+  ///
+  /// Null means the account syncs in the transport-only trust model and the wire
+  /// is byte-for-byte what it was before sealing existed.
+  final ContentSealingGate? sealing;
+
+  /// Whether this builder is sealing content right now.
+  bool get sealsContent => sealing?.isSealing ?? false;
+
+  /// Whether the account is sealed but the key is not unlocked, so pushing would
+  /// downgrade it.
+  bool get blockedByLockedKey => sealing?.blocksPush ?? false;
 
   /// Serializes [groups] for [localProfileId] and [deviceId] at [epoch]. The
   /// local profile is translated to the remote profile ID; each operation's
   /// payload is projected through the manifest so only replicated fields cross
   /// the wire. An operation whose entity type is not replicated is rejected —
   /// only manifest-allowlisted entities enqueue outbox work (R-SYNC-002).
+  ///
+  /// Projection runs **before** sealing, in that order for a reason: a local-only
+  /// field must be dropped outright, not sealed. Sealing first would ship
+  /// ciphertext for a field the manifest says never crosses the wire at all,
+  /// leaking its existence and its size.
+  /// Throws [ContentSealingLockedException] when the account is sealed but the key
+  /// is not unlocked, rather than quietly pushing cleartext.
   PushBatch build({
     required ProfileId localProfileId,
     required String deviceId,
     required SnapshotEpoch epoch,
     required List<SemanticGroup> groups,
   }) {
+    if (blockedByLockedKey) {
+      throw const ContentSealingLockedException(
+        'This account seals synced content, but the content key is not '
+        'unlocked. Refusing to push cleartext.',
+      );
+    }
     final RemoteProfileId remote = translator.localToRemote(localProfileId);
     final List<SemanticGroup> projected = groups
         .map((SemanticGroup group) => _projectGroup(group))
@@ -52,11 +107,15 @@ final class PushEnvelopeBuilder {
     final List<SyncOperation> operations = group.operations
         .map(_projectOperation)
         .toList(growable: false);
-    return SemanticGroup(
+    final SemanticGroup projected = SemanticGroup(
       groupId: group.groupId,
       snapshotEpoch: group.snapshotEpoch,
       operations: operations,
     );
+    final SyncContentSealer? contentSealer = sealing?.sealer;
+    return contentSealer == null
+        ? projected
+        : contentSealer.sealGroup(projected);
   }
 
   SyncOperation _projectOperation(SyncOperation op) {
@@ -116,9 +175,20 @@ final class TranslatedPullPage {
 
 /// Translates and classifies an inbound [PullPage] before it is applied.
 final class PullTranslator {
-  const PullTranslator(this.translator);
+  const PullTranslator(this.translator, {this.sealing});
 
   final SyncIdentityTranslator translator;
+
+  /// The live sealing state for this session (R-SYNC-007).
+  ///
+  /// Null keeps the pre-sealing behaviour exactly. When sealing is live, a sealed
+  /// value that fails to open **throws** rather than passing through: writing a
+  /// JSON envelope into a typed domain field would corrupt the local database,
+  /// which is strictly worse than refusing the page and surfacing the failure.
+  final ContentSealingGate? sealing;
+
+  /// Whether this translator is opening sealed content right now.
+  bool get opensSealedContent => sealing?.isSealing ?? false;
 
   /// Validates the page's remote profile against the active link, translates it
   /// to the existing local profile, and decides how the page relates to
@@ -140,5 +210,21 @@ final class PullTranslator {
       changes: page.changes,
       page: page,
     );
+  }
+
+  /// Opens the sealed values in [group] so typed appliers receive plaintext.
+  ///
+  /// Separate from [translate] because a page's changes are opened per group as
+  /// they are applied, inside the same transaction, rather than eagerly for the
+  /// whole page — the plaintext should exist for as short a window as possible.
+  SemanticGroup openGroup(SemanticGroup group) {
+    if (sealing?.blocksPush ?? false) {
+      throw const ContentSealingLockedException(
+        'This account seals synced content, but the content key is not '
+        'unlocked. Refusing to apply a page that cannot be opened.',
+      );
+    }
+    final SyncContentSealer? contentSealer = sealing?.sealer;
+    return contentSealer == null ? group : contentSealer.openGroup(group);
   }
 }

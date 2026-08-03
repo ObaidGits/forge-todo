@@ -125,6 +125,38 @@ final class UriPolicy {
     return evaluateInbound(arguments.single);
   }
 
+  /// Evaluates a managed-attachment external-open grant (R-NOTE-006,
+  /// R-SEC-005).
+  ///
+  /// Managed attachments are decrypted to a least-lived temp file and handed to
+  /// the platform handler. This gate is deny-by-default and independent of the
+  /// web host allowlist: no network request is made and no user content is ever
+  /// placed in a URL. It admits the open only when
+  ///
+  ///  * the content type detected from the file's own bytes is one Forge is
+  ///    willing to export (the attachment open allowlist: PNG, JPEG, GIF, WebP,
+  ///    PDF), and
+  ///  * the open is an explicit, user-confirmed action.
+  ///
+  /// Any other type, or an unconfirmed request, is denied. The boundary owns
+  /// its own allowlist on purpose (defense in depth): the caller cannot widen
+  /// what may be handed to the OS.
+  UriPolicyDecision evaluateAttachmentOpen({
+    required String detectedMime,
+    required bool userConfirmed,
+  }) {
+    if (!_attachmentOpenAllowlist.contains(detectedMime.toLowerCase())) {
+      return UriPolicyDecision.reject(UriRejection.unsupportedArgument);
+    }
+    if (!userConfirmed) {
+      return UriPolicyDecision.reject(UriRejection.explicitActionRequired);
+    }
+    return UriPolicyDecision.allow(
+      canonicalUri: Uri(scheme: 'attachment', host: 'managed'),
+      requiresExplicitAction: true,
+    );
+  }
+
   UriRejection? validateRouteLocation(String location) {
     if (!location.startsWith('/') || location.length > maximumTotalBytes) {
       return UriRejection.disallowedRoute;
@@ -255,6 +287,18 @@ final class UriPolicy {
       byte == 0x5F ||
       byte == 0x7E;
 
+  /// The content types Forge will hand to a platform handler for an external
+  /// attachment open. Mirrors `AttachmentTypePolicy.previewAllowlist`; kept
+  /// local so the routing boundary owns its own allowlist and never depends on
+  /// a feature module.
+  static const Set<String> _attachmentOpenAllowlist = <String>{
+    'image/png',
+    'image/jpeg',
+    'image/gif',
+    'image/webp',
+    'application/pdf',
+  };
+
   static final RegExp _safeSegment = RegExp(r'^[A-Za-z0-9_-]+$');
   static final RegExp _upperHex = RegExp(r'^[0-9A-F]{2}$');
   static final RegExp _uuidV7 = RegExp(
@@ -275,6 +319,7 @@ final class UriPolicy {
     '/focus',
     '/fitness',
     '/insights',
+    '/dashboard',
     '/recovery',
     '/account-sync',
     '/search',
@@ -284,6 +329,7 @@ final class UriPolicy {
     '/settings/accessibility',
     '/settings/privacy',
     '/settings/areas',
+    '/settings/notifications',
   };
 
   static const Set<String> _nonIdRouteSegments = <String>{
@@ -302,6 +348,7 @@ final class UriPolicy {
     'focus',
     'fitness',
     'insights',
+    'dashboard',
     'recovery',
     'search',
     'settings',

@@ -4,6 +4,26 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- Shared App Group id the receive_sharing_intent plugin reads to locate
+	     the container the iOS Share Extension writes into (task 14.7,
+	     R-SEARCH-004). Must match the ShareExtension target's `AppGroupId` and
+	     the entitlement group on both targets. -->
+	<key>AppGroupId</key>
+	<string>group.app.forge.forge.share</string>
+	<!-- Custom URL scheme the plugin uses to relaunch Forge from the Share
+	     Extension with the shared payload. Required by receive_sharing_intent. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>ShareMedia-$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+				<string>forge</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

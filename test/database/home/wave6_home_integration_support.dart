@@ -10,6 +10,12 @@ import 'package:forge/app/infrastructure/database/transaction/drift_unit_of_work
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/local_date.dart';
 import 'package:forge/core/domain/result.dart';
+import 'package:forge/features/fitness/application/fitness_commands.dart';
+import 'package:forge/features/fitness/application/water_tracking_settings.dart';
+import 'package:forge/features/fitness/infrastructure/fitness_command_service_drift.dart';
+import 'package:forge/features/fitness/infrastructure/fitness_read_repository.dart';
+import 'package:forge/features/fitness/infrastructure/fitness_repository_factories.dart';
+import 'package:forge/features/fitness/infrastructure/settings_water_tracking_store.dart';
 import 'package:forge/features/focus/application/focus_commands.dart';
 import 'package:forge/features/focus/domain/focus_mode.dart';
 import 'package:forge/features/focus/infrastructure/focus_command_service_drift.dart';
@@ -68,11 +74,14 @@ final class Wave6HomeHarness {
     required this.habits,
     required this.focus,
     required this.learning,
+    required this.fitness,
     required this.homeQuery,
     required this.taskQuery,
     required this.habitQuery,
     required this.focusReads,
     required this.learningReads,
+    required this.fitnessReads,
+    required this.waterSettings,
     required this.search,
     required this.layoutStore,
   });
@@ -102,6 +111,7 @@ final class Wave6HomeHarness {
         ...habitRepositoryFactories,
         ...focusRepositoryFactories,
         ...learningRepositoryFactories,
+        ...fitnessRepositoryFactories,
         ...searchRepositoryFactories,
       },
     );
@@ -118,6 +128,11 @@ final class Wave6HomeHarness {
     final DriftHabitQueryService habitQuery = DriftHabitQueryService(db);
     final FocusReadRepository focusReads = FocusReadRepository(db);
     final LearningReadRepository learningReads = LearningReadRepository(db);
+    final FitnessReadRepository fitnessReads = FitnessReadRepository(db);
+    final WaterTrackingSettings waterTracking = SettingsWaterTrackingStore(
+      db,
+      clock,
+    );
 
     return Wave6HomeHarness._(
       db: db,
@@ -142,17 +157,28 @@ final class Wave6HomeHarness {
         clock: clock,
         idGenerator: ids,
       ),
+      fitness: DriftFitnessCommandService(
+        bus: bus,
+        clock: clock,
+        idGenerator: ids,
+        waterTracking: waterTracking,
+      ),
       // Home composed only from exported application contracts (design.md §4).
       homeQuery: HomeQueryService(
         taskQuery,
         learning: learningReads,
         habits: habitQuery,
         focus: focusReads,
+        learningActivity: learningReads,
+        focusActivity: focusReads,
+        fitnessActivity: fitnessReads,
       ),
       taskQuery: taskQuery,
       habitQuery: habitQuery,
       focusReads: focusReads,
       learningReads: learningReads,
+      fitnessReads: fitnessReads,
+      waterSettings: waterTracking,
       search: SearchReadRepository(db),
       layoutStore: SettingsHomeLayoutStore(db, clock),
     );
@@ -167,11 +193,14 @@ final class Wave6HomeHarness {
   final DriftHabitCommandService habits;
   final DriftFocusCommandService focus;
   final DriftLearningCommandService learning;
+  final DriftFitnessCommandService fitness;
   final HomeQueryService homeQuery;
   final DriftTaskQueryService taskQuery;
   final DriftHabitQueryService habitQuery;
   final FocusReadRepository focusReads;
   final LearningReadRepository learningReads;
+  final FitnessReadRepository fitnessReads;
+  final WaterTrackingSettings waterSettings;
   final SearchReadRepository search;
   final SettingsHomeLayoutStore layoutStore;
 
@@ -331,6 +360,132 @@ final class Wave6HomeHarness {
       ),
     );
     return resourceId;
+  }
+
+  /// Creates a resource with one item but **no** study session, so a test can
+  /// log study at instants it controls.
+  Future<String> createResource(String title, {String? seed}) async {
+    final CommittedCommandResult created = _expectSuccess(
+      await learning.createResource(
+        commandId: nextCommandId(seed),
+        profileId: profileId,
+        input: CreateResourceInput(
+          lifeAreaId: lifeAreaId.value,
+          title: title,
+          type: LearningResourceType.course,
+        ),
+      ),
+    );
+    return (jsonDecode(created.resultPayload!)
+            as Map<String, Object?>)['resource_id']
+        as String;
+  }
+
+  /// Logs one study session over an explicit `[startedAtUtc, endedAtUtc)` so a
+  /// test can place study activity on a chosen day.
+  Future<void> logStudySession(
+    String resourceId, {
+    required int startedAtUtc,
+    required int endedAtUtc,
+    String? seed,
+  }) async {
+    _expectSuccess(
+      await learning.logStudySession(
+        commandId: nextCommandId(seed),
+        profileId: profileId,
+        input: LogStudySessionInput(
+          resourceId: resourceId,
+          startedAtUtc: startedAtUtc,
+          endedAtUtc: endedAtUtc,
+        ),
+      ),
+    );
+  }
+
+  /// Logs one workout session started at [startedAtUtc] so a test can place
+  /// fitness activity on a chosen day (R-FIT-001).
+  Future<String> logWorkout({
+    required int startedAtUtc,
+    String title = 'Push day',
+    LifeAreaId? area,
+    String? seed,
+  }) async {
+    final String sessionId = 'workout-${seed ?? (_cmd++).toString()}';
+    _expectSuccess(
+      await fitness.logWorkoutSession(
+        commandId: nextCommandId(seed),
+        profileId: profileId,
+        sessionId: WorkoutSessionId(sessionId),
+        input: LogWorkoutSessionInput(
+          lifeAreaId: (area ?? lifeAreaId).value,
+          title: title,
+          startedAtUtc: startedAtUtc,
+          endedAtUtc: startedAtUtc + const Duration(minutes: 45).inMicroseconds,
+        ),
+      ),
+    );
+    return sessionId;
+  }
+
+  /// Records one body-weight measurement at [measuredAtUtc]. Used to prove a
+  /// weigh-in is *not* counted as fitness activity (R-FIT-002).
+  Future<void> recordBodyWeight({
+    required int measuredAtUtc,
+    num value = 80,
+    String unit = 'kg',
+    String? seed,
+  }) async {
+    _expectSuccess(
+      await fitness.recordBodyMeasurement(
+        commandId: nextCommandId(seed),
+        profileId: profileId,
+        measurementId: BodyMeasurementId(
+          'measurement-${seed ?? (_cmd++).toString()}',
+        ),
+        input: RecordBodyMeasurementInput(
+          lifeAreaId: lifeAreaId.value,
+          value: value,
+          unit: unit,
+          measuredAtUtc: measuredAtUtc,
+        ),
+      ),
+    );
+  }
+
+  /// Enables water tracking and logs one water event at [occurredAtUtc]. Used
+  /// to prove hydration logging is *not* counted as fitness activity
+  /// (R-FIT-003).
+  Future<void> logWater({
+    required int occurredAtUtc,
+    num value = 250,
+    String unit = 'ml',
+    String? seed,
+  }) async {
+    await waterSettings.setEnabled(profileId, enabled: true);
+    _expectSuccess(
+      await fitness.logWaterEvent(
+        commandId: nextCommandId(seed),
+        profileId: profileId,
+        eventId: WaterEventId('water-${seed ?? (_cmd++).toString()}'),
+        input: LogWaterEventInput(
+          lifeAreaId: lifeAreaId.value,
+          value: value,
+          unit: unit,
+          occurredAtUtc: occurredAtUtc,
+        ),
+      ),
+    );
+  }
+
+  /// Completes [taskId] at the current fake-clock instant.
+  Future<void> completeTask(String taskId, {String? seed}) async {
+    _expectSuccess(
+      await tasks.complete(
+        commandId: nextCommandId(seed),
+        profileId: profileId,
+        taskId: TaskId(taskId),
+      ),
+    );
   }
 
   Future<void> close() => db.close();

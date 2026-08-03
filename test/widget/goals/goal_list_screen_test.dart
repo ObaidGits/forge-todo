@@ -22,8 +22,14 @@ void main() {
     WidgetTester tester,
   ) async {
     await harness.pumpApp(tester);
+    // A prompt to act (`E3`): forge-voice title, what the surface is for, and
+    // the single action that fills it.
+    expect(find.text('No goals forged yet'), findsOneWidget);
     expect(
-      find.text('No goals yet. Add one to connect daily work to an outcome.'),
+      find.text(
+        "A goal ties the day's work to an outcome. Set one and give it a "
+        'roadmap.',
+      ),
       findsOneWidget,
     );
   });

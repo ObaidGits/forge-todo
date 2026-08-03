@@ -2,12 +2,15 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/core/domain/clock.dart';
 import 'package:forge/core/domain/id.dart';
+import 'package:forge/features/fitness/application/fitness_activity_contract.dart';
+import 'package:forge/features/focus/application/focus_activity_contract.dart';
 import 'package:forge/features/focus/application/focus_command_service.dart';
 import 'package:forge/features/focus/application/focus_today_contract.dart';
 import 'package:forge/features/habits/application/habit_command_service.dart';
 import 'package:forge/features/habits/application/habit_query_service.dart';
 import 'package:forge/features/home/application/home_layout_store.dart';
 import 'package:forge/features/home/presentation/home_providers.dart';
+import 'package:forge/features/learning/application/learning_activity_contract.dart';
 import 'package:forge/features/learning/application/learning_resume_contract.dart';
 import 'package:forge/features/tasks/application/task_command_service.dart';
 import 'package:forge/features/tasks/application/task_query_service.dart';
@@ -39,10 +42,13 @@ final class HomeFeatureScope extends StatelessWidget {
     required this.child,
     this.lifeAreaFilter,
     this.learningResume,
+    this.learningActivity,
     this.habitQuery,
     this.habitCommands,
     this.focusContract,
+    this.focusActivity,
     this.focusCommands,
+    this.fitnessActivity,
     super.key,
   });
 
@@ -54,10 +60,23 @@ final class HomeFeatureScope extends StatelessWidget {
   final TaskCommandService taskCommands;
   final LifeAreaId? lifeAreaFilter;
   final LearningResumeContract? learningResume;
+
+  /// The learning per-day study-activity contract behind the Study dimension's
+  /// cooling-down reading and the heat streak strip (R-HOME-001).
+  final LearningActivityContract? learningActivity;
   final HabitQueryService? habitQuery;
   final HabitCommandService? habitCommands;
   final FocusTodayContract? focusContract;
+
+  /// The focus per-day activity contract contributing logged sessions to the
+  /// heat streak strip (R-HOME-001).
+  final FocusActivityContract? focusActivity;
   final FocusCommandService? focusCommands;
+
+  /// The fitness per-day activity contract behind the Fitness dimension's
+  /// cooling-down reading and its contribution to the heat streak strip
+  /// (R-HOME-001, R-FIT-001).
+  final FitnessActivityContract? fitnessActivity;
   final Widget child;
 
   @override
@@ -74,10 +93,13 @@ final class HomeFeatureScope extends StatelessWidget {
         // Progressive slots (R-HOME-002): an unwired service stays null so its
         // section collapses; a wired one lights the section up.
         learningResumeContractProvider.overrideWithValue(learningResume),
+        homeLearningActivityProvider.overrideWithValue(learningActivity),
         homeHabitQueryServiceProvider.overrideWithValue(habitQuery),
         homeHabitCommandServiceProvider.overrideWithValue(habitCommands),
         homeFocusContractProvider.overrideWithValue(focusContract),
+        homeFocusActivityProvider.overrideWithValue(focusActivity),
         homeFocusCommandServiceProvider.overrideWithValue(focusCommands),
+        homeFitnessActivityProvider.overrideWithValue(fitnessActivity),
       ],
       child: child,
     );

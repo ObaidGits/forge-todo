@@ -1,3 +1,4 @@
+import 'package:forge/features/insights/domain/goal_progress_summary.dart';
 import 'package:forge/features/insights/domain/insight_period.dart';
 import 'package:forge/features/insights/domain/metric_policy.dart';
 
@@ -31,6 +32,7 @@ final class PeriodInsight {
     required this.sourceWatermarkCommitSeq,
     required this.closedDayCount,
     required this.memberDayCount,
+    this.goalProgress,
   }) {
     if (missedCount < 0 || carriedCount < 0) {
       throw const FormatException('Missed/carried counts must be nonnegative.');
@@ -112,10 +114,37 @@ final class PeriodInsight {
   /// How many member days the window spans in total.
   final int memberDayCount;
 
+  /// The derived goal-progress summary attached for the Dashboard, or null when
+  /// this Insight is shown without goal progress (e.g. the standalone Insights
+  /// screen). Goal progress is computed separately and reproducibly by the
+  /// goal-progress metrics service and attached via [withGoalProgress] so the
+  /// Dashboard renders one aggregated object (R-INSIGHT-006).
+  final GoalProgressSummary? goalProgress;
+
   /// The displayed metric policy version label, e.g. `metric-policy-v1`.
   String get metricPolicyVersion => MetricPolicyV1.label(metricPolicyNumber);
 
   /// Whether any member day was closed. A window with no closed days is wholly
   /// "no data" (R-INSIGHT-002).
   bool get hasClosedData => closedDayCount > 0;
+
+  /// Returns a copy of this Insight with [summary] attached as its derived
+  /// goal-progress, aggregating goal progress with the existing period metrics
+  /// for the Dashboard (R-INSIGHT-006). Every other field is preserved
+  /// unchanged, so the reproducible close-derived metrics are untouched.
+  PeriodInsight withGoalProgress(GoalProgressSummary summary) => PeriodInsight(
+    period: period,
+    lifeAreaId: lifeAreaId,
+    taskCompletion: taskCompletion,
+    missedCount: missedCount,
+    carriedCount: carriedCount,
+    habitConsistency: habitConsistency,
+    combinedFocusStudySeconds: combinedFocusStudySeconds,
+    focusStudyOverlapSeconds: focusStudyOverlapSeconds,
+    metricPolicyNumber: metricPolicyNumber,
+    sourceWatermarkCommitSeq: sourceWatermarkCommitSeq,
+    closedDayCount: closedDayCount,
+    memberDayCount: memberDayCount,
+    goalProgress: summary,
+  );
 }

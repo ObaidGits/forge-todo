@@ -14,17 +14,13 @@ Required isolated evidence:
 - clean install and upgrade of the packaged application.
 
 Current unverified capability records:
-- `androidExactAlarm` → `PROBE-NOT-RUN-ANDROID`
-- `androidOemBackgroundLimits` → `PROBE-NOT-RUN-ANDROID-OEM`
+- `androidOemBackgroundLimits` → `PROBE-2026-08-03-ANDROID-RMX3741-PARTIAL`
 - `backgroundCallbacks` → `PROBE-NOT-RUN-ANDROID`
-- `capabilityDiagnostics` → `PROBE-NOT-RUN-ANDROID`
-- `contextualPermission` → `PROBE-NOT-RUN-ANDROID`
 - `lockedSurfacePrivacy` → `PROBE-NOT-RUN-ANDROID`
-- `notificationActions` → `PROBE-NOT-RUN-ANDROID`
-- `notificationScheduling` → `PROBE-NOT-RUN-ANDROID`
+- `notificationActions` → `PROBE-2026-08-03-ANDROID-RMX3741-PARTIAL`
 - `quietHours` → `PROBE-NOT-RUN-ANDROID`
 - `redactedWidgetSnapshot` → `PROBE-NOT-RUN-ANDROID`
-- `timezoneReconciliation` → `PROBE-NOT-RUN-ANDROID`
+- `timezoneReconciliation` → `PROBE-2026-08-03-ANDROID-RMX3741-PARTIAL`
 - `widgetActions` → `PROBE-NOT-RUN-ANDROID`
 - `widgetBridge` → `PROBE-NOT-RUN-ANDROID`
 
@@ -85,12 +81,7 @@ Required isolated evidence:
 
 Current unverified capability records:
 - `backgroundCallbacks` → `PROBE-NOT-RUN-LINUX`
-- `capabilityDiagnostics` → `PROBE-NOT-RUN-LINUX`
-- `contextualPermission` → `PROBE-NOT-RUN-LINUX`
-- `linuxNotificationDaemon` → `PROBE-NOT-RUN-LINUX-DAEMON`
-- `notificationActions` → `PROBE-NOT-RUN-LINUX`
-- `notificationScheduling` → `PROBE-NOT-RUN-LINUX`
 - `quietHours` → `PROBE-NOT-RUN-LINUX`
-- `timezoneReconciliation` → `PROBE-NOT-RUN-LINUX`
+- `timezoneReconciliation` → `PROBE-2026-08-03-LINUX-UBUNTU2604-PARTIAL`
 
 A claim changes only by updating and validating the machine-readable capability input.

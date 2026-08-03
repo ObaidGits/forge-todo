@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/app/desktop/desktop_providers.dart';
 import 'package:forge/app/desktop/desktop_settings_store.dart';
+import 'package:forge/app/desktop/desktop_widget_controller.dart';
+import 'package:forge/app/desktop/desktop_widget_preferences.dart';
 import 'package:forge/app/desktop/desktop_window_manager.dart';
-import 'package:forge/features/widgets/desktop/desktop_widget_controller.dart';
-import 'package:forge/features/widgets/desktop/desktop_widget_preferences.dart';
 
 /// Unit tests for the single-window widget-mode controller. The window side
 /// effects are asserted against a recording [NoopDesktopWindowManager] so the

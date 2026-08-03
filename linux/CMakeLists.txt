@@ -74,6 +74,19 @@ set_target_properties(${BINARY_NAME}
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# Ubuntu 26.04 ships Clang 21 and newer Ayatana headers. Two hosted plugins
+# currently emit warnings from their upstream Linux implementations; the
+# app-level standard settings otherwise promote those warnings to errors. Keep
+# warnings fatal for Forge and every other plugin, and demote only the exact
+# upstream diagnostics on the targets that emit them. This lives after the
+# generated plugin include so the targets exist, and survives `flutter clean`.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+  target_compile_options(hotkey_manager_linux_plugin PRIVATE
+    -Wno-error=sometimes-uninitialized)
+  target_compile_options(tray_manager_plugin PRIVATE
+    -Wno-error=deprecated-declarations)
+endif()
+
 
 # === Installation ===
 # By default, "installing" just makes a relocatable bundle in the build

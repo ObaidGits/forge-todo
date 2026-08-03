@@ -28,6 +28,19 @@ flutter build linux --release \
 bash packaging/linux/build-appimage.sh
 ```
 
+For Google OAuth, install the AppImage for the current user so Ubuntu knows
+which executable owns `forge://` callbacks:
+
+```sh
+bash packaging/linux/install-appimage.sh
+xdg-mime query default x-scheme-handler/forge
+./Forge-x86_64.AppImage
+```
+
+The query must print `app.forge.forge.desktop`. Merely running an unpackaged
+Flutter binary does not register a URL-scheme handler. The installer only
+writes under `~/.local/share`; remove its desktop entry and icon to undo it.
+
 ## Host dependencies
 
 The AppImage bundles the Flutter engine and the app, but **GTK3** and

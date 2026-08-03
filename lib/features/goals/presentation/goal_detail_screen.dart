@@ -2,15 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forge/app/navigation/forge_navigation_safety.dart';
+import 'package:forge/core/ui/components/state_view.dart';
 import 'package:forge/core/ui/forge_motion.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
+import 'package:forge/core/ui/reachability_slots.dart';
 import 'package:forge/features/goals/domain/goal.dart';
 import 'package:forge/features/goals/domain/goal_status.dart';
 import 'package:forge/features/goals/domain/milestone.dart';
 import 'package:forge/features/goals/presentation/goal_labels.dart';
 import 'package:forge/features/goals/presentation/goal_providers.dart';
 import 'package:forge/features/goals/presentation/widgets/goal_feedback_listener.dart';
+import 'package:forge/features/goals/presentation/widgets/goal_inspector_scaffold.dart';
 import 'package:forge/features/goals/presentation/widgets/goal_progress_card.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 import 'package:go_router/go_router.dart';
@@ -24,9 +28,13 @@ import 'package:go_router/go_router.dart';
 /// Archiving preserves history and links (R-GOAL-007). It links to the goal's
 /// single roadmap. There is deliberately no gantt/dependency/assignee surface.
 final class GoalDetailScreen extends ConsumerStatefulWidget {
-  const GoalDetailScreen({required this.goalId, super.key});
+  const GoalDetailScreen({required this.goalId, this.backlinksSlot, super.key});
 
   final String goalId;
+
+  /// Injected by the composition root to surface the goal's note backlinks
+  /// (R-NOTE-002); null in isolation.
+  final BacklinksSlotBuilder? backlinksSlot;
 
   @override
   ConsumerState<GoalDetailScreen> createState() => _GoalDetailScreenState();
@@ -55,8 +63,27 @@ class _GoalDetailScreenState extends ConsumerState<GoalDetailScreen> {
     });
 
     return detail.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (Object error, _) => Center(child: Text(l10n.errorUnexpected)),
+      loading: () => StateView(
+        autofocus: false,
+        state: StateViewState(
+          kind: StateViewKind.loading,
+          title: l10n.goalRoadmapTitle,
+          explanation: l10n.navGoals,
+        ),
+        intents: const _InertStateIntents(),
+      ),
+      error: (Object error, _) => StateView(
+        autofocus: false,
+        state: StateViewState(
+          kind: StateViewKind.error,
+          title: l10n.errorTitle,
+          explanation: l10n.errorUnexpected,
+          primaryActionLabel: l10n.actionRetry,
+        ),
+        intents: _RetryStateIntents(
+          () => ref.invalidate(goalDetailProvider(widget.goalId)),
+        ),
+      ),
       data: (GoalDetailView? view) {
         if (view == null) {
           return _NotFound(message: l10n.goalDetailNotFound);
@@ -65,6 +92,7 @@ class _GoalDetailScreenState extends ConsumerState<GoalDetailScreen> {
           view: view,
           celebration: _celebration,
           onDismissCelebration: () => setState(() => _celebration = null),
+          backlinksSlot: widget.backlinksSlot,
         );
       },
     );
@@ -76,15 +104,33 @@ final class _DetailBody extends ConsumerWidget {
     required this.view,
     required this.celebration,
     required this.onDismissCelebration,
+    this.backlinksSlot,
   });
 
   final GoalDetailView view;
   final String? celebration;
   final VoidCallback onDismissCelebration;
+  final BacklinksSlotBuilder? backlinksSlot;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = context.l10n;
+    return GoalInspectorScaffold(
+      selectedId: view.goal.id.value,
+      inspectorLabel: l10n.goalRelationshipsInspector,
+      inspector: (BuildContext context) =>
+          _relationshipInspector(context, l10n),
+      content: (BuildContext context, bool inspectorVisible) =>
+          _content(context, ref, l10n, inspectorVisible: inspectorVisible),
+    );
+  }
+
+  Widget _content(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n, {
+    required bool inspectorVisible,
+  }) {
     final ThemeData theme = Theme.of(context);
     final Goal goal = view.goal;
 
@@ -104,8 +150,8 @@ final class _DetailBody extends ConsumerWidget {
                   title: celebration!,
                   onDismiss: onDismissCelebration,
                 ),
-              Semantics(
-                header: true,
+              ForgeHeadingFocus(
+                debugLabel: 'goal-detail-heading',
                 child: Text(goal.title, style: theme.textTheme.headlineSmall),
               ),
               const SizedBox(height: ForgeSpacing.xs),
@@ -131,12 +177,42 @@ final class _DetailBody extends ConsumerWidget {
               const SizedBox(height: ForgeSpacing.md),
               _actions(context, ref, l10n),
               const SizedBox(height: ForgeSpacing.lg),
-              _roadmapLink(context, l10n),
-              const SizedBox(height: ForgeSpacing.lg),
               _milestones(context, ref, l10n, theme),
+              // The roadmap relationship and note backlinks move into the
+              // large-width relationship inspector; inline them only when the
+              // inspector is not shown, so they are never duplicated
+              // (`UXR-SCR-006`, `UXR-SHL-005`).
+              if (!inspectorVisible) ...<Widget>[
+                const SizedBox(height: ForgeSpacing.lg),
+                _roadmapLink(context, l10n),
+                const SizedBox(height: ForgeSpacing.lg),
+                backlinksSlot?.call(goal.id.value) ?? const SizedBox.shrink(),
+              ],
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  /// The relationship inspector: the goal's roadmap and its note backlinks
+  /// (`UXR-SCR-006`, `UXR-SHL-005`).
+  Widget _relationshipInspector(BuildContext context, AppLocalizations l10n) {
+    final ThemeData theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Semantics(
+          header: true,
+          child: Text(
+            l10n.goalRelationshipRoadmapHeading,
+            style: theme.textTheme.titleSmall,
+          ),
+        ),
+        const SizedBox(height: ForgeSpacing.xs),
+        _roadmapLink(context, l10n),
+        const SizedBox(height: ForgeSpacing.md),
+        backlinksSlot?.call(view.goal.id.value) ?? const SizedBox.shrink(),
       ],
     );
   }
@@ -515,4 +591,28 @@ final class _NotFound extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A [StateViewIntents] that retries loading the goal detail.
+final class _RetryStateIntents implements StateViewIntents {
+  const _RetryStateIntents(this.onRetry);
+
+  final VoidCallback onRetry;
+
+  @override
+  void primaryActionInvoked() => onRetry();
+
+  @override
+  void secondaryActionInvoked() {}
+}
+
+/// An inert [StateViewIntents] for states that offer no action.
+final class _InertStateIntents implements StateViewIntents {
+  const _InertStateIntents();
+
+  @override
+  void primaryActionInvoked() {}
+
+  @override
+  void secondaryActionInvoked() {}
 }

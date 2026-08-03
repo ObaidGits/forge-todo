@@ -6,13 +6,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/desktop/autostart_controller.dart';
 import 'package:forge/app/desktop/close_behavior.dart';
 import 'package:forge/app/desktop/desktop_providers.dart';
+import 'package:forge/app/desktop/desktop_widget_controller.dart';
+import 'package:forge/app/desktop/desktop_widget_preferences.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
-import 'package:forge/features/widgets/desktop/desktop_widget_controller.dart';
-import 'package:forge/features/widgets/desktop/desktop_widget_preferences.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 
-/// True on the desktop target platforms Forge ships (ux-design §9).
+/// True on the desktop target platforms that show the desktop preferences:
+/// Windows and Linux (supported, ux-design §9), plus macOS as a
+/// preview/unsigned, non-supported target (design.md §17). The `macos/` runner
+/// added in Wave 13 makes this guard live on macOS without changing the other
+/// four targets.
 bool get isDesktopPlatform =>
     defaultTargetPlatform == TargetPlatform.windows ||
     defaultTargetPlatform == TargetPlatform.linux ||

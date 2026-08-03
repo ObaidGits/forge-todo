@@ -117,20 +117,49 @@ void main() {
       );
     });
 
-    test('a target type whose feature is not present is rejected', () async {
+    test('links to a same-profile habit', () async {
+      // All six recognized target types are registered from Wave 13: `task`
+      // (Wave 3), goals/roadmaps/Learning Resources (Wave 5), `habit` (Wave 6),
+      // and `workout` (Wave 9). A habit is a real `(profile_id, id)` owner, so a
+      // note may link to it (R-NOTE-002).
       final String note = await h.createNote(title: 'Design', seed: 'n');
-      // `habit` is a recognized target type but its owner table is not
-      // registered yet (habits land in a later wave). Goals, roadmaps, and
-      // Learning Resources are registered from Wave 5 (R-NOTE-002).
+      final String habit = await h.insertRawHabit(id: 'habit-1');
+
       final Result<CommittedCommandResult> result = await h.linkEntity(
         note,
         NoteEntityTargetType.habit,
-        'habit-1',
+        habit,
+        seed: 'x',
+      );
+      expect(result, isA<Success<CommittedCommandResult>>());
+
+      final List<NoteEntityLink> reverse = await h.reads.notesLinkingTo(
+        h.profileId,
+        NoteEntityTargetType.habit,
+        habit,
+      );
+      expect(reverse, hasLength(1));
+      expect(reverse.single.noteId.value, note);
+    });
+
+    test('a habit owned by another profile is rejected', () async {
+      final String note = await h.createNote(title: 'Design', seed: 'n');
+      final String foreign = await h.insertForeignProfile();
+      final String foreignHabit = await h.insertRawHabit(
+        id: 'habit-foreign',
+        ownerProfileId: foreign,
+        areaId: 'area-2',
+      );
+
+      final Result<CommittedCommandResult> result = await h.linkEntity(
+        note,
+        NoteEntityTargetType.habit,
+        foreignHabit,
         seed: 'x',
       );
       expect(
         (result as Failed<CommittedCommandResult>).failure.code,
-        'note.entity_target_type_unavailable',
+        'note.entity_target_not_found',
       );
     });
 

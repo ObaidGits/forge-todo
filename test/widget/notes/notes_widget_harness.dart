@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/app/routing/app_router.dart';
 import 'package:forge/app/routing/uri_policy.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/ui/forge_theme.dart';
+import 'package:forge/features/notes/application/note_command_service.dart';
+import 'package:forge/features/notes/infrastructure/note_link_read_repository.dart';
+import 'package:forge/features/notes/presentation/note_link_providers.dart';
 import 'package:forge/features/notes/presentation/note_providers.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 
@@ -71,6 +75,8 @@ final class NotesWidgetHarness {
     Size viewport = const Size(1100, 1800),
     ThemeData? theme,
     double textScale = 1,
+    NoteCommandService? commandService,
+    List<Override> extraOverrides = const <Override>[],
   }) async {
     tester.view.physicalSize = viewport;
     tester.view.devicePixelRatio = 1;
@@ -85,7 +91,12 @@ final class NotesWidgetHarness {
         overrides: [
           notesProfileProvider.overrideWithValue(base.profileId),
           notesRepositoryProvider.overrideWithValue(base.reads),
-          notesCommandServiceProvider.overrideWithValue(base.notes),
+          notesCommandServiceProvider.overrideWithValue(
+            commandService ?? base.notes,
+          ),
+          noteLinkReadServiceProvider.overrideWithValue(
+            NoteLinkReadRepository(base.db),
+          ),
           notesDraftJournalProvider.overrideWithValue(base.journal),
           notesDeletionServiceProvider.overrideWithValue(base.deletion),
           notesClockProvider.overrideWithValue(base.clock),
@@ -101,6 +112,7 @@ final class NotesWidgetHarness {
             launchedExternalUris.add(uri);
             return launcherSucceeds;
           }),
+          ...extraOverrides,
         ],
         child: MaterialApp.router(
           debugShowCheckedModeBanner: false,

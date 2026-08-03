@@ -1,0 +1,71 @@
+{
+  "$comment": "Reproducible, pinned manifest for the repository-bundled Material Symbols icon subset (UXR-TKN-010, UXR-PRF-003). The subset binary named by fontAsset IS committed and registered in pubspec.yaml. This file is the checked-in source of truth; lib/core/ui/icons/material_symbols_manifest.dart mirrors it and material_symbols_manifest_test.dart asserts they never diverge. upstreamRef is the human-readable pin; upstreamCommit is the exact revision it resolves to and is what the fetch uses. Regenerate with tool/material_symbols/build_subset.py, verify with tool/material_symbols/verify_material_symbols.dart; see tool/material_symbols/README.md.",
+  "upstreamSource": "https://github.com/google/material-design-icons",
+  "upstreamRef": "master@2024-05-13",
+  "upstreamCommit": "bdccbf5f1ac3b7da212179250499b9376091e93c",
+  "upstreamFontSha256": "64e807d2d305b66a7a596ec8ec4b2c278af4ecae35d26ad95aea5d942f3404e9",
+  "fontRelativePath": "variablefont/MaterialSymbolsOutlined[FILL,GRAD,opsz,wght].ttf",
+  "fontFamily": "MaterialSymbolsOutlined",
+  "fontAsset": "assets/fonts/material_symbols/MaterialSymbolsOutlined.ttf",
+  "license": {
+    "spdx": "Apache-2.0",
+    "noticeFile": "assets/fonts/material_symbols/OFL-Apache-2.0.txt",
+    "upstreamLicenseUrl": "https://github.com/google/material-design-icons/blob/master/LICENSE"
+  },
+  "axes": {
+    "FILL": [
+      0,
+      1
+    ],
+    "wght": 400,
+    "GRAD": 0,
+    "opsz": 24,
+    "metadataOpsz": 20
+  },
+  "fontFileSha256": "e937022594201c84d81331db29108e1b22ff32cc09914f095b63db8bb39adfaa",
+  "bundledFontAvailable": true,
+  "codepoints": {
+    "keyboard": 58130,
+    "timer": 58405,
+    "tune": 58409,
+    "more_horiz": 58835,
+    "note": 58989,
+    "checklist": 59057,
+    "school": 59404,
+    "dashboard": 59505,
+    "search": 59574,
+    "settings": 59576,
+    "settings_backup_restore": 59578,
+    "today": 59615,
+    "bolt": 59915,
+    "cloud_sync": 60250,
+    "event_repeat": 60283,
+    "calendar_month": 60364,
+    "insights": 61586,
+    "flag": 61638,
+    "add_task": 62010,
+    "exercise": 63206
+  },
+  "symbols": [
+    "today",
+    "checklist",
+    "flag",
+    "school",
+    "event_repeat",
+    "note",
+    "calendar_month",
+    "timer",
+    "more_horiz",
+    "search",
+    "add_task",
+    "bolt",
+    "keyboard",
+    "dashboard",
+    "insights",
+    "exercise",
+    "settings",
+    "cloud_sync",
+    "settings_backup_restore",
+    "tune"
+  ]
+}

@@ -9,14 +9,21 @@
 /// service exists.
 library;
 
+import 'dart:async';
+
 // Named constructor parameters bind to private fields; the initializing-formal
 // form would leak underscored parameter names into the public API.
 // ignore_for_file: prefer_initializing_formals
 
 import 'package:flutter/foundation.dart';
 import 'package:forge/core/domain/clock.dart';
+import 'package:forge/core/domain/result.dart' as auth_core;
+import 'package:forge/features/sync/application/account_sync_facade.dart';
 import 'package:forge/features/sync/application/auth/auth_ports.dart';
+import 'package:forge/features/sync/application/auth/supabase_auth_state_machine.dart';
+import 'package:forge/features/sync/domain/auth/auth_status.dart';
 import 'package:forge/features/sync/domain/auth/auth_tokens.dart';
+import 'package:forge/features/sync/domain/auth/oauth_flow.dart';
 import 'package:forge/features/sync/domain/sync_identity.dart';
 import 'package:forge/features/sync/domain/sync_state.dart';
 import 'package:forge/features/sync/infrastructure/gotrue_auth_client.dart';
@@ -25,9 +32,16 @@ import 'package:forge/features/sync/infrastructure/supabase_sync_engine.dart';
 import 'package:forge/features/sync/infrastructure/supabase_sync_transport.dart';
 
 /// Orchestrates sign-in, sign-out, and manual sync for one linked profile.
-final class SupabaseSyncService {
+///
+/// Implements the application-layer [AccountSyncFacade] so the "Account & sync"
+/// presentation depends only inward on the application contract, never on this
+/// Supabase infrastructure adapter (design.md §4/§17).
+final class SupabaseSyncService implements AccountSyncFacade {
   SupabaseSyncService({
     required GoTrueAuthClient auth,
+    required SupabaseAuthStateMachine authStateMachine,
+    required OAuthAuthorizationLauncher authorizationLauncher,
+    required OAuthCallbackSource callbackSource,
     required SecureTokenStore tokenStore,
     required MutableSupabaseSyncSession session,
     required SupabaseRemoteProfileGateway profileGateway,
@@ -36,6 +50,9 @@ final class SupabaseSyncService {
     required String backendId,
     required RemoteProfileId remoteProfileId,
   }) : _auth = auth,
+       _authStateMachine = authStateMachine,
+       _authorizationLauncher = authorizationLauncher,
+       _callbackSource = callbackSource,
        _tokenStore = tokenStore,
        _session = session,
        _profileGateway = profileGateway,
@@ -45,6 +62,9 @@ final class SupabaseSyncService {
        _remoteProfileId = remoteProfileId;
 
   final GoTrueAuthClient _auth;
+  final SupabaseAuthStateMachine _authStateMachine;
+  final OAuthAuthorizationLauncher _authorizationLauncher;
+  final OAuthCallbackSource _callbackSource;
   final SecureTokenStore _tokenStore;
   final MutableSupabaseSyncSession _session;
   final SupabaseRemoteProfileGateway _profileGateway;
@@ -61,29 +81,134 @@ final class SupabaseSyncService {
   final ValueNotifier<SyncStatus> _status = ValueNotifier<SyncStatus>(
     SyncStatus.signedOut(),
   );
+  StreamSubscription<Uri>? _callbackSubscription;
+  bool _callbackInProgress = false;
 
   /// The observable sync status the UI renders (R-SYNC-005).
+  @override
   ValueListenable<SyncStatus> get status => _status;
 
   /// The configured backend id (shown in the trust disclosure / diagnostics).
+  @override
   String get backendId => _backendId;
 
-  /// Restores a persisted session on startup: if durable tokens exist, adopt
-  /// them and move to `linked`; otherwise stay signed out.
-  Future<void> restore() async {
-    final AuthTokens? tokens = await _tokenStore.readTokens();
-    if (tokens == null) {
-      _status.value = SyncStatus.signedOut();
-      return;
+  /// The runtime link path adopts/links directly, so no staged preview is
+  /// surfaced here; the presentation renders counts only when a preview is
+  /// pending (`UXR-SCR-008`).
+  @override
+  SyncLinkPreview? get linkPreview => null;
+
+  /// Resolves a pending link preview by reusing the existing link path
+  /// (`UXR-SCR-008`, R-SYNC-001). Creating/merging activates the already-linked
+  /// remote profile — whose ID is the fixed [_remoteProfileId], so local IDs
+  /// are never rekeyed — while Cancel signs out and retains all local data.
+  @override
+  Future<Result<void>> resolveLinkPreview(SyncLinkChoice choice) async {
+    switch (choice) {
+      case SyncLinkChoice.cancel:
+        await signOut();
+        return const Success<void>(null);
+      case SyncLinkChoice.createRemote:
+      case SyncLinkChoice.merge:
+        if (_status.value.linkState == SyncLinkState.linked) {
+          return const Success<void>(null);
+        }
+        try {
+          await _activateStoredSession(provisionProfile: true);
+          return const Success<void>(null);
+        } on Object catch (error) {
+          return _fail(SyncErrorKind.unexpected, error.runtimeType.toString());
+        }
     }
-    _session.accessToken = tokens.accessToken.reveal();
-    _session.remoteProfileId = _remoteProfileId;
-    _status.value = _status.value.copyWith(linkState: SyncLinkState.linked);
+  }
+
+  /// Restores and, when necessary, refreshes the secure session before
+  /// accepting cold- or warm-start OAuth callbacks.
+  Future<void> restore() async {
+    if (_callbackSubscription == null) {
+      // Stored on the service and cancelled by dispose().
+      // ignore: cancel_subscriptions
+      final StreamSubscription<Uri> subscription = _callbackSource.callbacks
+          .listen(
+            (Uri uri) => unawaited(_completeGoogleSignIn(uri)),
+            onError: (Object _) {
+              _status.value = _status.value.copyWith(
+                error: SyncErrorKind.unexpected,
+                currentErrorCode: 'sync.auth.callback_stream',
+              );
+            },
+          );
+      _callbackSubscription = subscription;
+    }
+
+    AuthStatus restored = await _authStateMachine.restore();
+    if (restored.phase == AuthPhase.expired) {
+      final auth_core.Result<AuthStatus> refreshed = await _authStateMachine
+          .refreshSession();
+      restored = refreshed.valueOrNull ?? _authStateMachine.status;
+    }
+    if (restored.phase == AuthPhase.authenticated) {
+      await _activateStoredSession(provisionProfile: false);
+    } else if (restored.phase == AuthPhase.expired) {
+      _status.value = _status.value.copyWith(
+        linkState: SyncLinkState.expired,
+        error: SyncErrorKind.authentication,
+        currentErrorCode: 'sync.auth.refresh_required',
+      );
+    } else {
+      _status.value = SyncStatus.signedOut();
+    }
+
+    try {
+      final Uri? initial = await _callbackSource.initialCallback();
+      if (initial != null) {
+        await _completeGoogleSignIn(initial);
+      }
+    } on Object {
+      // Missing/unavailable deep-link capability must not block local startup.
+      _status.value = _status.value.copyWith(
+        error: SyncErrorKind.unexpected,
+        currentErrorCode: 'sync.auth.callback_unavailable',
+      );
+    }
+  }
+
+  @override
+  Future<Result<void>> signInWithGoogle() async {
+    _status.value = _status.value.copyWith(
+      linkState: SyncLinkState.authenticating,
+      error: SyncErrorKind.none,
+      currentErrorCode: null,
+    );
+    try {
+      final auth_core.Result<AuthorizationRequest> started =
+          await _authStateMachine.beginAuthorization();
+      final AuthorizationRequest? request = started.valueOrNull;
+      if (request == null) {
+        return _fail(
+          SyncErrorKind.authentication,
+          started.failureOrNull?.code ?? 'sync.auth.start_failed',
+        );
+      }
+      final bool launched = await _authorizationLauncher.launchGoogle(request);
+      if (!launched) {
+        await _authStateMachine.cancelAuthorization();
+        return _fail(
+          SyncErrorKind.authentication,
+          'sync.auth.browser_launch_failed',
+        );
+      }
+      return const Success<void>(null);
+    } on Object catch (error) {
+      await _authStateMachine.cancelAuthorization();
+      return _fail(SyncErrorKind.unexpected, error.runtimeType.toString());
+    }
   }
 
   /// Signs in with email + password, persists the session behind the secure
   /// token store, provisions the account's remote profile, and links the
   /// device. On success the status becomes `linked`.
+  @override
   Future<Result<void>> signInWithPassword({
     required String email,
     required String password,
@@ -99,12 +224,9 @@ final class SupabaseSyncService {
         password: password,
       );
       await _adoptSession(gotrue);
-      return const _Ok();
+      return const Success<void>(null);
     } on OAuthGatewayException catch (error) {
-      return _fail(
-        SyncErrorKind.authentication,
-        'sync.auth.${error.kind.name}',
-      );
+      return _fail(SyncErrorKind.authentication, _authErrorCode(error));
     } on SupabaseSyncTransportException catch (error) {
       return _fail(_errorKindFor(error), 'sync.transport.${error.kind.name}');
     } on Object catch (error) {
@@ -114,6 +236,7 @@ final class SupabaseSyncService {
 
   /// Signs up a new account with email + password (used where sign-up is
   /// allowed), then adopts the session exactly like sign-in.
+  @override
   Future<Result<void>> signUpWithPassword({
     required String email,
     required String password,
@@ -127,38 +250,53 @@ final class SupabaseSyncService {
         password: password,
       );
       await _adoptSession(gotrue);
-      return const _Ok();
+      return const Success<void>(null);
     } on OAuthGatewayException catch (error) {
-      return _fail(
-        SyncErrorKind.authentication,
-        'sync.auth.${error.kind.name}',
-      );
+      return _fail(SyncErrorKind.authentication, _authErrorCode(error));
     } on Object catch (error) {
       return _fail(SyncErrorKind.unexpected, error.runtimeType.toString());
     }
   }
 
+  /// Builds a diagnosable auth error code. The stable `sync.auth.<kind>` prefix
+  /// is preserved; when the gateway captured a redaction-safe cause (e.g.
+  /// `SocketException`, `HandshakeException`, `TimeoutException`) it is appended
+  /// so a bare "network" failure is actionable instead of opaque.
+  String _authErrorCode(OAuthGatewayException error) {
+    final String base = 'sync.auth.${error.kind.name}';
+    final String? cause = error.cause;
+    return cause == null || cause.isEmpty ? base : '$base: $cause';
+  }
+
   Future<void> _adoptSession(GoTrueSession gotrue) async {
-    // Persist the durable session behind the secure token store (never the DB).
-    final AuthTokens? existing = await _tokenStore.readTokens();
-    await _tokenStore.compareAndSwapTokens(
-      expectedGeneration:
-          existing?.rotationGeneration ?? kNoStoredTokensGeneration,
-      next: AuthTokens(
-        accessToken: gotrue.accessToken,
-        refreshToken: gotrue.refreshToken,
-        tokenType: gotrue.tokenType,
-        accessTokenExpiresAtUtcMicros:
-            _clock.utcNow().microsecondsSinceEpoch +
-            gotrue.expiresIn.inMicroseconds,
-        accountFingerprint: gotrue.accountFingerprint,
-      ),
-    );
-    _session.accessToken = gotrue.accessToken.reveal();
+    final auth_core.Result<AuthStatus> adopted = await _authStateMachine
+        .adoptSession(gotrue.toOAuthTokenResponse());
+    final AuthStatus? authStatus = adopted.valueOrNull;
+    if (authStatus == null) {
+      throw StateError(
+        adopted.failureOrNull?.code ?? 'sync.auth.session_store_failed',
+      );
+    }
+    if (authStatus.phase == AuthPhase.accountChanged) {
+      throw const OAuthGatewayException(
+        OAuthGatewayErrorKind.invalidRequest,
+        cause: 'account_changed',
+      );
+    }
+    await _activateStoredSession(provisionProfile: true);
+  }
+
+  Future<void> _activateStoredSession({required bool provisionProfile}) async {
+    final AuthTokens? tokens = await _tokenStore.readTokens();
+    if (tokens == null) {
+      throw StateError('Authenticated session is missing.');
+    }
+    _session.accessToken = tokens.accessToken.reveal();
     _session.remoteProfileId = _remoteProfileId;
-    // Provision (idempotently) the account's remote profile so push/pull work.
-    // The remote profile adopts this device's remote profile id (R-SYNC-001).
-    await _profileGateway.ensureRemoteProfile(_remoteProfileId);
+    if (provisionProfile) {
+      await _profileGateway.ensureRemoteProfile(_remoteProfileId);
+    }
+    _authStateMachine.bindLinked(true);
     _status.value = _status.value.copyWith(
       linkState: SyncLinkState.linked,
       error: SyncErrorKind.none,
@@ -166,7 +304,52 @@ final class SupabaseSyncService {
     );
   }
 
-  /// Runs a manual push+pull cycle (R-SYNC-005 "Sync now").
+  Future<void> _completeGoogleSignIn(Uri callback) async {
+    if (_callbackInProgress) {
+      return;
+    }
+    _callbackInProgress = true;
+    try {
+      final auth_core.Result<AuthStatus> completed = await _authStateMachine
+          .handleCallback(callback.toString());
+      final AuthStatus? authStatus = completed.valueOrNull;
+      if (authStatus?.phase == AuthPhase.authenticated) {
+        await _activateStoredSession(provisionProfile: true);
+        return;
+      }
+      if (authStatus?.phase == AuthPhase.accountChanged) {
+        _status.value = _status.value.copyWith(
+          linkState: SyncLinkState.accountChanged,
+          error: SyncErrorKind.authentication,
+          currentErrorCode: 'sync.auth.account_changed',
+        );
+        return;
+      }
+      final String code =
+          completed.failureOrNull?.code ?? 'sync.auth.callback_failed';
+      // A platform can report its cold-start URI on both APIs. Once linked,
+      // that duplicate is harmless and must not replace the successful state.
+      if (_status.value.linkState == SyncLinkState.linked &&
+          (code == 'sync.auth.noPendingAuthorization' ||
+              code == 'sync.auth.callbackReplayed')) {
+        return;
+      }
+      _fail(SyncErrorKind.authentication, code);
+    } on OAuthGatewayException catch (error) {
+      _fail(SyncErrorKind.authentication, _authErrorCode(error));
+    } on SupabaseSyncTransportException catch (error) {
+      _fail(_errorKindFor(error), 'sync.transport.${error.kind.name}');
+    } on Object catch (error) {
+      _fail(SyncErrorKind.unexpected, error.runtimeType.toString());
+    } finally {
+      _callbackInProgress = false;
+    }
+  }
+
+  /// Runs a manual push+pull cycle (R-SYNC-005 "Sync now"). The concrete return
+  /// carries the [SyncRunReport]; the [AccountSyncFacade.syncNow] contract only
+  /// exposes success/failure, which the UI branches on.
+  @override
   Future<Result<SyncRunReport>> syncNow() async {
     if (!_status.value.linkState.canExchange) {
       return _failTyped<SyncRunReport>(
@@ -200,28 +383,30 @@ final class SupabaseSyncService {
 
   /// Signs out: best-effort server revocation, clears the durable tokens, and
   /// returns to the signed-out state. Local data is never deleted.
+  @override
   Future<void> signOut() async {
-    final AuthTokens? tokens = await _tokenStore.readTokens();
-    final String? token = _session.accessToken;
-    if (token != null) {
+    final String? accessToken = _session.accessToken;
+    if (accessToken != null) {
       try {
-        await _auth.signOut(token);
+        await _auth.signOut(accessToken);
       } on Object {
         // Revocation is best-effort; local tokens are cleared regardless.
       }
     }
-    if (tokens != null) {
-      await _tokenStore.compareAndSwapTokens(
-        expectedGeneration: tokens.rotationGeneration,
-        next: null,
-      );
-    }
+    await _authStateMachine.signOut(retainLocalData: true);
+    _authStateMachine.bindLinked(false);
     _session.accessToken = null;
     _session.remoteProfileId = null;
     _status.value = SyncStatus.signedOut();
   }
 
-  void dispose() => _status.dispose();
+  void dispose() {
+    final StreamSubscription<Uri>? subscription = _callbackSubscription;
+    if (subscription != null) {
+      unawaited(subscription.cancel());
+    }
+    _status.dispose();
+  }
 
   SyncErrorKind _errorKindFor(SupabaseSyncTransportException error) =>
       switch (error.kind) {
@@ -239,44 +424,11 @@ final class SupabaseSyncService {
       error: kind,
       currentErrorCode: code,
     );
-    return _Err(code);
+    return Failure<void>(code);
   }
 
   Result<T> _failTyped<T>(SyncErrorKind kind, String code) {
     _status.value = _status.value.copyWith(error: kind, currentErrorCode: code);
-    return _ErrTyped<T>(code);
+    return Failure<T>(code);
   }
-}
-
-/// A tiny result type local to the sync service so the UI can branch on
-/// success/failure without leaking transport detail.
-sealed class Result<T> {
-  const Result();
-
-  bool get isSuccess => this is Success<T>;
-
-  String? get errorCode => switch (this) {
-    Success<T>() => null,
-    _ErrTyped<T>(code: final String code) => code,
-  };
-}
-
-final class Success<T> extends Result<T> {
-  const Success(this.value);
-  final T value;
-}
-
-final class _ErrTyped<T> extends Result<T> {
-  const _ErrTyped(this.code);
-  final String code;
-}
-
-/// A void success.
-final class _Ok extends Success<void> {
-  const _Ok() : super(null);
-}
-
-/// A void failure.
-final class _Err extends _ErrTyped<void> {
-  const _Err(super.code);
 }

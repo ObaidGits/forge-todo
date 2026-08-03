@@ -22,7 +22,12 @@ enum ReminderDiagnosticCode {
   categoryDisabled,
 
   /// No notification scheduler is available on this platform.
-  schedulerUnavailable;
+  schedulerUnavailable,
+
+  /// This platform has no OS-notification transport (Windows); reminders are
+  /// surfaced in Forge's in-app due list instead. Informational, not a failure
+  /// (design §17, R-NOTIFY-003).
+  osNotificationsUnavailable;
 
   String get wire => name;
 

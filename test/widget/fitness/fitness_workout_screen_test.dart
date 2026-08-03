@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/core/domain/id.dart';
+import 'package:forge/core/ui/forge_theme.dart';
 import 'package:forge/features/fitness/application/fitness_query_service.dart';
 import 'package:forge/features/fitness/domain/body_measurement.dart';
 import 'package:forge/features/fitness/domain/measured_quantity.dart';
@@ -18,6 +19,7 @@ void main() {
   MaterialApp app(String id) => MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
+    theme: ForgeTheme.light(),
     home: Scaffold(body: FitnessWorkoutScreen(workoutId: id)),
   );
 

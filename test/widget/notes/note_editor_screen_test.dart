@@ -206,4 +206,161 @@ void main() {
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     expect(tester.takeException(), isNull);
   });
+
+  // --- Wiki-link disambiguation (R-NOTE-003, Requirement 4) ---------------
+
+  testWidgets('a single-match wiki link navigates without a picker', (
+    WidgetTester tester,
+  ) async {
+    await h.createNote(title: 'Target Note', body: 'destination body');
+    final String source = await h.createNote(
+      title: 'Source',
+      body: 'see [[Target Note]]',
+    );
+    await h.pumpApp(tester, initialLocation: '/notes/$source');
+
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(InkWell, 'Target Note'));
+    await tester.pumpAndSettle();
+
+    // Navigated straight to the target: its canonical body is shown, no picker.
+    expect(find.text('Which "Target Note"?'), findsNothing);
+    expect(find.text('destination body'), findsOneWidget);
+  });
+
+  testWidgets('an ambiguous wiki link opens the disambiguation picker', (
+    WidgetTester tester,
+  ) async {
+    await h.createNote(title: 'Ledger', body: 'grocery budget');
+    await h.createNote(title: 'Ledger', body: 'travel notes');
+    final String source = await h.createNote(
+      title: 'Source',
+      body: 'see [[Ledger]]',
+    );
+    await h.pumpApp(tester, initialLocation: '/notes/$source');
+
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(InkWell, 'Ledger'));
+    await tester.pumpAndSettle();
+
+    // Picker lists both candidates with distinguishing detail lines.
+    expect(find.text('Which "Ledger"?'), findsOneWidget);
+    expect(find.text('grocery budget'), findsOneWidget);
+    expect(find.text('travel notes'), findsOneWidget);
+  });
+
+  testWidgets('dismissing the picker navigates nowhere and changes nothing', (
+    WidgetTester tester,
+  ) async {
+    await h.createNote(title: 'Ledger', body: 'grocery budget');
+    await h.createNote(title: 'Ledger', body: 'travel notes');
+    final String source = await h.createNote(
+      title: 'Source',
+      body: 'see [[Ledger]]',
+    );
+    await h.pumpApp(tester, initialLocation: '/notes/$source');
+
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(InkWell, 'Ledger'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+
+    // Picker gone, no navigation (the source's wiki link is still rendered and
+    // neither candidate body is on screen), and the note body is untouched.
+    expect(find.text('Which "Ledger"?'), findsNothing);
+    expect(find.widgetWithText(InkWell, 'Ledger'), findsOneWidget);
+    expect(find.text('grocery budget'), findsNothing);
+    expect(find.text('travel notes'), findsNothing);
+    final Map<String, Object?>? row = await h.firstRow(
+      'SELECT body FROM notes WHERE id = ?',
+      <Object?>[source],
+    );
+    expect(row!['body'], 'see [[Ledger]]');
+  });
+
+  testWidgets('selecting a candidate navigates to it', (
+    WidgetTester tester,
+  ) async {
+    await h.createNote(title: 'Ledger', body: 'grocery budget');
+    await h.createNote(title: 'Ledger', body: 'travel notes');
+    final String source = await h.createNote(
+      title: 'Source',
+      body: 'see [[Ledger]]',
+    );
+    await h.pumpApp(tester, initialLocation: '/notes/$source');
+
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(InkWell, 'Ledger'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('travel notes'));
+    await tester.pumpAndSettle();
+
+    // Navigated to the chosen candidate: its canonical body is shown.
+    expect(find.text('Which "Ledger"?'), findsNothing);
+    expect(find.text('travel notes'), findsOneWidget);
+  });
+
+  testWidgets('a no-match wiki link offers to create a note', (
+    WidgetTester tester,
+  ) async {
+    final String source = await h.createNote(
+      title: 'Source',
+      body: 'see [[Fresh Idea]]',
+    );
+    await h.pumpApp(tester, initialLocation: '/notes/$source');
+
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(InkWell, 'Fresh Idea'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create note?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Create note'));
+    await tester.pumpAndSettle();
+
+    // The matching note was created (and the editor navigated to it).
+    expect(find.text('Create note?'), findsNothing);
+    expect(
+      await h.scalar('SELECT COUNT(*) FROM notes WHERE title = ?', <Object?>[
+        'Fresh Idea',
+      ]),
+      1,
+    );
+  });
+
+  testWidgets('declining creation leaves the note content unchanged', (
+    WidgetTester tester,
+  ) async {
+    final String source = await h.createNote(
+      title: 'Source',
+      body: 'see [[Fresh Idea]]',
+    );
+    await h.pumpApp(tester, initialLocation: '/notes/$source');
+
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(InkWell, 'Fresh Idea'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+
+    // No note created; a "no match" indication is shown; body unchanged.
+    expect(
+      await h.scalar('SELECT COUNT(*) FROM notes WHERE title = ?', <Object?>[
+        'Fresh Idea',
+      ]),
+      0,
+    );
+    expect(find.textContaining('No note titled'), findsOneWidget);
+    final Map<String, Object?>? row = await h.firstRow(
+      'SELECT body FROM notes WHERE id = ?',
+      <Object?>[source],
+    );
+    expect(row!['body'], 'see [[Fresh Idea]]');
+  });
 }

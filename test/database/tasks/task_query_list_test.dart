@@ -82,12 +82,20 @@ void main() {
     expect(await titles(TaskListView.upcoming), <String>['Future']);
   });
 
-  test('inbox lists tasks with no date', () async {
-    await create('a', 'Someday');
-    await create('b', 'Due today', due: TaskDue.onDate('2024-06-15'));
+  test(
+    'inbox selects null-due tasks; scheduled_date is metadata only',
+    () async {
+      await create('a', 'Someday');
+      // A scheduled date but no due form: still an Inbox task (UXR-SCR-002).
+      await create('c', 'Scheduled only', scheduledDate: '2024-07-01');
+      await create('b', 'Due today', due: TaskDue.onDate('2024-06-15'));
 
-    expect(await titles(TaskListView.inbox), <String>['Someday']);
-  });
+      final List<String> inbox = await titles(TaskListView.inbox);
+      expect(inbox, containsAll(<String>['Someday', 'Scheduled only']));
+      // A task with a due form is excluded regardless of scheduling.
+      expect(inbox, isNot(contains('Due today')));
+    },
+  );
 
   test('completed lists completed tasks newest first', () async {
     final String id = await create(

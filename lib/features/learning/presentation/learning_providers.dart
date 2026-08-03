@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/infrastructure/database/command/command_write.dart';
+import 'package:forge/app/routing/uri_policy.dart';
 import 'package:forge/core/domain/clock.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/result.dart';
@@ -58,6 +59,26 @@ final Provider<bool> learningConfiguredProvider = Provider<bool>((Ref ref) {
   return ref.watch(learningProfileProvider) != null &&
       ref.watch(learningRepositoryProvider) != null;
 });
+
+/// The centralized URI policy that gates opening a Learning Resource's or
+/// item's stored source link (R-SEC-005, `UXR-SCR-006`). A source URL is stored
+/// for the user only and is never fetched/scraped; opening it is always an
+/// explicit, user-initiated action routed through this policy so the
+/// scheme/host allowlist still applies. The learning feature owns its own seam
+/// rather than reaching into another feature's presentation (design.md §4/§17).
+final Provider<UriPolicy> learningUriPolicyProvider = Provider<UriPolicy>(
+  (Ref ref) => UriPolicy(),
+);
+
+/// The OS handoff for an allowlisted, user-initiated external source open.
+/// Default refuses (returns false); the platform composition overrides it with
+/// a real launcher and tests override it to capture the attempt. Keeping this a
+/// seam means the learning feature never performs arbitrary URI opening itself.
+final Provider<Future<bool> Function(Uri uri)> learningLinkLauncherProvider =
+    Provider<Future<bool> Function(Uri uri)>(
+      (Ref ref) =>
+          (Uri uri) async => false,
+    );
 
 // ---------------------------------------------------------------------------
 // Learning list view state (R-LEARN-001, R-LEARN-004).

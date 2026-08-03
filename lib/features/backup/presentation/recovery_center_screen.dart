@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:forge/core/ui/components/section.dart';
+import 'package:forge/core/ui/forge_component_tokens.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/backup/application/recovery_center.dart';
@@ -8,15 +10,26 @@ import 'package:forge/l10n/generated/app_localizations.dart';
 enum RecoveryCenterStatus { idle, restoring, restored, failed }
 
 /// The full recovery center surface (`R-BACKUP-003`, `R-BACKUP-004`, V1 "full
-/// recovery center"). It lists available recovery points and drives the
-/// existing staged generation restore.
+/// recovery center"), migrated to the Forge Foundry composed anatomy
+/// (`UXR-SCR-008`, `UXR-SCR-009`, `UXR-SAFE-002`).
 ///
-/// It builds on the Recovery-Mode language: restore is always non-destructive
-/// until the atomic switch, and the copy reassures the user their current data
-/// stays active if anything fails. The surface is fully accessible — every
-/// point is a labeled, keyboard-reachable control with a 48dp target, status is
-/// announced via a live region, and nothing relies on color alone (ux-design
-/// §7 "Restore", §11, `NFR-A11Y-001`, `NFR-A11Y-003`).
+/// It lists available recovery points and drives the existing staged generation
+/// restore. The surface is **diagnosis-first and non-destructive by default**:
+/// it opens with a plain-language explanation that restore builds and verifies
+/// a fresh copy before switching in one step and that the current data stays
+/// active if anything fails. Browsing recovery points changes nothing; the
+/// high-impact replace-restore itself is gated behind the shared
+/// `DestructivePreview` in the routed page before any data is touched
+/// (`UXR-SAFE-002`).
+///
+/// It composes the shared Foundry [Section] for the recovery-points group (with
+/// a live count and an honest empty state that never blanks the screen,
+/// `UXR-SCR-009`) and a quiet live-region status banner for transient progress.
+/// Every point is a labeled, keyboard-reachable control with a 48 dp target,
+/// status is announced via a live region, and nothing relies on color alone
+/// (design §"Restore", §11, `UXR-CMP-004`, `UXR-A11Y-001`, `UXR-A11Y-003`). All
+/// spacing/radius/shape values consume the typed Forge Foundry tokens
+/// (`UXR-TKN-001`).
 final class RecoveryCenterScreen extends StatelessWidget {
   const RecoveryCenterScreen({
     required this.points,
@@ -54,6 +67,11 @@ final class RecoveryCenterScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.all(ForgeSpacing.lg),
               children: <Widget>[
+                // Diagnosis-first, non-destructive framing before any
+                // destructive path (`UXR-SCR-008`, `UXR-SAFE-002`). The route
+                // title (in the app bar) is the surface heading; this opens
+                // with a plain-language explanation of the non-destructive
+                // staged restore.
                 Text(
                   l10n.recoveryCenterIntro,
                   style: theme.textTheme.bodyLarge,
@@ -61,32 +79,29 @@ final class RecoveryCenterScreen extends StatelessWidget {
                 const SizedBox(height: ForgeSpacing.md),
                 _StatusBanner(status: status),
                 const SizedBox(height: ForgeSpacing.md),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    l10n.recoveryCenterPointsHeader,
-                    style: theme.textTheme.titleMedium,
+                Section(
+                  state: SectionViewState(
+                    title: l10n.recoveryCenterPointsHeader,
+                    kind: points.isEmpty
+                        ? SectionKind.empty
+                        : SectionKind.normal,
+                    count: points.isEmpty ? null : points.length,
+                    emptyLabel: l10n.recoveryCenterEmpty,
+                  ),
+                  intents: const _InertSectionIntents(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      for (final RecoveryPoint point in points)
+                        _RecoveryPointTile(
+                          point: point,
+                          enabled: !busy,
+                          busy: busy && busyPointId == point.id,
+                          onRestore: () => onRestore(point),
+                        ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: ForgeSpacing.sm),
-                if (points.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: ForgeSpacing.md,
-                    ),
-                    child: Text(
-                      l10n.recoveryCenterEmpty,
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  )
-                else
-                  for (final RecoveryPoint point in points)
-                    _RecoveryPointTile(
-                      point: point,
-                      enabled: !busy,
-                      busy: busy && busyPointId == point.id,
-                      onRestore: () => onRestore(point),
-                    ),
               ],
             ),
           ),
@@ -94,6 +109,22 @@ final class RecoveryCenterScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// An inert [SectionIntents]: the recovery-points section is neither
+/// collapsible nor actionable and never enters the error state, so it emits no
+/// intents.
+final class _InertSectionIntents implements SectionIntents {
+  const _InertSectionIntents();
+
+  @override
+  void actionInvoked() {}
+
+  @override
+  void collapseToggled() {}
+
+  @override
+  void retryRequested() {}
 }
 
 final class _StatusBanner extends StatelessWidget {
@@ -104,7 +135,14 @@ final class _StatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = context.l10n;
-    final ColorScheme colors = Theme.of(context).colorScheme;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colors = theme.colorScheme;
+    final bool highContrast = MediaQuery.highContrastOf(context);
+    // The banner pairs an icon + shape + text so the transient restore status
+    // is never conveyed by color alone (`UXR-CMP-004`). It uses Material
+    // ColorScheme roles so it renders correctly even before the Forge theme
+    // extensions are attached, and adds the mandatory 2 dp outline in high
+    // contrast (`UXR-TKN-009`).
     final (String message, IconData icon, Color background, Color foreground)?
     banner = switch (status) {
       RecoveryCenterStatus.idle => null,
@@ -132,6 +170,9 @@ final class _StatusBanner extends StatelessWidget {
     }
     final (String message, IconData icon, Color background, Color foreground) =
         banner;
+    final ForgeHighContrastOutline? outline = highContrast
+        ? ForgeHighContrastOutline.of(colors)
+        : null;
     return Semantics(
       liveRegion: true,
       container: true,
@@ -139,13 +180,16 @@ final class _StatusBanner extends StatelessWidget {
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(ForgeRadii.card),
+          border: outline == null
+              ? null
+              : Border.all(color: outline.color, width: outline.width),
         ),
         child: Padding(
           padding: const EdgeInsets.all(ForgeSpacing.md),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Icon(icon, color: foreground),
+              ExcludeSemantics(child: Icon(icon, color: foreground)),
               const SizedBox(width: ForgeSpacing.sm),
               Expanded(
                 child: Text(message, style: TextStyle(color: foreground)),
@@ -190,12 +234,14 @@ final class _RecoveryPointTile extends StatelessWidget {
             const SizedBox(height: ForgeSpacing.xs),
             Row(
               children: <Widget>[
-                Icon(
-                  point.source == RecoverySource.safetyBackup
-                      ? Icons.shield_outlined
-                      : Icons.save_outlined,
-                  size: 18,
-                  color: theme.colorScheme.onSurfaceVariant,
+                ExcludeSemantics(
+                  child: Icon(
+                    point.source == RecoverySource.safetyBackup
+                        ? Icons.shield_outlined
+                        : Icons.save_outlined,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(width: ForgeSpacing.xs),
                 Text(sourceLabel, style: theme.textTheme.bodySmall),
@@ -218,6 +264,8 @@ final class _RecoveryPointTile extends StatelessWidget {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.settings_backup_restore),
+                // The visible action names the point so its accessible label is
+                // unambiguous among sibling Restore controls (`UXR-LOC-004`).
                 label: Text(l10n.recoveryCenterRestoreShort),
               ),
             ),

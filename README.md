@@ -177,6 +177,7 @@ flutter pub get
 flutter run -d linux          # or: flutter run -d <android-device>
 flutter analyze
 flutter test
+./tool/ci/pr.sh               # run the full pull-request merge gate locally
 ```
 Source is **MIT licensed** — see [`LICENSE`](LICENSE), [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), and `assets/licenses/NOTICE.txt`.
 

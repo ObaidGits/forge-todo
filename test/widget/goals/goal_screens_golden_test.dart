@@ -6,6 +6,7 @@ import 'package:forge/features/goals/presentation/goal_providers.dart';
 import 'package:forge/features/goals/presentation/roadmap_outline_screen.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 
+import '../../helpers/forge_icon_font.dart';
 import 'goals_widget_harness.dart';
 
 /// Golden test protecting the roadmap outline's visual contract (testing.md §6):
@@ -14,6 +15,8 @@ import 'goals_widget_harness.dart';
 ///
 /// **Validates: Requirements R-GOAL-003, R-GOAL-004, R-GOAL-005, NFR-A11Y-003**
 void main() {
+  setUpAll(loadForgeIconFont);
+
   testWidgets('roadmap outline — compact light golden', (
     WidgetTester tester,
   ) async {

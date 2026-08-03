@@ -29,11 +29,29 @@ void main() {
     expect(find.text('Second note'), findsOneWidget);
   });
 
-  testWidgets('an empty view shows an honest empty message', (
+  testWidgets('opening the notes list moves focus to its heading '
+      '(UXR-A11Y-003, UXR-SCR-001 (a))', (WidgetTester tester) async {
+    await h.createNote(title: 'First note');
+    await h.pumpApp(tester);
+
+    expect(
+      tester.binding.focusManager.primaryFocus?.debugLabel,
+      'notes-heading',
+    );
+  });
+
+  testWidgets('an empty view prompts the first note', (
     WidgetTester tester,
   ) async {
     await h.pumpApp(tester);
-    expect(find.text('No notes yet'), findsOneWidget);
+    expect(find.text('No notes forged yet'), findsOneWidget);
+    expect(
+      find.text(
+        'Notes are where you think a thing through and link it to your work. '
+        'Write the first one.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('creating a note opens the editor on the new note', (

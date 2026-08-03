@@ -12,6 +12,6 @@ Maintainers target acknowledgement within three business days and critical triag
 
 ## Security baseline
 
-The binding threat model is `.kiro/specs/forge/delivery.md`; the repository summary is `docs/security/threat-model.md`. CI gates dependency/license review, source and history secret scanning, architecture rules, repository contracts, and tests. Forge ships no telemetry by default. Existing encrypted data must never trigger replacement-key creation.
+The binding threat model is the delivery section of the product specification, which is maintained outside this repository; the repository summary is `docs/security/threat-model.md`. CI gates dependency/license review, source and history secret scanning, architecture rules, repository contracts, and tests. Forge ships no telemetry by default. Existing encrypted data must never trigger replacement-key creation.
 
 Unsigned or unverifiable artifacts are preview/nightly, never stable. Stable support additionally requires verified identity/signature, provenance, SBOM, notices, clean-install/upgrade evidence, recovery evidence, and an exact capability record.

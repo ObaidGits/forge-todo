@@ -69,10 +69,44 @@ Google sign-in needs OAuth configured on both Google and Supabase:
    https://<ref>.supabase.co/auth/v1/callback
    ```
 
-3. **Supabase → Authentication → URL Configuration**: set the **Site URL** and
-   add the app's redirect scheme to **Redirect URLs** so the OAuth round-trip
-   returns to Forge. Unlike email/password, Google requires the app redirect
-   scheme to be wired here.
+3. **Supabase → Authentication → URL Configuration**: add this exact
+   application callback to **Redirect URLs**:
+
+   ```
+   forge://auth/callback
+   ```
+
+   Keep the Google Console URI and the Forge URI distinct: Google returns to
+   Supabase first; Supabase then returns a one-use PKCE code to Forge.
+
+4. Build the release AppImage with both Supabase dart-defines, then install its
+   user-level desktop entry. Ubuntu requires that entry to route the browser's
+   `forge://` callback back to Forge:
+
+   ```bash
+   flutter build linux --release \
+     --dart-define=FORGE_SUPABASE_URL=https://<ref>.supabase.co \
+     --dart-define=FORGE_SUPABASE_ANON_KEY=<anon-key>
+   bash packaging/linux/build-appimage.sh
+   bash packaging/linux/install-appimage.sh
+   xdg-mime query default x-scheme-handler/forge
+   ./Forge-x86_64.AppImage
+   ```
+
+   The query must print `app.forge.forge.desktop`. Then use **Continue with
+   Google** under **Settings → Account & sync**.
+
+Android, iOS, and macOS register the `forge` scheme in their runner manifests.
+The Windows installer registers the per-user `forge` URL protocol. On Linux,
+`install-appimage.sh` registers the built AppImage as the current user's exact
+`x-scheme-handler/forge`; a raw `flutter run` does not create that desktop
+association.
+
+OAuth tokens, the PKCE verifier, pending authorization, and replay receipts are
+stored only in the operating-system secure store. They are never written to the
+Forge database or logged. A callback is accepted only for the exact
+`forge://auth/callback` scheme/host/path and only while matching pending PKCE
+material exists.
 
 ## 5. Wire the keys into a build
 

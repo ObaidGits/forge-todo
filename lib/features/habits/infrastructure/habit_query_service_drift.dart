@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:forge/app/infrastructure/database/schema/forge_schema.dart';
+import 'package:forge/core/application/daily_activity.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/local_date.dart';
 import 'package:forge/features/habits/application/habit_impact_calculator.dart';
@@ -47,13 +48,15 @@ final class DriftHabitQueryService implements HabitQueryService {
                   s.id.equals(habit.currentScheduleVersionId),
             ))
             .getSingleOrNull();
-    final HabitTarget? target = scheduleRow == null
+    final HabitScheduleVersion? version = scheduleRow == null
         ? null
-        : HabitMapper.versionFromRow(scheduleRow).target;
+        : HabitMapper.versionFromRow(scheduleRow);
+    final HabitTarget? target = version?.target;
     return HabitSummary(
       habitId: habit.id,
       title: habit.title,
       targetKindWire: target?.kind.wire ?? kHabitTargetBoolean,
+      frequencyWire: version?.rule.frequency.wire ?? kHabitFrequencyDaily,
       isPaused: habit.pausedAtUtc != null,
       targetValue: target?.targetValue,
       unit: target?.unit,
@@ -140,6 +143,58 @@ final class DriftHabitQueryService implements HabitQueryService {
       descending: true,
     );
     return rows.map(_toOccurrenceView).toList(growable: false);
+  }
+
+  @override
+  Future<DailyActivity> dailyActivity({
+    required ProfileId profileId,
+    required ActivityWindow window,
+  }) async {
+    // One grouped query across every live habit for the whole window, rather
+    // than one query per day or per habit. Anchors are already local dates, so
+    // no instant/timezone conversion happens here.
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT o.anchor_date AS anchor_date, COUNT(*) AS n '
+          'FROM habit_occurrences o '
+          'JOIN habits h ON h.profile_id = o.profile_id AND h.id = o.habit_id '
+          "WHERE o.profile_id = ? AND o.status = 'completed' "
+          'AND h.deleted_at_utc IS NULL '
+          'AND o.anchor_date >= ? AND o.anchor_date <= ? '
+          'GROUP BY o.anchor_date',
+          variables: <Variable<Object>>[
+            Variable<String>(profileId.value),
+            Variable<String>(window.fromDateIso),
+            Variable<String>(window.toDateIso),
+          ],
+        )
+        .get();
+
+    final List<int> counts = List<int>.filled(window.length, 0);
+    for (final QueryRow row in rows) {
+      final int index = window.indexOfDate(row.data['anchor_date'] as String);
+      if (index >= 0) {
+        counts[index] = row.data['n'] as int;
+      }
+    }
+
+    String? lastActive;
+    for (int i = counts.length - 1; i >= 0; i -= 1) {
+      if (counts[i] > 0) {
+        lastActive = window.days[i].dateIso;
+        break;
+      }
+    }
+    lastActive ??= await _lastCompletedAnchorBefore(
+      profileId.value,
+      window.fromDateIso,
+    );
+
+    return DailyActivity(
+      window: window,
+      counts: counts,
+      lastActiveDateIso: lastActive,
+    );
   }
 
   @override
@@ -301,6 +356,30 @@ final class DriftHabitQueryService implements HabitQueryService {
                 : OrderingTerm.asc(o.occurrenceKey),
           ]))
         .get();
+  }
+
+  /// The most recent completed occurrence anchor strictly before [beforeIso],
+  /// or null when no occurrence was ever completed before it. The unbounded
+  /// lookback that keeps "never" distinct from "not lately".
+  Future<String?> _lastCompletedAnchorBefore(
+    String profileId,
+    String beforeIso,
+  ) async {
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT MAX(o.anchor_date) AS last_anchor '
+          'FROM habit_occurrences o '
+          'JOIN habits h ON h.profile_id = o.profile_id AND h.id = o.habit_id '
+          "WHERE o.profile_id = ? AND o.status = 'completed' "
+          'AND h.deleted_at_utc IS NULL '
+          'AND o.anchor_date < ?',
+          variables: <Variable<Object>>[
+            Variable<String>(profileId),
+            Variable<String>(beforeIso),
+          ],
+        )
+        .get();
+    return rows.single.data['last_anchor'] as String?;
   }
 
   Future<bool> _isAnchorPaused(

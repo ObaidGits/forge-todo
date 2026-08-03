@@ -1,22 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/routing/canonical_route.dart';
+import 'package:forge/core/ui/components/section.dart';
+import 'package:forge/core/ui/components/state_view.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
+import 'package:forge/features/search/application/search_filter_engine.dart';
 import 'package:forge/features/search/domain/saved_search_filter.dart';
 import 'package:forge/features/search/domain/search_document.dart';
 import 'package:forge/features/search/presentation/search_entity_types.dart';
+import 'package:forge/features/search/presentation/search_filter_bar.dart';
 import 'package:forge/features/search/presentation/search_providers.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 /// Global search across every release-present entity type (R-SEARCH-001).
 ///
+/// Migrated to the Forge Foundry composed anatomy (`UXR-SCR-004`): the query
+/// field, type filters, the shared [FilterBar] (via [SearchFilterBar]), the
+/// saved-filter action, and grouped virtualized results composed with
+/// [Section] and a prior-valid-results region. All "no content" states —
+/// unavailable, empty prompt, loading, no-match, and command failure — are
+/// rendered through the shared [StateView] instead of ad-hoc centered text
+/// (`UXR-STA-001`).
+///
 /// Results are grouped by type with safe highlighting and open each record's
 /// local canonical projection (R-SEARCH-002). The index is fully local, so
 /// results are available offline (R-SEARCH-003). Type filters and saved
 /// searches let a scope be recalled. The surface is keyboard operable with
-/// accessible names throughout (NFR-A11Y-001).
+/// accessible names throughout (NFR-A11Y-001). This redesign adds no NLP: the
+/// query is matched literally against the local index (`UXR-SCR-004`).
 final class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
 
@@ -26,6 +39,11 @@ final class SearchScreen extends ConsumerStatefulWidget {
 
 class _SearchScreenState extends ConsumerState<SearchScreen> {
   late final TextEditingController _controller;
+
+  /// The last successfully-displayed results, retained so an invalid
+  /// (start-after-end) date range keeps the prior valid results on screen
+  /// rather than blanking them (`UXR-SCR-004`, `UXR-SAFE-003`).
+  SearchResults _lastGood = SearchResults.empty;
 
   @override
   void initState() {
@@ -54,7 +72,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     });
 
     if (!ref.watch(searchConfiguredProvider)) {
-      return _CenteredMessage(message: l10n.searchUnavailable);
+      // Unavailable: the local search stack is not wired for this profile.
+      return StateView(
+        state: StateViewState(
+          kind: StateViewKind.empty,
+          title: l10n.searchUnavailable,
+          explanation: l10n.searchFieldHint,
+        ),
+        intents: const _NoStateActions(),
+      );
     }
 
     return FocusTraversalGroup(
@@ -72,6 +98,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             child: _buildSearchField(context, l10n),
           ),
           _buildTypeFilters(context, l10n),
+          if (ref.watch(searchFiltersAvailableProvider))
+            const SearchFilterBar(),
           _buildSavedFilters(context, l10n),
           const Divider(height: 1),
           Expanded(child: _buildResults(context, l10n)),
@@ -195,18 +223,61 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget _buildResults(BuildContext context, AppLocalizations l10n) {
     final String query = ref.watch(searchQueryProvider).trim();
     if (query.isEmpty) {
-      return _CenteredMessage(message: l10n.searchEmptyPrompt);
+      return StateView(
+        state: StateViewState(
+          kind: StateViewKind.empty,
+          title: l10n.searchEmptyPrompt,
+          explanation: l10n.searchFieldHint,
+        ),
+        intents: const _NoStateActions(),
+      );
     }
-    final AsyncValue<SearchResults> results = ref.watch(searchResultsProvider);
+
+    final AsyncValue<FilteredSearchResults> results = ref.watch(
+      searchResultsProvider,
+    );
     return results.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (Object error, _) =>
-          _CenteredMessage(message: l10n.errorUnexpected),
-      data: (SearchResults data) {
-        if (data.isEmpty) {
-          return _CenteredMessage(message: l10n.searchNoResults(query));
+      loading: () {
+        // Cached prior results keep showing; only skeleton when none exist.
+        return StateView(
+          state: StateViewState(
+            kind: StateViewKind.loading,
+            title: l10n.searchFieldLabel,
+            explanation: l10n.searchFieldHint,
+            hasLocalProjection: !_lastGood.isEmpty,
+          ),
+          intents: const _NoStateActions(),
+        );
+      },
+      error: (Object error, _) => StateView(
+        state: StateViewState(
+          kind: StateViewKind.error,
+          title: l10n.errorUnexpected,
+          explanation: l10n.searchFieldHint,
+        ),
+        intents: const _NoStateActions(),
+      ),
+      data: (FilteredSearchResults data) {
+        // Invalid range: keep the last good results on screen unchanged; the
+        // invalid state is announced by the FilterBar (`UXR-SAFE-003`). A valid
+        // result is remembered as the retained region for a later invalid one.
+        if (!data.rejectedDateRange) {
+          _lastGood = data.results;
         }
-        return _ResultsList(results: data);
+        final SearchResults shown = data.rejectedDateRange
+            ? _lastGood
+            : data.results;
+        if (shown.isEmpty) {
+          return StateView(
+            state: StateViewState(
+              kind: StateViewKind.empty,
+              title: l10n.searchNoResults(query),
+              explanation: l10n.searchFieldHint,
+            ),
+            intents: const _NoStateActions(),
+          );
+        }
+        return _ResultsList(results: shown);
       },
     );
   }
@@ -217,6 +288,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   ) async {
     final String query = ref.read(searchQueryProvider).trim();
     final Set<String> types = ref.read(searchTypesProvider);
+    final SearchFilters filters = ref.read(searchFiltersProvider);
     final String? name = await showDialog<String>(
       context: context,
       builder: (BuildContext dialogContext) => const _SaveSearchDialog(),
@@ -226,7 +298,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
     final bool ok = await ref
         .read(savedFiltersProvider.notifier)
-        .saveCurrent(name: name, query: query, types: types);
+        .saveCurrent(name: name, query: query, types: types, filters: filters);
     if (!context.mounted) {
       return;
     }
@@ -238,6 +310,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         ),
       );
   }
+}
+
+/// A no-op [StateViewIntents] for the search states that offer no action; the
+/// route/controller owns any side effects when actions are present.
+final class _NoStateActions implements StateViewIntents {
+  const _NoStateActions();
+
+  @override
+  void primaryActionInvoked() {}
+
+  @override
+  void secondaryActionInvoked() {}
 }
 
 /// A name-entry dialog that owns its controller so it is disposed only after
@@ -300,6 +384,9 @@ class _SaveSearchDialogState extends State<_SaveSearchDialog> {
   }
 }
 
+/// The grouped virtualized results region. Each entity-type group is composed
+/// with the shared [Section] (heading + count); rows preserve the FTS-safe
+/// highlighting (R-SEARCH-002).
 final class _ResultsList extends StatelessWidget {
   const _ResultsList({required this.results});
 
@@ -311,39 +398,57 @@ final class _ResultsList extends StatelessWidget {
     return Semantics(
       label: l10n.searchResultsLabel,
       container: true,
-      child: ListView(
+      child: ListView.builder(
         restorationId: 'content-search-results',
-        padding: const EdgeInsets.all(ForgeSpacing.xs),
-        children: <Widget>[
-          for (final SearchResultGroup group in results.groups) ...<Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                ForgeSpacing.sm,
-                ForgeSpacing.sm,
-                ForgeSpacing.sm,
-                ForgeSpacing.xxs,
-              ),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  '${searchTypeLabel(l10n, group.entityType)} '
-                  '· ${l10n.searchResultCount(group.hits.length)}',
-                  style: Theme.of(context).textTheme.titleSmall,
+        padding: const EdgeInsets.all(ForgeSpacing.sm),
+        itemCount: results.groups.length,
+        itemBuilder: (BuildContext context, int index) {
+          final SearchResultGroup group = results.groups[index];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: ForgeSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                // The group heading composes the shared Section anatomy. The
+                // interactive result rows are siblings of the heading so each
+                // keeps its own accessible "Open …" name rather than being
+                // absorbed into the section's labelled container.
+                Section(
+                  state: SectionViewState(
+                    title: searchTypeLabel(l10n, group.entityType),
+                    count: group.hits.length,
+                  ),
+                  intents: const _NoSectionActions(),
                 ),
-              ),
+                for (final SearchHit hit in group.hits)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: ForgeSizes.readableContentMaxWidth,
+                    ),
+                    child: _HitTile(hit: hit),
+                  ),
+              ],
             ),
-            for (final SearchHit hit in group.hits)
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: ForgeSizes.readableContentMaxWidth,
-                ),
-                child: _HitTile(hit: hit),
-              ),
-          ],
-        ],
+          );
+        },
       ),
     );
   }
+}
+
+/// A no-op [SectionIntents] for the result group sections (headings are not
+/// actionable; grouping is purely structural).
+final class _NoSectionActions implements SectionIntents {
+  const _NoSectionActions();
+
+  @override
+  void actionInvoked() {}
+
+  @override
+  void collapseToggled() {}
+
+  @override
+  void retryRequested() {}
 }
 
 final class _HitTile extends StatelessWidget {
@@ -428,24 +533,4 @@ TextSpan _highlightedSpans(String marked, TextStyle? base, ThemeData theme) {
   }
   flush();
   return TextSpan(children: spans);
-}
-
-final class _CenteredMessage extends StatelessWidget {
-  const _CenteredMessage({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(ForgeSpacing.xl),
-        child: Text(
-          message,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyLarge,
-        ),
-      ),
-    );
-  }
 }

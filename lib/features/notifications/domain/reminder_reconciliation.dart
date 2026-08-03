@@ -100,6 +100,23 @@ abstract final class HorizonReconciler {
   }) {
     final List<ReminderDiagnostic> diagnostics = <ReminderDiagnostic>[];
 
+    // In-app-only platform (Windows): there is no OS-notification transport, so
+    // report that honestly and then reconcile normally into the in-app
+    // scheduler so state is still recorded in the encrypted store (design §17,
+    // R-NOTIFY-003/004). OS-only degradations below are skipped because they do
+    // not apply to in-app delivery.
+    if (capability.inAppOnly) {
+      diagnostics.add(
+        ReminderDiagnostic(
+          code: ReminderDiagnosticCode.osNotificationsUnavailable,
+          evidenceId: capability.evidenceId ?? evidenceId,
+          detail:
+              'OS notifications are unavailable on this platform; reminders '
+              'appear in Forge.',
+        ),
+      );
+    }
+
     // No scheduler at all: cancel everything and report honestly.
     if (!capability.available) {
       diagnostics.add(
@@ -139,7 +156,9 @@ abstract final class HorizonReconciler {
     }
 
     // Capability degradations that do not block scheduling but are visible.
-    if (!capability.exactAlarms) {
+    // These are OS-notification concepts, so they are not reported on an
+    // in-app-only platform where they do not apply.
+    if (!capability.inAppOnly && !capability.exactAlarms) {
       diagnostics.add(
         ReminderDiagnostic(
           code: ReminderDiagnosticCode.exactAlarmUnavailable,
@@ -148,7 +167,7 @@ abstract final class HorizonReconciler {
         ),
       );
     }
-    if (!capability.actionsSupported) {
+    if (!capability.inAppOnly && !capability.actionsSupported) {
       diagnostics.add(
         ReminderDiagnostic(
           code: ReminderDiagnosticCode.unsupportedActions,

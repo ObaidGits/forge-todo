@@ -1,7 +1,8 @@
 /// Composition seams for the app-lock biometric capability (R-SEC-003).
 ///
-/// The app lock itself is the plugin-free [AppLockGate] (exposed via
-/// `appLockGateProvider`). This seam adds the biometric/device-credential
+/// The app lock itself is the plugin-free [AppLockGate] (exposed via the
+/// security-owned `pinAppLockGateProvider`). This seam adds the
+/// biometric/device-credential
 /// capability the gate uses to re-authenticate a locked session. The default is
 /// the safe [UnavailableBiometricAuthenticator] so desktop and the pre-wire app
 /// degrade gracefully; the composition root overrides it with the concrete
@@ -11,7 +12,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/core/security/app_lock.dart';
 import 'package:forge/core/security/biometric_authenticator.dart';
-import 'package:forge/features/home/presentation/inbound_capture_providers.dart';
+import 'package:forge/features/security/presentation/pin_providers.dart';
 
 /// The biometric/device-credential capability behind the app lock. Defaults to
 /// the unavailable authenticator; overridden at the root on mobile.
@@ -58,7 +59,13 @@ final class AppLockController {
 final Provider<AppLockController> appLockControllerProvider =
     Provider<AppLockController>(
       (Ref ref) => AppLockController(
-        gate: ref.watch(appLockGateProvider),
+        // Read the security-owned session gate seam (`pinAppLockGateProvider`)
+        // rather than the home feature's gate provider, so this security
+        // presentation never imports another feature's presentation. The
+        // composition root (`main.dart`) overrides both the home and security
+        // gate seams with the one shared gate instance, so the biometric
+        // controller and the PIN surfaces observe the same session.
+        gate: ref.watch(pinAppLockGateProvider),
         authenticator: ref.watch(biometricAuthenticatorProvider),
       ),
     );

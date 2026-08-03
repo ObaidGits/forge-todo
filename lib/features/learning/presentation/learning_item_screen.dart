@@ -2,27 +2,31 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:forge/core/ui/forge_empty_state.dart';
+import 'package:forge/core/ui/components/section.dart';
+import 'package:forge/core/ui/components/state_view.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/learning/domain/learning_item.dart';
 import 'package:forge/features/learning/domain/learning_item_type.dart';
 import 'package:forge/features/learning/domain/study_session.dart';
 import 'package:forge/features/learning/presentation/learning_providers.dart';
+import 'package:forge/features/learning/presentation/learning_source_open.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 
-/// The detail surface for one item inside a Learning Resource (R-LEARN-001,
-/// R-LEARN-002, R-LEARN-004).
+/// The detail surface for one item inside a Learning Resource, migrated to the
+/// Forge Foundry composed anatomy (`UXR-SCR-006`, `UXR-SCR-001`, `UXR-SCR-009`).
 ///
-/// It renders the item's title, type, and completion status; a mark-complete /
-/// reopen control for eligible leaves reusing the learning command service
-/// (R-LEARN-004); and the study sessions that named this item (R-LEARN-002,
+/// It composes a focus-on-open route heading (`UXR-SCR-001` (a)), the item's
+/// type and completion status as text (never color-only), a mark-complete /
+/// reopen control for eligible leaves that records completion without
+/// auto-completing anything else (R-LEARN-004, `UXR-SCR-006`), an explicit
+/// **Open source** action for the item's stored source (`UXR-SCR-006`), and the
+/// study sessions that named this item in a shared [Section] (R-LEARN-002,
 /// R-LEARN-003). The item and its sessions are resolved from the already-wired
-/// resource detail projection ([learningResourceDetailProvider]) — items are
-/// selected by id from the resource's ordered items, so no additional read is
-/// required. Content is reconstructed from the local generation, so it is
-/// available offline (R-GEN-001).
-final class LearningItemScreen extends ConsumerWidget {
+/// resource detail projection ([learningResourceDetailProvider]); content is
+/// reconstructed from the local generation, so it is available offline
+/// (R-GEN-001).
+final class LearningItemScreen extends ConsumerStatefulWidget {
   const LearningItemScreen({
     required this.resourceId,
     required this.itemId,
@@ -33,10 +37,34 @@ final class LearningItemScreen extends ConsumerWidget {
   final String itemId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LearningItemScreen> createState() => _LearningItemScreenState();
+}
+
+class _LearningItemScreenState extends ConsumerState<LearningItemScreen> {
+  final FocusNode _headingFocus = FocusNode(debugLabel: 'learn-item-heading');
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        // Opening the route moves focus to its heading (`UXR-SCR-001` (a)).
+        _headingFocus.requestFocus();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _headingFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final AppLocalizations l10n = context.l10n;
     final AsyncValue<LearningResourceDetail?> detail = ref.watch(
-      learningResourceDetailProvider(resourceId),
+      learningResourceDetailProvider(widget.resourceId),
     );
 
     ref.listen<LearningFeedback>(learningActionsProvider, (
@@ -52,26 +80,46 @@ final class LearningItemScreen extends ConsumerWidget {
     });
 
     return detail.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (Object error, StackTrace _) =>
-          Center(child: Text(l10n.errorUnexpected)),
+      loading: () => StateView(
+        autofocus: false,
+        state: StateViewState(
+          kind: StateViewKind.loading,
+          title: l10n.navLearningResources,
+          explanation: l10n.navLearningResources,
+        ),
+        intents: const _NoStateIntents(),
+      ),
+      error: (Object error, StackTrace _) => StateView(
+        autofocus: false,
+        state: StateViewState(
+          kind: StateViewKind.error,
+          title: l10n.navLearningResources,
+          explanation: l10n.errorUnexpected,
+        ),
+        intents: const _NoStateIntents(),
+      ),
       data: (LearningResourceDetail? data) {
         final LearningItem? item = _findItem(data);
         if (data == null || item == null) {
-          return ForgeEmptyState(
-            icon: Icons.school_outlined,
-            title: l10n.navLearn,
-            body: l10n.learnItemNotFound,
+          return StateView(
+            autofocus: false,
+            state: StateViewState(
+              kind: StateViewKind.empty,
+              title: l10n.navLearningResources,
+              explanation: l10n.learnItemNotFound,
+            ),
+            intents: const _NoStateIntents(),
           );
         }
         final List<StudySession> sessions = data.sessions
-            .where((StudySession s) => s.itemId == itemId)
+            .where((StudySession s) => s.itemId == widget.itemId)
             .toList(growable: false);
         return _Detail(
-          resourceId: resourceId,
+          resourceId: widget.resourceId,
           resourceTitle: data.resource.title,
           item: item,
           sessions: sessions,
+          headingFocus: _headingFocus,
         );
       },
     );
@@ -82,7 +130,7 @@ final class LearningItemScreen extends ConsumerWidget {
       return null;
     }
     for (final LearningItem item in data.items) {
-      if (item.id == itemId) {
+      if (item.id == widget.itemId) {
         return item;
       }
     }
@@ -96,12 +144,14 @@ final class _Detail extends ConsumerWidget {
     required this.resourceTitle,
     required this.item,
     required this.sessions,
+    required this.headingFocus,
   });
 
   final String resourceId;
   final String resourceTitle;
   final LearningItem item;
   final List<StudySession> sessions;
+  final FocusNode headingFocus;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -130,9 +180,15 @@ final class _Detail extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: ForgeSpacing.xxs),
-                Semantics(
-                  header: true,
-                  child: Text(item.title, style: theme.textTheme.headlineSmall),
+                Focus(
+                  focusNode: headingFocus,
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      item.title,
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: ForgeSpacing.xs),
                 // Type and completion status are text, never colour-only
@@ -158,28 +214,39 @@ final class _Detail extends ConsumerWidget {
                   const SizedBox(height: ForgeSpacing.md),
                   _CompletionButton(resourceId: resourceId, item: item),
                 ],
+                // A stored source URL is opened only by this explicit,
+                // user-initiated action; it is never fetched or auto-opened
+                // (`UXR-SCR-006`).
+                if (item.sourceUri != null) ...<Widget>[
+                  const SizedBox(height: ForgeSpacing.sm),
+                  LearningSourceOpenButton(sourceUri: item.sourceUri),
+                ],
                 const SizedBox(height: ForgeSpacing.lg),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    l10n.learnSessionsLabel,
-                    style: theme.textTheme.titleMedium,
+                Section(
+                  state: SectionViewState(
+                    title: l10n.learnSessionsLabel,
+                    kind: sessions.isEmpty
+                        ? SectionKind.empty
+                        : SectionKind.normal,
+                    count: sessions.isEmpty ? null : sessions.length,
+                    emptyLabel: l10n.learnItemNoSessions,
                   ),
+                  intents: const _NoSectionIntents(),
+                  child: sessions.isEmpty
+                      ? null
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            for (final StudySession session in sessions)
+                              _SessionRow(
+                                key: ValueKey<String>(
+                                  'learn-session-${session.id}',
+                                ),
+                                session: session,
+                              ),
+                          ],
+                        ),
                 ),
-                const SizedBox(height: ForgeSpacing.xs),
-                if (sessions.isEmpty)
-                  Text(
-                    l10n.learnItemNoSessions,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  )
-                else
-                  for (final StudySession session in sessions)
-                    _SessionRow(
-                      key: ValueKey<String>('learn-session-${session.id}'),
-                      session: session,
-                    ),
               ],
             ),
           ),
@@ -273,6 +340,31 @@ final class _SessionRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A [SectionIntents] for a static (non-collapsible, non-actionable) section.
+final class _NoSectionIntents implements SectionIntents {
+  const _NoSectionIntents();
+
+  @override
+  void actionInvoked() {}
+
+  @override
+  void collapseToggled() {}
+
+  @override
+  void retryRequested() {}
+}
+
+/// A [StateViewIntents] for states that expose no action.
+final class _NoStateIntents implements StateViewIntents {
+  const _NoStateIntents();
+
+  @override
+  void primaryActionInvoked() {}
+
+  @override
+  void secondaryActionInvoked() {}
 }
 
 String _formatDuration(int totalSec) {

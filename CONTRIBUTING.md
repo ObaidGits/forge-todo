@@ -1,6 +1,6 @@
 # Contributing to Forge
 
-Forge accepts focused changes that preserve its local-first, accessible, privacy-preserving architecture. The authoritative implementation contract is `.kiro/specs/forge/README.md`; historical specs are not implementation authority.
+Forge accepts focused changes that preserve its local-first, accessible, privacy-preserving architecture. The authoritative implementation contract is the product specification, which is maintained alongside the source but not distributed with it; historical specs are not implementation authority. Where a document below cites a normative section of the specification, the citation identifies the section, not a path in this repository — open an issue if you need the relevant excerpt to review a change.
 
 ## Set up
 

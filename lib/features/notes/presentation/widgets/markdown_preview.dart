@@ -187,10 +187,10 @@ final class _MarkdownBlockView extends StatelessWidget {
         return _CodeBlock(code: code);
       case MarkdownBlockQuote(children: final children):
         return Container(
-          padding: const EdgeInsets.only(left: ForgeSpacing.sm),
+          padding: const EdgeInsetsDirectional.only(start: ForgeSpacing.sm),
           decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(
+            border: BorderDirectional(
+              start: BorderSide(
                 color: theme.colorScheme.outlineVariant,
                 width: 3,
               ),
@@ -250,7 +250,10 @@ final class _MarkdownBlockView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.only(right: ForgeSpacing.xs, top: 2),
+            padding: const EdgeInsetsDirectional.only(
+              end: ForgeSpacing.xs,
+              top: 2,
+            ),
             child: marker,
           ),
           Expanded(

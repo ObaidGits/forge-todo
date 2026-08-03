@@ -20,8 +20,11 @@ void main() {
     WidgetTester tester,
   ) async {
     await harness.pumpApp(tester);
+    // Neutral and factual, never a failure framing (R-HABIT-006), while still
+    // naming what the surface is for (`E3`).
+    expect(find.text('No habits due today'), findsOneWidget);
     expect(
-      find.textContaining('No habits scheduled for today'),
+      find.textContaining('Habits are the work you repeat'),
       findsOneWidget,
     );
   });

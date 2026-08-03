@@ -12,6 +12,18 @@
 /// primitive so the contract is dependency-free and deterministically testable;
 /// the concrete platform build (task 11.2) may substitute a
 /// stronger [WidgetIntentSigner] behind the same port.
+///
+/// ## The tag is a wire format shared with native code
+///
+/// The native widget containers sign taps with the Kotlin and Swift mirrors of
+/// this class, and *this* class is the verifier — so the rendered tag is a wire
+/// format, and a rendering difference is indistinguishable from a forgery. The
+/// agreed encoding is **4 lanes x 16 lowercase hex characters, unsigned, no
+/// separator: exactly [KeyedHashWidgetIntentSigner.tagLength] characters**.
+/// `_hex64` documents why that needs stating explicitly. Known-answer vectors in
+/// `test/fixtures/widgets/widget_intent_signer_vectors.json` pin the agreement,
+/// and `tool/widgets/check_signer_vectors.py` proves the native copies match
+/// them without needing a device.
 library;
 
 import 'dart:convert';
@@ -43,7 +55,13 @@ final class KeyedHashWidgetIntentSigner implements WidgetIntentSigner {
     0xff51afd7ed558ccd,
   ];
   static const int _fnvPrime = 0x100000001b3;
-  static const int _mask = 0xffffffffffffffff;
+
+  /// Hex characters per lane, and therefore the length of one lane's rendering.
+  /// Four lanes give a [tagLength]-character tag.
+  static const int _hexPerLane = 16;
+
+  /// The exact length of a well-formed tag: 4 lanes x 16 lowercase hex chars.
+  static const int tagLength = 4 * _hexPerLane;
 
   @override
   String sign(String canonicalPayload) {
@@ -56,7 +74,7 @@ final class KeyedHashWidgetIntentSigner implements WidgetIntentSigner {
     for (final int seed in _laneSeeds) {
       final int inner = _hash(seed, <int>[...ipad, ...message]);
       final int outer = _hash(seed, <int>[...opad, ..._toBytes(inner)]);
-      tag.write(outer.toRadixString(16).padLeft(16, '0'));
+      tag.write(_hex64(outer));
     }
     return tag.toString();
   }
@@ -66,12 +84,40 @@ final class KeyedHashWidgetIntentSigner implements WidgetIntentSigner {
       _constantTimeEquals(sign(canonicalPayload), token);
 
   static int _hash(int seed, List<int> bytes) {
-    int hash = seed & _mask;
+    int hash = seed;
     for (final int b in bytes) {
-      hash = (hash ^ b) & _mask;
-      hash = (hash * _fnvPrime) & _mask;
+      hash = hash ^ b;
+      // Dart VM `int` is 64-bit two's complement and multiplication wraps mod
+      // 2^64, which is exactly the lane arithmetic this construction wants. A
+      // `& 0xffffffffffffffff` here would be a no-op — that literal IS -1 as a
+      // signed 64-bit int — so it is deliberately absent rather than present
+      // and misleading.
+      hash = hash * _fnvPrime;
     }
     return hash;
+  }
+
+  /// Renders one lane as fixed-width, unsigned, lowercase 64-bit hex.
+  ///
+  /// This is load-bearing for cross-platform agreement, not cosmetics. A lane
+  /// hash lands negative about half the time, and `int.toRadixString(16)` on a
+  /// negative Dart int emits a **signed** form — `-1616e623805a029e`, 17
+  /// characters, which `padLeft(16, '0')` cannot repair. The Kotlin and Swift
+  /// signers accumulate into an unsigned 64-bit type and render
+  /// `ULong.toString(16).padStart(16, '0')`, so they emit `e9e919dc7fa5fd62`
+  /// for the same bits. The two therefore disagreed on any tag containing a
+  /// negative lane, and every natively signed widget tap that hit one was
+  /// rejected by the verifier as a forgery.
+  ///
+  /// Splitting into two unsigned 32-bit halves reproduces the unsigned
+  /// rendering exactly: `>>>` is a logical shift, so the high half carries the
+  /// top 32 bits of the bit pattern with no sign extension, and masking yields
+  /// the low half. The underlying bits were always correct — only this
+  /// rendering was wrong.
+  static String _hex64(int value) {
+    final String high = (value >>> 32).toRadixString(16).padLeft(8, '0');
+    final String low = (value & 0xffffffff).toRadixString(16).padLeft(8, '0');
+    return '$high$low';
   }
 
   static List<int> _toBytes(int value) => <int>[

@@ -72,9 +72,10 @@ Type=Application
 Name=Forge
 GenericName=Personal Productivity
 Comment=Forge — Build Better Every Day.
-Exec=${APP_NAME}
+Exec=${APP_NAME} %u
 Icon=${APP_NAME}
 Categories=Utility;Office;
+MimeType=x-scheme-handler/forge;
 Terminal=false
 StartupNotify=true
 EOF

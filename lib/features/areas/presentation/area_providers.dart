@@ -1,6 +1,5 @@
-import 'dart:math';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forge/app/composition/life_area_seams.dart';
 import 'package:forge/app/infrastructure/database/command/command_write.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/result.dart';
@@ -8,36 +7,18 @@ import 'package:forge/features/areas/application/life_area_command_service.dart'
 import 'package:forge/features/areas/application/life_area_commands.dart';
 import 'package:forge/features/areas/application/life_area_query_service.dart';
 
+export 'package:forge/app/composition/life_area_seams.dart';
+
 // ---------------------------------------------------------------------------
-// Composition seams. Defaults keep the running app safe and honest before the
-// encrypted runtime is wired; the composition root and tests override them. The
-// areas feature owns its own seams so it never imports another feature's
-// presentation or infrastructure (design.md §4).
+// Composition seams now live in `lib/app/composition/life_area_seams.dart` and
+// are re-exported here so existing callers inside this feature are unchanged.
+//
+// They moved because more than one feature reads them — onboarding must confirm
+// the default Life Areas were seeded — and a cross-feature import may only target
+// another feature's `application/` layer or its typed domain events. These are
+// Riverpod providers, so they cannot move into `application/`; `lib/app/` is the
+// composition layer that every feature may legally depend on.
 // ---------------------------------------------------------------------------
-
-/// The active local profile, or null when no generation is open yet.
-final Provider<ProfileId?> areasProfileProvider = Provider<ProfileId?>(
-  (Ref ref) => null,
-);
-
-/// The areas feature's exported read contract. Null until wired.
-final Provider<LifeAreaQueryService?> lifeAreaQueryServiceProvider =
-    Provider<LifeAreaQueryService?>((Ref ref) => null);
-
-/// The durable Life Area command contract. Null until wired.
-final Provider<LifeAreaCommandService?> lifeAreaCommandServiceProvider =
-    Provider<LifeAreaCommandService?>((Ref ref) => null);
-
-/// Produces a fresh unique [CommandId] per durable command (R-GEN-005).
-final Provider<CommandId Function()> areasCommandIdFactoryProvider =
-    Provider<CommandId Function()>((Ref ref) => _defaultCommandId);
-
-/// Whether the areas read stack is wired at all (used for the
-/// empty/unavailable distinction in the UI).
-final Provider<bool> areasConfiguredProvider = Provider<bool>((Ref ref) {
-  return ref.watch(areasProfileProvider) != null &&
-      ref.watch(lifeAreaQueryServiceProvider) != null;
-});
 
 // ---------------------------------------------------------------------------
 // Life Area list (R-GEN-002).
@@ -203,11 +184,3 @@ areaActionsProvider = NotifierProvider<AreaActionsController, AreaFeedback>(
 // ---------------------------------------------------------------------------
 // Helpers.
 // ---------------------------------------------------------------------------
-
-final Random _random = Random();
-
-CommandId _defaultCommandId() {
-  final int micros = DateTime.now().toUtc().microsecondsSinceEpoch;
-  final String salt = _random.nextInt(1 << 32).toRadixString(16);
-  return CommandId('cmd-$micros-$salt');
-}

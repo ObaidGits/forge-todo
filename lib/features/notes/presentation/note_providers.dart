@@ -8,6 +8,7 @@ import 'package:forge/app/routing/uri_policy.dart';
 import 'package:forge/core/domain/clock.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/result.dart';
+import 'package:forge/core/ui/feedback_timing_constants.dart';
 import 'package:forge/features/notes/application/note_command_service.dart';
 import 'package:forge/features/notes/application/note_commands.dart';
 import 'package:forge/features/notes/application/note_draft_journal.dart';
@@ -69,9 +70,12 @@ final Provider<Future<bool> Function(Uri uri)> notesLinkLauncherProvider =
     );
 
 /// The debounce window before an idle edit flushes to the draft journal
-/// (R-NOTE-005). Overridable so tests can pump deterministically.
+/// (R-NOTE-005). The interval is a domain/business-timing value shared with the
+/// Tranche A save/sync hierarchy (`UXR-FBK-001`), so it lives in
+/// [kAutosaveDebounce] rather than as an inline literal (`UXR-TKN-001`).
+/// Overridable so tests can pump deterministically.
 final Provider<Duration> notesAutosaveDebounceProvider = Provider<Duration>(
-  (Ref ref) => const Duration(milliseconds: 800),
+  (Ref ref) => kAutosaveDebounce,
 );
 
 /// A selectable Life Area for the new-note flow. Names are decorative; the id

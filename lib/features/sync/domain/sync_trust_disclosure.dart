@@ -35,11 +35,57 @@ enum SyncTrustFact {
   rowLevelSecurity('row-level-security'),
 
   /// No service-role secret ships in the client.
-  noServiceRoleSecretInClient('no-service-role-secret-in-client');
+  noServiceRoleSecretInClient('no-service-role-secret-in-client'),
+
+  // --- Facts specific to the sealed-content trust model (R-SYNC-007) -------
+
+  /// Content field values are sealed on the device before upload.
+  contentSealedOnDevice('content-sealed-on-device'),
+
+  /// The content key never leaves the device unwrapped.
+  contentKeyNeverLeavesDevice('content-key-never-leaves-device'),
+
+  /// The operator cannot read sealed content values.
+  operatorCannotReadContent('operator-cannot-read-content'),
+
+  /// The operator can still see structural metadata: ids, timestamps, which
+  /// field names changed, and sizes.
+  ///
+  /// Mandatory in the sealed model. Sealing content without saying what remains
+  /// visible would overstate the protection, which is the same dishonesty the
+  /// TLS-only disclosure exists to prevent — just pointing the other way.
+  operatorSeesMetadata('operator-sees-metadata'),
+
+  /// Losing every unwrap path makes the server's copy unreadable; local data is
+  /// unaffected.
+  keyLossAffectsServerCopyOnly('key-loss-affects-server-copy-only'),
+
+  /// A recovery code is issued once and must be stored by the user.
+  recoveryCodeIssuedOnce('recovery-code-issued-once');
 
   const SyncTrustFact(this.code);
 
   /// Stable machine-readable identifier for the fact.
+  final String code;
+}
+
+/// Which trust model a disclosure describes.
+///
+/// The two models make **contradictory** claims — one states the operator can
+/// read content, the other that it cannot — so they cannot share one fact list.
+/// Making the model explicit means [SyncTrustDisclosure.isComplete] can require
+/// the right honesty facts for the model actually in force, instead of a single
+/// global set that would be wrong for one of them.
+enum SyncTrustModel {
+  /// Transport encryption only: the operator can read synced content.
+  tlsOnly('tls-only'),
+
+  /// Content field values are sealed on the device before upload; structural
+  /// metadata remains visible to the operator.
+  sealedContent('sealed-content');
+
+  const SyncTrustModel(this.code);
+
   final String code;
 }
 
@@ -54,7 +100,11 @@ final class SyncTrustDisclosure {
     required this.summary,
     required this.facts,
     required this.factCopy,
+    this.model = SyncTrustModel.tlsOnly,
   });
+
+  /// Which trust model this disclosure describes.
+  final SyncTrustModel model;
 
   /// The current disclosure. Bumping [version] invalidates prior
   /// acknowledgements so a materially changed trust model must be re-shown.
@@ -106,13 +156,127 @@ final class SyncTrustDisclosure {
 
   final Map<SyncTrustFact, String> factCopy;
 
+  /// The sealed-content disclosure, presented instead of [current] when the
+  /// account seals content before upload (R-SYNC-007).
+  ///
+  /// It is a **separate version** rather than an edit of [current] because the two
+  /// make contradictory claims: an acknowledgement of "the operator can read your
+  /// content" must not silently carry over to a model where it cannot, and vice
+  /// versa. A user switching models therefore re-acknowledges, which is correct —
+  /// the obligations differ, and only this model asks the user to keep a recovery
+  /// code.
+  static const SyncTrustDisclosure sealedContent = SyncTrustDisclosure._(
+    version: 2,
+    model: SyncTrustModel.sealedContent,
+    title: 'How Forge sync protects your data',
+    summary:
+        'Sync is optional. Forge works fully offline without it. With content '
+        'encryption on, your content is sealed on this device before it is '
+        'uploaded — here is exactly what that protects, and what it does not.',
+    facts: <SyncTrustFact>[
+      SyncTrustFact.tlsInTransit,
+      SyncTrustFact.contentSealedOnDevice,
+      SyncTrustFact.contentKeyNeverLeavesDevice,
+      SyncTrustFact.operatorCannotReadContent,
+      SyncTrustFact.operatorSeesMetadata,
+      SyncTrustFact.recoveryCodeIssuedOnce,
+      SyncTrustFact.keyLossAffectsServerCopyOnly,
+      SyncTrustFact.rowLevelSecurity,
+      SyncTrustFact.noServiceRoleSecretInClient,
+    ],
+    factCopy: <SyncTrustFact, String>{
+      SyncTrustFact.tlsInTransit:
+          'Your data is encrypted in transit with TLS between this device and '
+          'the backend.',
+      SyncTrustFact.contentSealedOnDevice:
+          'Your content — titles, notes, descriptions and measurements — is '
+          'encrypted on this device before it is uploaded.',
+      SyncTrustFact.contentKeyNeverLeavesDevice:
+          'The key that unlocks your content never leaves your devices '
+          'unencrypted. The backend only ever stores it wrapped by your '
+          'passphrase or recovery code.',
+      SyncTrustFact.operatorCannotReadContent:
+          'An operator of the backend cannot read your content, even with full '
+          'database access.',
+      SyncTrustFact.operatorSeesMetadata:
+          'An operator CAN still see structure: which items exist, when they '
+          'changed, which fields changed, and how large they are. Content '
+          'encryption hides what your data says, not that it exists.',
+      SyncTrustFact.recoveryCodeIssuedOnce:
+          'You get a recovery code once. Store it somewhere safe — it is the '
+          'only way back in if you forget your passphrase.',
+      SyncTrustFact.keyLossAffectsServerCopyOnly:
+          'If you lose both your passphrase and your recovery code, the data on '
+          'this device is still fine — it is protected by a separate key. You '
+          'would re-upload from this device, and only data that reached the '
+          'backend from a device you no longer have would be lost.',
+      SyncTrustFact.rowLevelSecurity:
+          'Row-level security restricts every synced row to your account so '
+          'other users cannot read it.',
+      SyncTrustFact.noServiceRoleSecretInClient:
+          'Forge never ships a service-role secret in the app; the client can '
+          'only act as your authenticated account.',
+    },
+  );
+
   /// The mandatory honesty facts every disclosure must present (R-SYNC-007,
   /// NFR-SEC-002). A disclosure omitting any of these is invalid.
+  ///
+  /// This is the TLS-only set; [mandatoryFactsFor] selects per model, and
+  /// [requiredFacts] is what [isComplete] actually checks.
   static const List<SyncTrustFact> mandatoryFacts = <SyncTrustFact>[
     SyncTrustFact.tlsInTransit,
     SyncTrustFact.notEndToEndEncrypted,
     SyncTrustFact.operatorCanReadContent,
   ];
+
+  /// The mandatory honesty facts for the sealed-content model.
+  ///
+  /// [SyncTrustFact.operatorSeesMetadata] is mandatory here on purpose. A
+  /// disclosure that claims content is unreadable without admitting the operator
+  /// still sees ids, timestamps, field names and sizes would overstate the
+  /// protection — the same failure the TLS-only disclosure guards against, in the
+  /// opposite direction.
+  static const List<SyncTrustFact> mandatorySealedContentFacts =
+      <SyncTrustFact>[
+        SyncTrustFact.tlsInTransit,
+        SyncTrustFact.contentSealedOnDevice,
+        SyncTrustFact.operatorCannotReadContent,
+        SyncTrustFact.operatorSeesMetadata,
+        SyncTrustFact.recoveryCodeIssuedOnce,
+      ];
+
+  /// The mandatory facts for [model].
+  static List<SyncTrustFact> mandatoryFactsFor(SyncTrustModel model) =>
+      switch (model) {
+        SyncTrustModel.tlsOnly => mandatoryFacts,
+        SyncTrustModel.sealedContent => mandatorySealedContentFacts,
+      };
+
+  /// The canonical disclosure for [model].
+  static SyncTrustDisclosure forModel(SyncTrustModel model) => switch (model) {
+    SyncTrustModel.tlsOnly => current,
+    SyncTrustModel.sealedContent => sealedContent,
+  };
+
+  /// The mandatory facts this disclosure must present, given its [model].
+  List<SyncTrustFact> get requiredFacts => mandatoryFactsFor(model);
+
+  /// Facts a disclosure must NEVER present, because they contradict its model.
+  ///
+  /// Without this, a sealed-content disclosure could pass [isComplete] while also
+  /// carrying "the operator can read your content" — technically complete, and
+  /// flatly self-contradictory.
+  List<SyncTrustFact> get contradictoryFacts => switch (model) {
+    SyncTrustModel.tlsOnly => const <SyncTrustFact>[
+      SyncTrustFact.operatorCannotReadContent,
+      SyncTrustFact.contentSealedOnDevice,
+    ],
+    SyncTrustModel.sealedContent => const <SyncTrustFact>[
+      SyncTrustFact.notEndToEndEncrypted,
+      SyncTrustFact.operatorCanReadContent,
+    ],
+  };
 
   /// Whether this disclosure presents [fact].
   bool discloses(SyncTrustFact fact) => facts.contains(fact);
@@ -126,11 +290,13 @@ final class SyncTrustDisclosure {
     return copy;
   }
 
-  /// True when the disclosure presents every mandatory honesty fact and copy
-  /// exists for each presented fact. A disclosure that is not complete must
-  /// never be used to gate linking.
+  /// True when the disclosure presents every mandatory honesty fact for its
+  /// model, presents no fact contradicting that model, and has copy for every
+  /// fact it presents. A disclosure that is not complete must never be used to
+  /// gate linking.
   bool get isComplete =>
-      mandatoryFacts.every(discloses) &&
+      requiredFacts.every(discloses) &&
+      !contradictoryFacts.any(discloses) &&
       facts.every((SyncTrustFact fact) => factCopy.containsKey(fact));
 
   /// Produces an acknowledgement bound to this disclosure's [version]. The

@@ -7,6 +7,8 @@ import 'package:forge/core/domain/clock.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/local_date.dart';
 import 'package:forge/core/domain/result.dart';
+import 'package:forge/features/fitness/application/fitness_activity_contract.dart';
+import 'package:forge/features/focus/application/focus_activity_contract.dart';
 import 'package:forge/features/focus/application/focus_command_service.dart';
 import 'package:forge/features/focus/application/focus_commands.dart';
 import 'package:forge/features/focus/application/focus_today_contract.dart';
@@ -18,6 +20,7 @@ import 'package:forge/features/home/application/home_layout_store.dart';
 import 'package:forge/features/home/application/home_query_service.dart';
 import 'package:forge/features/home/domain/home_layout.dart';
 import 'package:forge/features/home/domain/home_section.dart';
+import 'package:forge/features/learning/application/learning_activity_contract.dart';
 import 'package:forge/features/learning/application/learning_resume_contract.dart';
 import 'package:forge/features/tasks/application/task_command_service.dart';
 import 'package:forge/features/tasks/application/task_commands.dart';
@@ -75,6 +78,23 @@ final Provider<HabitCommandService?> homeHabitCommandServiceProvider =
 final Provider<FocusTodayContract?> homeFocusContractProvider =
     Provider<FocusTodayContract?>((Ref ref) => null);
 
+/// The learning feature's exported per-day study-activity contract, used for the
+/// Study dimension's cooling-down reading and the heat streak strip
+/// (R-HOME-001). Null until the learning stack is wired.
+final Provider<LearningActivityContract?> homeLearningActivityProvider =
+    Provider<LearningActivityContract?>((Ref ref) => null);
+
+/// The focus feature's exported per-day activity contract, whose logged sessions
+/// contribute to the heat streak strip (R-HOME-001). Null until wired.
+final Provider<FocusActivityContract?> homeFocusActivityProvider =
+    Provider<FocusActivityContract?>((Ref ref) => null);
+
+/// The fitness feature's exported per-day activity contract, used for the
+/// Fitness dimension's cooling-down reading and the heat streak strip
+/// (R-HOME-001, R-FIT-001). Null until the fitness stack is wired.
+final Provider<FitnessActivityContract?> homeFitnessActivityProvider =
+    Provider<FitnessActivityContract?>((Ref ref) => null);
+
 /// The focus feature's durable command contract used to start a focus session
 /// without leaving Today (R-HOME-003). Null until wired.
 final Provider<FocusCommandService?> homeFocusCommandServiceProvider =
@@ -106,6 +126,9 @@ final Provider<HomeQueryService?> homeQueryServiceProvider =
         learning: ref.watch(learningResumeContractProvider),
         habits: ref.watch(homeHabitQueryServiceProvider),
         focus: ref.watch(homeFocusContractProvider),
+        learningActivity: ref.watch(homeLearningActivityProvider),
+        focusActivity: ref.watch(homeFocusActivityProvider),
+        fitnessActivity: ref.watch(homeFitnessActivityProvider),
       );
     });
 
@@ -168,6 +191,13 @@ final class HomeController extends AsyncNotifier<HomeState> {
 
   Future<void> moveSectionDown(HomeSectionKind kind) =>
       _updateLayout((HomeLayout l) => l.moveDown(kind));
+
+  /// Moves [kind] to just before [target] (drag reorder in the dedicated
+  /// reorder mode, `UXR-TDY-004`). A no-op when either is missing.
+  Future<void> moveSectionBefore(
+    HomeSectionKind kind,
+    HomeSectionKind target,
+  ) => _updateLayout((HomeLayout l) => l.moveBefore(kind, target));
 
   Future<void> hideSection(HomeSectionKind kind) =>
       _updateLayout((HomeLayout l) => l.hide(kind));

@@ -28,6 +28,11 @@ enum HomeSectionKind {
   /// Compact progress rings derived from the user's own records.
   progress('progress'),
 
+  /// Daily Summary / end-of-day reflection branch (R-HOME-004, `UXR-TDY-002`).
+  /// Rendered late in the planning day; a calm recap of the day derived from
+  /// the same local content, never a new stored metric or opaque score.
+  dailySummary('daily_summary'),
+
   /// Completed-today tasks, hidden behind a count after a short celebration.
   completed('completed');
 

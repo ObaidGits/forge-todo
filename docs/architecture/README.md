@@ -1,6 +1,6 @@
 # Architecture contract
 
-Forge is a feature-first Flutter modular monolith using pragmatic Clean Architecture. The normative design is `.kiro/specs/forge/design.md`; data ownership and protocols are in `.kiro/specs/forge/data-model.md`.
+Forge is a feature-first Flutter modular monolith using pragmatic Clean Architecture. The normative design, and the data-ownership and protocol definitions, live in the product specification, which is maintained outside this repository.
 
 Dependencies point inward: presentation invokes application contracts, application coordinates domain policy and ports, and infrastructure implements ports. Cross-feature access targets exported application contracts or typed domain events, never another feature's DAO or infrastructure. Core domain code has no Flutter, persistence, network, or plugin dependencies.
 

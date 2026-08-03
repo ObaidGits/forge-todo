@@ -168,6 +168,61 @@ final class TaskReadRepository implements TaskRepository {
   }
 
   @override
+  Future<List<int>> completionInstants(
+    ProfileId profileId, {
+    required int fromUtcMicros,
+    required int toUtcMicros,
+    LifeAreaId? lifeAreaId,
+  }) async {
+    // One query for the whole window: only the completion instant is read, so
+    // a 30-day activity projection never loads whole task aggregates.
+    final List<QueryRow> rows = await _db
+        .customSelect(
+          'SELECT completed_at_utc FROM tasks '
+          "WHERE profile_id = ? AND status = 'completed' "
+          'AND deleted_at_utc IS NULL '
+          'AND completed_at_utc IS NOT NULL '
+          'AND completed_at_utc >= ? AND completed_at_utc < ? '
+          '${lifeAreaId == null ? '' : 'AND life_area_id = ? '}'
+          'ORDER BY completed_at_utc ASC',
+          variables: <Variable<Object>>[
+            Variable<String>(profileId.value),
+            Variable<int>(fromUtcMicros),
+            Variable<int>(toUtcMicros),
+            if (lifeAreaId != null) Variable<String>(lifeAreaId.value),
+          ],
+        )
+        .get();
+    return rows
+        .map((QueryRow r) => r.data['completed_at_utc'] as int)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<int?> lastCompletionInstantBefore(
+    ProfileId profileId, {
+    required int beforeUtcMicros,
+    LifeAreaId? lifeAreaId,
+  }) async {
+    final List<QueryRow> rows = await _db
+        .customSelect(
+          'SELECT MAX(completed_at_utc) AS last_at FROM tasks '
+          "WHERE profile_id = ? AND status = 'completed' "
+          'AND deleted_at_utc IS NULL '
+          'AND completed_at_utc IS NOT NULL '
+          'AND completed_at_utc < ? '
+          '${lifeAreaId == null ? '' : 'AND life_area_id = ? '}',
+          variables: <Variable<Object>>[
+            Variable<String>(profileId.value),
+            Variable<int>(beforeUtcMicros),
+            if (lifeAreaId != null) Variable<String>(lifeAreaId.value),
+          ],
+        )
+        .get();
+    return rows.single.data['last_at'] as int?;
+  }
+
+  @override
   Future<List<String>> ancestorChain(ProfileId profileId, TaskId taskId) async {
     final List<QueryRow> rows = await _db
         .customSelect(

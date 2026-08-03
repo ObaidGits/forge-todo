@@ -33,6 +33,7 @@ final class SchedulerCapability {
     required this.actionsSupported,
     this.pendingQuota,
     this.evidenceId,
+    this.inAppOnly = false,
   });
 
   /// A fully-capable scheduler with granted permission, used as a test/default
@@ -62,6 +63,15 @@ final class SchedulerCapability {
 
   /// The capability-matrix evidence id backing this observation, if any.
   final String? evidenceId;
+
+  /// True on platforms that have no OS-notification transport and instead
+  /// surface due reminders in an in-app list (Windows; design §17,
+  /// R-NOTIFY-003). When set, reconciliation still resolves and records
+  /// reminder state in the encrypted store, but the honest
+  /// `osNotificationsUnavailable` diagnostic is surfaced and OS-only
+  /// degradations (exact alarms, interactive actions) are not reported because
+  /// they do not apply.
+  final bool inAppOnly;
 
   bool get canSchedule => available && permission.isGranted;
 }

@@ -9,8 +9,11 @@ import 'package:forge/core/domain/result.dart';
 import 'package:forge/features/planner/application/planner_command_service.dart';
 import 'package:forge/features/planner/application/planner_commands.dart';
 import 'package:forge/features/planner/domain/planner_repository.dart';
+import 'package:forge/features/planner/domain/planning_entry.dart';
+import 'package:forge/features/planner/domain/planning_entry_role.dart';
 import 'package:forge/features/planner/domain/planning_period.dart';
 import 'package:forge/features/planner/domain/planning_period_kind.dart';
+import 'package:forge/features/planner/domain/planning_reference_type.dart';
 
 // ---------------------------------------------------------------------------
 // Composition seams. Defaults keep the running app honest before the encrypted
@@ -56,6 +59,37 @@ final Provider<CommandId Function()> plannerCommandIdFactoryProvider =
 final Provider<String> plannerCurrentDayProvider = Provider<String>((Ref ref) {
   final DateTime now = ref.watch(plannerClockProvider).utcNow();
   return LocalDate(now.year, now.month, now.day).iso;
+});
+
+/// Session-local date-navigation state for the Planner tab: the ISO
+/// `YYYY-MM-DD` day the user has navigated to, or null to follow the current
+/// planning day (R-PLAN-005). It is presentation-only — no record is mutated by
+/// moving between days.
+final class PlannerSelectedDayController extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  /// Selects [day] (an ISO `YYYY-MM-DD` key), or clears the selection when null
+  /// so the tab follows the current planning day again.
+  void select(String? day) => state = day;
+}
+
+/// The date-navigation override for the Planner tab, or null to follow the
+/// current planning day (R-PLAN-005). Moving between days changes this session-
+/// local selection only.
+final NotifierProvider<PlannerSelectedDayController, String?>
+plannerSelectedDayProvider =
+    NotifierProvider<PlannerSelectedDayController, String?>(
+      PlannerSelectedDayController.new,
+    );
+
+/// The ISO `YYYY-MM-DD` planning day the Planner tab is currently showing: the
+/// user's date-navigation selection when set, otherwise the current planning
+/// day. This is the single source of truth the daily record and agenda read, so
+/// date navigation moves both together (R-PLAN-005).
+final Provider<String> plannerActiveDayProvider = Provider<String>((Ref ref) {
+  return ref.watch(plannerSelectedDayProvider) ??
+      ref.watch(plannerCurrentDayProvider);
 });
 
 /// Whether the planner read + write stack is wired at all (drives the calm
@@ -114,7 +148,7 @@ final class PlannerDailyController extends AsyncNotifier<PlannerDailyView?> {
     if (profile == null || repo == null || area == null) {
       return null;
     }
-    final String periodKey = ref.watch(plannerCurrentDayProvider);
+    final String periodKey = ref.watch(plannerActiveDayProvider);
     final PlanningPeriod? record = await repo.findByKey(
       profile,
       lifeAreaId: area,
@@ -136,6 +170,129 @@ plannerDailyProvider =
     AsyncNotifierProvider<PlannerDailyController, PlannerDailyView?>(
       PlannerDailyController.new,
     );
+
+// ---------------------------------------------------------------------------
+// Agenda (linked work) for the active day (R-PLAN-002, R-PLAN-005).
+// ---------------------------------------------------------------------------
+
+/// A single agenda item: an immutable projection of a [PlanningEntry] reference
+/// the active day's record links to (R-PLAN-002). It carries the reference kind
+/// and opaque entity id — the planner presentation references work rather than
+/// cloning it and never resolves another feature's title across the boundary.
+final class PlannerAgendaItem {
+  const PlannerAgendaItem({required this.entry});
+
+  final PlanningEntry entry;
+
+  String get entryId => entry.id;
+  PlanningReferenceType get referenceType => entry.referenceType;
+  String get entityId => entry.entityId;
+
+  /// Whether this item was carried forward from an earlier period, so the UI
+  /// can label the carried subset without double-counting it (R-PLAN-003).
+  bool get isCarried => entry.role == PlanningEntryRole.carry;
+}
+
+/// The active day's agenda: the ordered references its record links to, or an
+/// empty list when the day has no record yet. Agenda-first presentation reads
+/// this on every shell class (R-PLAN-005). Auto-disposes with the route.
+final plannerAgendaProvider =
+    FutureProvider.autoDispose<List<PlannerAgendaItem>>((Ref ref) async {
+      final ProfileId? profile = ref.watch(plannerProfileProvider);
+      final PlannerRepository? repo = ref.watch(plannerRepositoryProvider);
+      if (profile == null || repo == null) {
+        return const <PlannerAgendaItem>[];
+      }
+      // Reads the active day's record so the agenda tracks date navigation.
+      final PlannerDailyView? view = await ref.watch(
+        plannerDailyProvider.future,
+      );
+      final PlanningPeriod? record = view?.record;
+      if (record == null) {
+        return const <PlannerAgendaItem>[];
+      }
+      final List<PlanningEntry> entries = await repo.entriesOf(
+        profile,
+        record.id,
+      );
+      return entries
+          .map((PlanningEntry e) => PlannerAgendaItem(entry: e))
+          .toList(growable: false);
+    });
+
+// ---------------------------------------------------------------------------
+// Carry-forward preview (R-PLAN-003).
+// ---------------------------------------------------------------------------
+
+/// The carry-forward preview for the active day: the previous day's incomplete
+/// references eligible to carry forward, and the source/target keys needed to
+/// apply the carry. Carry-forward records the carry relation and never alters
+/// task due dates (R-PLAN-003), so this preview is purely a selection surface.
+final class PlannerCarryForwardPreview {
+  const PlannerCarryForwardPreview({
+    required this.sourceDay,
+    required this.sourcePeriodId,
+    required this.candidates,
+  });
+
+  /// The empty preview shown when there is no previous-day record or the
+  /// planner stack is not wired: nothing is eligible to carry forward.
+  const PlannerCarryForwardPreview.empty({required this.sourceDay})
+    : sourcePeriodId = null,
+      candidates = const <CarryForwardCandidate>[];
+
+  /// The ISO `YYYY-MM-DD` day the candidates come from (the day before the
+  /// active day).
+  final String sourceDay;
+
+  /// The source record's opaque id, or null when the previous day has no
+  /// record.
+  final PlanningPeriodId? sourcePeriodId;
+
+  /// The previous day's incomplete references eligible to carry forward.
+  final List<CarryForwardCandidate> candidates;
+
+  bool get hasCandidates => sourcePeriodId != null && candidates.isNotEmpty;
+}
+
+/// Previews the incomplete references from the day before the active day. The
+/// planner presentation cannot determine another feature's completion across
+/// the boundary, so it treats every planned/carried reference in the source day
+/// as an eligible incomplete candidate (`completeEntityIds` empty); the user
+/// selects the subset to carry. Auto-disposes with the preview surface.
+final plannerCarryForwardPreviewProvider =
+    FutureProvider.autoDispose<PlannerCarryForwardPreview>((Ref ref) async {
+      final String activeDay = ref.watch(plannerActiveDayProvider);
+      final String sourceDay = LocalDate.parse(activeDay).addDays(-1).iso;
+
+      final ProfileId? profile = ref.watch(plannerProfileProvider);
+      final PlannerRepository? repo = ref.watch(plannerRepositoryProvider);
+      final LifeAreaId? area = ref.watch(plannerDefaultAreaProvider);
+      if (profile == null || repo == null || area == null) {
+        return PlannerCarryForwardPreview.empty(sourceDay: sourceDay);
+      }
+
+      final PlanningPeriod? source = await repo.findByKey(
+        profile,
+        lifeAreaId: area,
+        kind: PlanningPeriodKind.day,
+        periodKey: sourceDay,
+      );
+      if (source == null) {
+        return PlannerCarryForwardPreview.empty(sourceDay: sourceDay);
+      }
+      final List<CarryForwardCandidate> candidates = await repo
+          .previewCarryForward(
+            profile,
+            source.id,
+            completeEntityIds: const <String>{},
+          );
+      return PlannerCarryForwardPreview(
+        sourceDay: sourceDay,
+        sourcePeriodId: source.id,
+        candidates: candidates,
+      );
+    });
 
 // ---------------------------------------------------------------------------
 // Single planning-record deep link (R-PLAN-001, R-PLAN-004).
@@ -282,6 +439,86 @@ final class PlannerActionsController extends Notifier<PlannerFeedback> {
       case Failed<CommittedCommandResult>(failure: final Failure failure):
         state = PlannerFeedbackError(failure);
         return false;
+    }
+  }
+
+  /// Carries the selected incomplete references from a source day into the
+  /// active day, recording the carry-forward relation without altering any task
+  /// due dates (R-PLAN-003). Ensures the active day's record exists first (so
+  /// the carried entries have a target), then applies the carry and refreshes
+  /// the agenda. Returns the number of items carried, or -1 on failure.
+  Future<int> carryForward({
+    required LifeAreaId lifeAreaId,
+    required String targetPeriodKey,
+    required PlanningPeriodId sourcePeriodId,
+    required List<String> sourceEntryIds,
+  }) async {
+    if (!_wired || sourceEntryIds.isEmpty) {
+      state = const PlannerFeedbackError(_unavailableFailure);
+      return -1;
+    }
+    final PlannerRepository? repo = ref.read(plannerRepositoryProvider);
+    if (repo == null) {
+      state = const PlannerFeedbackError(_unavailableFailure);
+      return -1;
+    }
+
+    // The carried entries need a persisted target record. Creating an empty
+    // record is a no-op edit when one already exists (R-PLAN-001), and it never
+    // touches task due dates.
+    PlanningPeriod? target = await repo.findByKey(
+      _profile!,
+      lifeAreaId: lifeAreaId,
+      kind: PlanningPeriodKind.day,
+      periodKey: targetPeriodKey,
+    );
+    if (target == null) {
+      final Result<CommittedCommandResult> created = await _commands!
+          .savePlanningRecord(
+            commandId: _id(),
+            profileId: _profile!,
+            input: SavePlanningRecordInput(
+              lifeAreaId: lifeAreaId.value,
+              kind: PlanningPeriodKind.day,
+              periodKey: targetPeriodKey,
+            ),
+          );
+      if (created is Failed<CommittedCommandResult>) {
+        state = PlannerFeedbackError(created.failure);
+        return -1;
+      }
+      target = await repo.findByKey(
+        _profile!,
+        lifeAreaId: lifeAreaId,
+        kind: PlanningPeriodKind.day,
+        periodKey: targetPeriodKey,
+      );
+      if (target == null) {
+        state = const PlannerFeedbackError(_unavailableFailure);
+        return -1;
+      }
+    }
+
+    final Result<CommittedCommandResult> result = await _commands!
+        .applyCarryForward(
+          commandId: _id(),
+          profileId: _profile!,
+          input: CarryForwardInput(
+            sourcePeriodId: sourcePeriodId.value,
+            targetPeriodId: target.id.value,
+            sourceEntryIds: sourceEntryIds,
+          ),
+        );
+    switch (result) {
+      case Success<CommittedCommandResult>():
+        ref.invalidate(plannerDailyProvider);
+        ref.invalidate(plannerAgendaProvider);
+        ref.invalidate(plannerCarryForwardPreviewProvider);
+        state = const PlannerFeedbackSaved();
+        return sourceEntryIds.length;
+      case Failed<CommittedCommandResult>(failure: final Failure failure):
+        state = PlannerFeedbackError(failure);
+        return -1;
     }
   }
 

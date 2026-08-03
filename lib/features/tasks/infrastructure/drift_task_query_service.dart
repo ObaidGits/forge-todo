@@ -1,3 +1,4 @@
+import 'package:forge/core/application/daily_activity.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/features/tasks/application/task_detail.dart';
 import 'package:forge/features/tasks/application/task_query_service.dart';
@@ -104,8 +105,11 @@ final class DriftTaskQueryService implements TaskQueryService {
             .map((Task t) => _summary(t, isOverdue: false))
             .toList(growable: false);
       case TaskListView.inbox:
+        // Inbox/No Date selects tasks whose due form is empty — both due_date
+        // and due_at are null. A scheduled_date is metadata only and neither
+        // includes nor excludes a task (`UXR-SCR-002`).
         final List<TaskSummary> summaries = rows
-            .where((Task t) => t.scheduledDate == null && !t.due.hasDue)
+            .where((Task t) => !t.due.hasDue)
             .map((Task t) => _summary(t, isOverdue: false))
             .toList(growable: false);
         return summaries..sort(_byPriorityThenRank);
@@ -139,6 +143,53 @@ final class DriftTaskQueryService implements TaskQueryService {
             .toList(growable: false);
         return summaries..sort(_byUpcomingDate);
     }
+  }
+
+  @override
+  Future<DailyActivity> dailyActivity({
+    required ProfileId profileId,
+    required ActivityWindow window,
+    LifeAreaId? lifeAreaId,
+  }) async {
+    // One query for the whole window (not one per day), then bucket each
+    // completion instant onto the caller's planning-day grid.
+    final List<int> instants = await _reads.completionInstants(
+      profileId,
+      fromUtcMicros: window.startUtcMicros,
+      toUtcMicros: window.endUtcMicros,
+      lifeAreaId: lifeAreaId,
+    );
+    final List<int> counts = List<int>.filled(window.length, 0);
+    for (final int instant in instants) {
+      final int index = window.indexOfInstant(instant);
+      if (index >= 0) {
+        counts[index] += 1;
+      }
+    }
+
+    String? lastActive;
+    for (int i = counts.length - 1; i >= 0; i -= 1) {
+      if (counts[i] > 0) {
+        lastActive = window.days[i].dateIso;
+        break;
+      }
+    }
+    if (lastActive == null) {
+      // Nothing inside the window: look further back so "never completed a
+      // task" is reported as no data rather than as a long cold spell.
+      final int? older = await _reads.lastCompletionInstantBefore(
+        profileId,
+        beforeUtcMicros: window.startUtcMicros,
+        lifeAreaId: lifeAreaId,
+      );
+      lastActive = older == null ? null : window.dateIsoAt(older);
+    }
+
+    return DailyActivity(
+      window: window,
+      counts: counts,
+      lastActiveDateIso: lastActive,
+    );
   }
 
   @override

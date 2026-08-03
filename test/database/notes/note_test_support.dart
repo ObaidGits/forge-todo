@@ -357,4 +357,33 @@ final class NoteHarness {
     );
     return id;
   }
+
+  /// Inserts a minimal active habit owned by [ownerProfileId] (defaults to this
+  /// harness's profile) directly, for entity-link ownership tests. The habit is
+  /// a real `(profile_id, id)` owner, so a note may link to it (R-NOTE-002).
+  Future<String> insertRawHabit({
+    required String id,
+    String? ownerProfileId,
+    String areaId = 'area-1',
+  }) async {
+    await db.customStatement(
+      'INSERT INTO habits '
+      '(id, profile_id, life_area_id, title, current_schedule_version_id, '
+      'status, rank, revision, created_at_utc, updated_at_utc) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      <Object?>[
+        id,
+        ownerProfileId ?? profileId.value,
+        areaId,
+        'Habit $id',
+        'sched-$id',
+        'active',
+        'm',
+        1,
+        0,
+        0,
+      ],
+    );
+    return id;
+  }
 }

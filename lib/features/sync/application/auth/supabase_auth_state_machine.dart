@@ -20,6 +20,17 @@ import 'package:forge/features/sync/domain/auth/oauth_flow.dart';
 import 'package:forge/features/sync/domain/auth/pkce.dart';
 import 'package:forge/features/sync/domain/sync_identity.dart';
 
+/// How the app-level callback is cryptographically bound to its authorization.
+enum OAuthCallbackProof {
+  /// A direct OIDC callback echoes state and returns a nonce-bearing ID token.
+  directStateAndNonce,
+
+  /// Supabase hosts the Google OIDC leg and verifies its own state/nonce. The
+  /// app receives a one-use code bound to this device by the persisted PKCE
+  /// verifier, so GoTrue does not echo provider state or an ID-token nonce.
+  supabaseHostedPkce,
+}
+
 /// Configuration for the redirect flow. The [redirectUri] must be one of the
 /// [allowlist]'s exact entries; scopes are the OpenID scopes requested.
 final class AuthFlowConfig {
@@ -27,6 +38,7 @@ final class AuthFlowConfig {
     required this.redirectUri,
     required this.allowlist,
     this.scopes = const <String>['openid', 'offline_access'],
+    this.callbackProof = OAuthCallbackProof.directStateAndNonce,
     this.accessTokenRefreshSkew = const Duration(seconds: 30),
     this.recentReauthWindow = const Duration(minutes: 5),
   }) {
@@ -42,6 +54,7 @@ final class AuthFlowConfig {
   final String redirectUri;
   final RedirectUriAllowlist allowlist;
   final List<String> scopes;
+  final OAuthCallbackProof callbackProof;
   final Duration accessTokenRefreshSkew;
   final Duration recentReauthWindow;
 }
@@ -162,10 +175,12 @@ final class SupabaseAuthStateMachine {
       return _rejected(AuthFlowRejection.providerError);
     }
     final SecretString? code = callback.code;
-    if (code == null || callback.state.isEmpty) {
+    final bool requiresDirectProof =
+        config.callbackProof == OAuthCallbackProof.directStateAndNonce;
+    if (code == null || (requiresDirectProof && callback.state.isEmpty)) {
       return _rejected(AuthFlowRejection.malformedCallback);
     }
-    if (!pending.state.matches(callback.state)) {
+    if (requiresDirectProof && !pending.state.matches(callback.state)) {
       return _rejected(AuthFlowRejection.stateMismatch);
     }
 
@@ -186,11 +201,20 @@ final class SupabaseAuthStateMachine {
       return _gatewayFailure<AuthStatus>(error, resetPhase: true);
     }
 
-    // Nonce binds the ID token to this request; a mismatch is a replay/mix-up.
-    if (!pending.nonce.matches(response.idTokenNonce)) {
+    // Direct OIDC verifies the returned ID-token nonce. In hosted Supabase
+    // OAuth, GoTrue owns and verifies the Google-facing state/nonce; the app
+    // callback is instead bound by its one-use code and persisted PKCE secret.
+    if (requiresDirectProof && !pending.nonce.matches(response.idTokenNonce)) {
       return _rejected(AuthFlowRejection.nonceMismatch);
     }
 
+    return adoptSession(response);
+  }
+
+  /// Persists a session already authenticated by a non-redirect credential
+  /// flow (for example email/password), retaining account-swap detection and
+  /// the same atomic single-session storage semantics as OAuth.
+  Future<Result<AuthStatus>> adoptSession(OAuthTokenResponse response) async {
     // Account-swap detection: a different account than the one already stored
     // must not silently take over. Require unlink/preview.
     final AuthTokens? existing = await store.readTokens();
@@ -211,13 +235,34 @@ final class SupabaseAuthStateMachine {
       accessTokenExpiresAtUtcMicros: _expiryMicros(response.expiresIn),
       accountFingerprint: response.accountFingerprint,
     );
-    await store.compareAndSwapTokens(
+    final bool stored = await store.compareAndSwapTokens(
       expectedGeneration:
           existing?.rotationGeneration ?? kNoStoredTokensGeneration,
       next: next,
     );
+    if (!stored) {
+      return _failure<AuthStatus>(
+        kind: FailureKind.conflict,
+        code: 'sync.auth.concurrent_session_change',
+        retryable: true,
+      );
+    }
     _markAuthenticated(response.accountFingerprint);
     return Success<AuthStatus>(status);
+  }
+
+  /// Abandons an authorization that could not be launched or was cancelled
+  /// before a callback. No existing authenticated session is removed.
+  Future<void> cancelAuthorization() async {
+    await store.writePendingAuthorization(null);
+    final AuthTokens? existing = await store.readTokens();
+    _status = existing == null
+        ? AuthStatus.signedOut()
+        : AuthStatus(
+            phase: AuthPhase.authenticated,
+            hasLink: _hasLink,
+            accountFingerprint: existing.accountFingerprint,
+          );
   }
 
   /// Rotates the session using the stored refresh token with atomic

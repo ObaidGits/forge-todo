@@ -4,6 +4,15 @@
          enrolled, so no separate permission is required for that path. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
 
+    <!-- Reminder notifications (R-NOTIFY-002/003). POST_NOTIFICATIONS is a
+         runtime permission on Android 13+ (API 33). Forge requests it
+         contextually only after the user creates or enables a reminder, with a
+         pre-permission explanation in the reminder editor; a denial degrades to
+         an honest diagnostic on the reminder row rather than a silent failure.
+         On Android 12 and below the permission is granted implicitly at
+         install, so this declaration is a no-op there. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
     <application
         android:label="Forge"
         android:name="${applicationName}"
@@ -28,6 +37,15 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="forge"
+                    android:host="auth"
+                    android:path="/callback"/>
             </intent-filter>
             <!-- Widget deep links: forge://widget/intent and forge://widget/open.
                  Widget taps open the app with a signed intent that the Dart

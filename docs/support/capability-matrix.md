@@ -5,9 +5,9 @@ Build/test evidence is necessary but never sufficient for support. `unverified` 
 
 | Target | OS | Architecture | Distribution / desktop | Package / identity | Claim | Unverified | Last evidence |
 |---|---|---|---|---|---|---:|---|
-| android | unobserved | unobserved | — | unobserved | unverified | 13 | 2026-07-18T00:00:00.000Z |
+| android | Android 15 (API 35), build RMX3741_15.0.0.1820(EX01) | android-arm64 | — | apk-debug-unsigned (flutter test on-device) | unverified | 9 | 2026-08-03T05:30:00.000Z |
 | ios | unobserved | unobserved | — | unobserved | unverified | 13 | 2026-07-18T00:00:00.000Z |
-| linux | unobserved | unobserved | unobserved/unobserved | unobserved | unverified | 8 | 2026-07-18T00:00:00.000Z |
+| linux | Linux 7.0.0-28-generic (Ubuntu 26.04 LTS) | x64 | Ubuntu 26.04 LTS/ubuntu:GNOME (wayland) | debug-binary (flutter test -d linux) | unverified | 3 | 2026-08-03T05:30:00.000Z |
 | windows | unobserved | unobserved | — | unobserved/unobserved | unverified | 8 | 2026-07-18T00:00:00.000Z |
 
 ## Claim rules

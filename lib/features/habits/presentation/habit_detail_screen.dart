@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
+import 'package:forge/core/ui/reachability_slots.dart';
 import 'package:forge/features/habits/application/habit_query_service.dart';
 import 'package:forge/features/habits/presentation/habit_labels.dart';
 import 'package:forge/features/habits/presentation/habit_providers.dart';
@@ -21,9 +22,22 @@ import 'package:go_router/go_router.dart';
 /// effect can be previewed before it is committed (R-HABIT-005). All copy is
 /// neutral and non-shaming (R-HABIT-006).
 final class HabitDetailScreen extends ConsumerWidget {
-  const HabitDetailScreen({required this.habitId, super.key});
+  const HabitDetailScreen({
+    required this.habitId,
+    this.remindersSlot,
+    this.backlinksSlot,
+    super.key,
+  });
 
   final String habitId;
+
+  /// Injected by the composition root to make reminders reachable from the
+  /// habit flow (R-NOTIFY-001); null in isolation.
+  final ReminderEntrySlotBuilder? remindersSlot;
+
+  /// Injected by the composition root to surface the habit's note backlinks
+  /// (R-NOTE-002); null in isolation.
+  final BacklinksSlotBuilder? backlinksSlot;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,16 +62,26 @@ final class HabitDetailScreen extends ConsumerWidget {
         if (view == null) {
           return _NotFound(message: l10n.habitDetailNotFound);
         }
-        return _DetailBody(summary: view);
+        return _DetailBody(
+          summary: view,
+          remindersSlot: remindersSlot,
+          backlinksSlot: backlinksSlot,
+        );
       },
     );
   }
 }
 
 final class _DetailBody extends ConsumerWidget {
-  const _DetailBody({required this.summary});
+  const _DetailBody({
+    required this.summary,
+    this.remindersSlot,
+    this.backlinksSlot,
+  });
 
   final HabitSummary summary;
+  final ReminderEntrySlotBuilder? remindersSlot;
+  final BacklinksSlotBuilder? backlinksSlot;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -77,22 +101,38 @@ final class _DetailBody extends ConsumerWidget {
               ForgeSpacing.md,
               ForgeSpacing.xs,
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      summary.title,
-                      style: theme.textTheme.headlineSmall,
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          summary.title,
+                          style: theme.textTheme.headlineSmall,
+                        ),
+                      ),
                     ),
-                  ),
+                    if (summary.isPaused)
+                      Chip(
+                        label: Text(l10n.habitStatusPaused),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    const SizedBox(width: ForgeSpacing.xs),
+                    // Reminders are reachable from the habit flow
+                    // (R-NOTIFY-001). The composition root injects the owning
+                    // notifications widget.
+                    if (remindersSlot != null)
+                      remindersSlot!.call(summary.habitId),
+                  ],
                 ),
-                if (summary.isPaused)
-                  Chip(
-                    label: Text(l10n.habitStatusPaused),
-                    visualDensity: VisualDensity.compact,
-                  ),
+                const SizedBox(height: ForgeSpacing.xxs),
+                // The scheduled target, named with its unit and period so it
+                // reads factually and never as pressure (R-HABIT-002,
+                // UXR-SCR-006, UXR-FND-005).
+                _TargetDescriptor(summary: summary),
               ],
             ),
           ),
@@ -112,8 +152,51 @@ final class _DetailBody extends ConsumerWidget {
                   year: now.year,
                   month: now.month,
                 ),
-                _StatisticsTab(habitId: summary.habitId),
+                _StatisticsTab(
+                  habitId: summary.habitId,
+                  backlinksSlot: backlinksSlot,
+                ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A neutral, non-shaming line naming the habit's scheduled target with its
+/// unit and period (R-HABIT-002, UXR-SCR-006, UXR-FND-005). Icon + text carry
+/// the meaning, so it never depends on color alone (UXR-CMP-004).
+final class _TargetDescriptor extends StatelessWidget {
+  const _TargetDescriptor({required this.summary});
+
+  final HabitSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
+    final ThemeData theme = Theme.of(context);
+    final String descriptor = HabitLabels.targetDescriptor(l10n, summary);
+    return Semantics(
+      label: '${l10n.habitTargetLabel}: $descriptor',
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          ExcludeSemantics(
+            child: Icon(
+              Icons.flag_outlined,
+              size: 16,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: ForgeSpacing.xs),
+          Expanded(
+            child: Text(
+              descriptor,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],
@@ -213,9 +296,10 @@ final class _CalendarTab extends StatelessWidget {
 }
 
 final class _StatisticsTab extends ConsumerWidget {
-  const _StatisticsTab({required this.habitId});
+  const _StatisticsTab({required this.habitId, this.backlinksSlot});
 
   final String habitId;
+  final BacklinksSlotBuilder? backlinksSlot;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -244,6 +328,13 @@ final class _StatisticsTab extends ConsumerWidget {
                 maxWidth: ForgeSizes.readableContentMaxWidth,
               ),
               child: HabitStatisticsCard(statistics: value),
+            ),
+            const SizedBox(height: ForgeSpacing.lg),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: ForgeSizes.readableContentMaxWidth,
+              ),
+              child: backlinksSlot?.call(habitId) ?? const SizedBox.shrink(),
             ),
           ],
         );

@@ -77,17 +77,167 @@ Future<void> initializeDesktopWindowManager() async {
   await windowManager.setPreventClose(true);
 }
 
-/// Binds a global (system-wide) summon/toggle hotkey. The default is a no-op
-/// because the Linux `hotkey_manager` plugin needs `keybinder-3.0`, which is
-/// unavailable in this build (see the note at the top of this file). Swap in a
-/// real binder on platforms where the hotkey plugin is available.
-abstract interface class GlobalHotkeyBinder {
-  /// Registers the toggle hotkey (Ctrl+Alt+T). Best-effort; returns false when
-  /// the platform/build cannot register a global shortcut.
-  Future<bool> register(Future<void> Function() onToggle);
+/// A modifier key that can participate in a global-hotkey combination. Kept as
+/// a plugin-free enum so [HotkeyChord] and [SharedHotkeyRegistry] are fully
+/// unit-testable without touching `hotkey_manager`.
+enum HotkeyModifier { control, alt, shift, meta }
 
-  /// Removes any registered hotkey.
-  Future<void> unregister();
+/// An immutable global-hotkey combination (a physical key plus its modifiers).
+///
+/// Value equality (over the key and the *unordered* modifier set) is what lets
+/// the [SharedHotkeyRegistry] detect a conflict between the capture and
+/// widget-toggle bindings, and lets the concrete binder key its registrations.
+@immutable
+final class HotkeyChord {
+  const HotkeyChord({required this.key, required this.modifiers});
+
+  final PhysicalKeyboardKey key;
+  final Set<HotkeyModifier> modifiers;
+
+  /// Two chords conflict when they are the same physical key with the same set
+  /// of modifiers — i.e. they would grab the same OS combination.
+  bool conflictsWith(HotkeyChord other) =>
+      key == other.key && setEquals(modifiers, other.modifiers);
+
+  /// A short human-readable label (e.g. `Ctrl+Alt+T`) for disclosure copy.
+  String get label {
+    final List<String> parts = <String>[
+      if (modifiers.contains(HotkeyModifier.control)) 'Ctrl',
+      if (modifiers.contains(HotkeyModifier.alt)) 'Alt',
+      if (modifiers.contains(HotkeyModifier.shift)) 'Shift',
+      if (modifiers.contains(HotkeyModifier.meta)) 'Meta',
+      _keyLabel(key),
+    ];
+    return parts.join('+');
+  }
+
+  static String _keyLabel(PhysicalKeyboardKey key) {
+    final String? name = key.debugName;
+    if (name == null || name.isEmpty) {
+      return 'Key';
+    }
+    // debugName is like "Key T"; keep the trailing token for a compact label.
+    final List<String> tokens = name.split(' ');
+    return tokens.isEmpty ? name : tokens.last;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is HotkeyChord &&
+      key == other.key &&
+      setEquals(modifiers, other.modifiers);
+
+  @override
+  int get hashCode => Object.hash(key, Object.hashAllUnordered(modifiers));
+}
+
+/// The two logical global hotkeys Forge owns.
+enum HotkeyRole {
+  /// Toggles the sticky desktop widget (Ctrl+Alt+T by default; task §6).
+  toggle,
+
+  /// Opens quick capture from anywhere (Ctrl+Alt+N by default; R13).
+  capture,
+}
+
+/// The outcome of a remap request against the [SharedHotkeyRegistry].
+enum HotkeyRemapStatus { accepted, rejectedConflict }
+
+/// The result of assigning a new chord to a hotkey role.
+@immutable
+final class HotkeyRemapResult {
+  const HotkeyRemapResult(this.status, {this.conflictingRole});
+
+  final HotkeyRemapStatus status;
+
+  /// When [status] is [HotkeyRemapStatus.rejectedConflict], the role already
+  /// holding the requested chord (so the UI can name the conflict).
+  final HotkeyRole? conflictingRole;
+
+  bool get accepted => status == HotkeyRemapStatus.accepted;
+  bool get rejected => status == HotkeyRemapStatus.rejectedConflict;
+}
+
+/// The single shared registry that owns BOTH global hotkeys — the widget-toggle
+/// and the quick-capture shortcut — and guarantees the two can never be bound
+/// to the same combination (R13.1, R13.7).
+///
+/// It is pure data + policy (no plugins), so the conflict-rejection rule is
+/// fully unit-testable. A remap that would collide with the other role's chord
+/// is rejected and the current binding is left untouched — the registry never
+/// silently overrides an existing binding.
+final class SharedHotkeyRegistry {
+  SharedHotkeyRegistry({HotkeyChord? toggle, HotkeyChord? capture})
+    : _toggle = toggle ?? defaultToggleChord,
+      _capture = capture ?? defaultCaptureChord {
+    assert(
+      !_toggle.conflictsWith(_capture),
+      'The toggle and capture hotkeys must not share a combination.',
+    );
+  }
+
+  /// The default widget-toggle hotkey: Ctrl+Alt+T (task §6).
+  static const HotkeyChord defaultToggleChord = HotkeyChord(
+    key: PhysicalKeyboardKey.keyT,
+    modifiers: <HotkeyModifier>{HotkeyModifier.control, HotkeyModifier.alt},
+  );
+
+  /// The default quick-capture hotkey: Ctrl+Alt+N (R13).
+  static const HotkeyChord defaultCaptureChord = HotkeyChord(
+    key: PhysicalKeyboardKey.keyN,
+    modifiers: <HotkeyModifier>{HotkeyModifier.control, HotkeyModifier.alt},
+  );
+
+  HotkeyChord _toggle;
+  HotkeyChord _capture;
+
+  HotkeyChord get toggleChord => _toggle;
+  HotkeyChord get captureChord => _capture;
+
+  HotkeyChord chordFor(HotkeyRole role) =>
+      role == HotkeyRole.toggle ? _toggle : _capture;
+
+  /// Assigns [chord] to [role]. Rejects (without changing anything) when the
+  /// chord already belongs to the other role, indicating the conflict.
+  HotkeyRemapResult remap(HotkeyRole role, HotkeyChord chord) =>
+      role == HotkeyRole.toggle ? remapToggle(chord) : remapCapture(chord);
+
+  /// Assigns a new widget-toggle chord, rejecting a conflict with capture.
+  HotkeyRemapResult remapToggle(HotkeyChord chord) {
+    if (chord.conflictsWith(_capture)) {
+      return const HotkeyRemapResult(
+        HotkeyRemapStatus.rejectedConflict,
+        conflictingRole: HotkeyRole.capture,
+      );
+    }
+    _toggle = chord;
+    return const HotkeyRemapResult(HotkeyRemapStatus.accepted);
+  }
+
+  /// Assigns a new quick-capture chord, rejecting a conflict with toggle.
+  HotkeyRemapResult remapCapture(HotkeyChord chord) {
+    if (chord.conflictsWith(_toggle)) {
+      return const HotkeyRemapResult(
+        HotkeyRemapStatus.rejectedConflict,
+        conflictingRole: HotkeyRole.toggle,
+      );
+    }
+    _capture = chord;
+    return const HotkeyRemapResult(HotkeyRemapStatus.accepted);
+  }
+}
+
+/// Binds a global (system-wide) hotkey [HotkeyChord] to a callback. The default
+/// is a no-op because the Linux `hotkey_manager` plugin needs `keybinder-3.0`,
+/// which is unavailable in some builds (see the note at the top of this file).
+/// Swap in a real binder on platforms where the hotkey plugin is available.
+abstract interface class GlobalHotkeyBinder {
+  /// Registers [chord] to invoke [onPressed]. Best-effort; returns false when
+  /// the platform/build cannot register a global shortcut.
+  Future<bool> register(HotkeyChord chord, Future<void> Function() onPressed);
+
+  /// Removes the registration for [chord], if any.
+  Future<void> unregister(HotkeyChord chord);
 }
 
 /// The default global-hotkey binder: does nothing and reports unavailable.
@@ -95,7 +245,10 @@ final class NoopGlobalHotkeyBinder implements GlobalHotkeyBinder {
   const NoopGlobalHotkeyBinder();
 
   @override
-  Future<bool> register(Future<void> Function() onToggle) async {
+  Future<bool> register(
+    HotkeyChord chord,
+    Future<void> Function() onPressed,
+  ) async {
     debugPrint(
       '[forge.desktop] global hotkey unavailable in this build '
       '(no-op binder); use the tray or Settings to toggle.',
@@ -104,11 +257,11 @@ final class NoopGlobalHotkeyBinder implements GlobalHotkeyBinder {
   }
 
   @override
-  Future<void> unregister() async {}
+  Future<void> unregister(HotkeyChord chord) async {}
 }
 
-/// A `hotkey_manager`-backed [GlobalHotkeyBinder] that registers a system-wide
-/// Ctrl+Alt+T shortcut mapped to the widget-mode toggle (task §6).
+/// A `hotkey_manager`-backed [GlobalHotkeyBinder] that registers system-wide
+/// shortcuts mapped to the widget-mode toggle and quick capture (task §6, R13).
 ///
 /// Desktop-only: [register] is a guarded no-op on web/mobile so the native
 /// channels are never touched off desktop. Every step is best-effort — under
@@ -118,15 +271,11 @@ final class NoopGlobalHotkeyBinder implements GlobalHotkeyBinder {
 final class HotkeyManagerGlobalHotkeyBinder implements GlobalHotkeyBinder {
   HotkeyManagerGlobalHotkeyBinder();
 
-  /// The default summon/toggle hotkey: Ctrl+Alt+T (task §6). Not `const`
-  /// because [HotKey] mints a per-instance identifier.
-  static final HotKey _toggleHotKey = HotKey(
-    key: PhysicalKeyboardKey.keyT,
-    modifiers: <HotKeyModifier>[HotKeyModifier.control, HotKeyModifier.alt],
-    scope: HotKeyScope.system,
-  );
+  /// The concrete [HotKey] registered for each chord, kept so it can be
+  /// unregistered later ([HotKey] mints a per-instance identifier).
+  final Map<HotkeyChord, HotKey> _registered = <HotkeyChord, HotKey>{};
 
-  bool _registered = false;
+  bool _clearedStale = false;
 
   /// True on the desktop platforms Forge ships. Mobile/web must never reach the
   /// hotkey plugin's native channels.
@@ -138,44 +287,75 @@ final class HotkeyManagerGlobalHotkeyBinder implements GlobalHotkeyBinder {
   }
 
   @override
-  Future<bool> register(Future<void> Function() onToggle) async {
+  Future<bool> register(
+    HotkeyChord chord,
+    Future<void> Function() onPressed,
+  ) async {
     if (!_isDesktop) {
       return false;
     }
     try {
-      // Clear any stale system registration (e.g. a previous run that did not
-      // shut down cleanly) before (re)registering our toggle.
-      await hotKeyManager.unregisterAll();
+      // Clear any stale system registrations (e.g. a previous run that did not
+      // shut down cleanly) exactly once, before registering our hotkeys. Doing
+      // it once — rather than per register — avoids wiping a sibling hotkey.
+      if (!_clearedStale) {
+        try {
+          await hotKeyManager.unregisterAll();
+        } on Object {
+          // Nothing to clear or the platform has no session; non-fatal.
+        }
+        _clearedStale = true;
+      }
+      final HotKey hotKey = _toHotKey(chord);
       await hotKeyManager.register(
-        _toggleHotKey,
-        keyDownHandler: (HotKey _) => unawaited(onToggle()),
+        hotKey,
+        keyDownHandler: (HotKey _) => unawaited(onPressed()),
       );
-      _registered = true;
+      _registered[chord] = hotKey;
       return true;
     } on Object catch (error) {
       // Wayland or a missing keybinder runtime rejects the grab; degrade to the
       // documented no-op behavior instead of crashing the single-engine app.
       debugPrint(
         '[forge.desktop] global hotkey registration failed ($error); '
-        'use the tray or Settings to toggle the widget.',
+        'use the tray or Settings instead.',
       );
-      _registered = false;
       return false;
     }
   }
 
   @override
-  Future<void> unregister() async {
-    if (!_isDesktop || !_registered) {
+  Future<void> unregister(HotkeyChord chord) async {
+    if (!_isDesktop) {
+      return;
+    }
+    final HotKey? hotKey = _registered.remove(chord);
+    if (hotKey == null) {
       return;
     }
     try {
-      await hotKeyManager.unregister(_toggleHotKey);
+      await hotKeyManager.unregister(hotKey);
     } on Object {
       // Best-effort: a failed unregister must never crash teardown.
     }
-    _registered = false;
   }
+
+  static HotKey _toHotKey(HotkeyChord chord) => HotKey(
+    key: chord.key,
+    modifiers: <HotKeyModifier>[
+      for (final HotkeyModifier modifier in chord.modifiers)
+        _toHotKeyModifier(modifier),
+    ],
+    scope: HotKeyScope.system,
+  );
+
+  static HotKeyModifier _toHotKeyModifier(HotkeyModifier modifier) =>
+      switch (modifier) {
+        HotkeyModifier.control => HotKeyModifier.control,
+        HotkeyModifier.alt => HotKeyModifier.alt,
+        HotkeyModifier.shift => HotKeyModifier.shift,
+        HotkeyModifier.meta => HotKeyModifier.meta,
+      };
 }
 
 /// `window_manager`-backed [DesktopWindowManager]: toggles the single window
@@ -460,6 +640,7 @@ final class DesktopShellActions {
     required this.onOpenFull,
     required this.onToggleWidget,
     required this.onQuickAdd,
+    required this.onCapture,
     required this.onClose,
     required this.onQuit,
   });
@@ -468,24 +649,48 @@ final class DesktopShellActions {
   final Future<void> Function() onToggleWidget;
   final Future<void> Function() onQuickAdd;
 
+  /// Handles a global-shortcut capture press: opens+focuses quick capture and
+  /// emits exactly one global-shortcut capture request (R13.2, R13.3).
+  final Future<void> Function() onCapture;
+
   /// Handles a window-close request (hide-to-tray vs quit per user preference).
   final Future<void> Function() onClose;
   final Future<void> Function() onQuit;
 }
 
-/// Owns the tray listener, the global hotkey, and the window-close listener,
-/// routing each event to the currently bound [DesktopShellActions].
+/// Owns the tray listener, the two global hotkeys (widget-toggle and quick
+/// capture), and the window-close listener, routing each event to the currently
+/// bound [DesktopShellActions].
 ///
-/// The global summon/toggle hotkey defaults to Ctrl+Alt+T (task §6).
+/// Both hotkeys flow through the single shared [SharedHotkeyRegistry], which
+/// guarantees they can never collide (R13.1, R13.7). The widget-toggle hotkey
+/// defaults to Ctrl+Alt+T (task §6); the quick-capture hotkey to Ctrl+Alt+N
+/// (R13). The capture hotkey is registered once at startup.
 final class DesktopShell with TrayListener, WindowListener {
-  DesktopShell({this.hotkeys = const NoopGlobalHotkeyBinder()});
+  DesktopShell({
+    this.hotkeys = const NoopGlobalHotkeyBinder(),
+    SharedHotkeyRegistry? registry,
+  }) : registry = registry ?? SharedHotkeyRegistry();
 
   DesktopShellActions? _actions;
   bool _started = false;
   bool _hotkeyRegistered = false;
+  bool _captureRegistered = false;
 
   /// The global-hotkey binder (no-op by default; see the file header note).
   final GlobalHotkeyBinder hotkeys;
+
+  /// The single shared registry owning both global hotkeys and rejecting a
+  /// conflicting remap.
+  final SharedHotkeyRegistry registry;
+
+  /// Whether the quick-capture global shortcut is currently registered. False
+  /// when the platform refused the grab (e.g. Wayland) or the build has no
+  /// hotkey plugin — the capability report surfaces this honestly (R13.6).
+  bool get captureHotkeyRegistered => _captureRegistered;
+
+  /// Whether the widget-toggle global shortcut is currently registered.
+  bool get toggleHotkeyRegistered => _hotkeyRegistered;
 
   /// Binds the live action callbacks (from the widget tree).
   void bind(DesktopShellActions actions) => _actions = actions;
@@ -509,11 +714,14 @@ final class DesktopShell with TrayListener, WindowListener {
       // No StatusNotifier host (headless/xvfb) — tray simply won't appear.
     }
     await _registerHotkey();
+    // The quick-capture shortcut registers exactly once at startup (R13.1).
+    await _registerCapture();
   }
 
   Future<void> _registerHotkey() async {
     try {
       _hotkeyRegistered = await hotkeys.register(
+        registry.toggleChord,
         () async => _dispatch((DesktopShellActions a) => a.onToggleWidget()),
       );
     } on Object {
@@ -522,9 +730,22 @@ final class DesktopShell with TrayListener, WindowListener {
     }
   }
 
-  /// Reconciles the global hotkey with the user's Settings preference. Enabling
-  /// (re)registers Ctrl+Alt+T; disabling removes it. Best-effort and idempotent
-  /// so a failed grab (e.g. Wayland) simply leaves the hotkey inactive.
+  Future<void> _registerCapture() async {
+    try {
+      _captureRegistered = await hotkeys.register(
+        registry.captureChord,
+        () async => _dispatch((DesktopShellActions a) => a.onCapture()),
+      );
+    } on Object {
+      // A failed capture grab (e.g. Wayland) degrades to unavailable; the app
+      // keeps running and reports the shortcut unavailable (R13.6).
+      _captureRegistered = false;
+    }
+  }
+
+  /// Reconciles the widget-toggle hotkey with the user's Settings preference.
+  /// Enabling (re)registers the toggle chord; disabling removes it. Best-effort
+  /// and idempotent so a failed grab (e.g. Wayland) simply leaves it inactive.
   Future<void> applyHotkeyEnabled(bool enabled) async {
     if (enabled) {
       if (!_hotkeyRegistered) {
@@ -532,7 +753,7 @@ final class DesktopShell with TrayListener, WindowListener {
       }
     } else {
       try {
-        await hotkeys.unregister();
+        await hotkeys.unregister(registry.toggleChord);
       } on Object {
         // ignore
       }
@@ -540,15 +761,50 @@ final class DesktopShell with TrayListener, WindowListener {
     }
   }
 
+  /// Reassigns a global hotkey to a new [chord] through the shared registry,
+  /// rejecting a combination already held by the other hotkey rather than
+  /// silently overriding it (R13.7). On acceptance the OS registration is
+  /// moved to the new chord (best-effort); on rejection nothing changes.
+  Future<HotkeyRemapResult> remap(HotkeyRole role, HotkeyChord chord) async {
+    final HotkeyChord previous = registry.chordFor(role);
+    final HotkeyRemapResult result = registry.remap(role, chord);
+    if (!result.accepted) {
+      return result;
+    }
+    // Re-register the moved hotkey so the OS grabs the new combination.
+    try {
+      await hotkeys.unregister(previous);
+    } on Object {
+      // ignore
+    }
+    switch (role) {
+      case HotkeyRole.toggle:
+        if (_hotkeyRegistered) {
+          await _registerHotkey();
+        }
+      case HotkeyRole.capture:
+        if (_captureRegistered) {
+          await _registerCapture();
+        }
+    }
+    return result;
+  }
+
   Future<void> stop() async {
     trayManager.removeListener(this);
     windowManager.removeListener(this);
     try {
-      await hotkeys.unregister();
+      await hotkeys.unregister(registry.toggleChord);
+    } on Object {
+      // ignore
+    }
+    try {
+      await hotkeys.unregister(registry.captureChord);
     } on Object {
       // ignore
     }
     _hotkeyRegistered = false;
+    _captureRegistered = false;
     _started = false;
   }
 

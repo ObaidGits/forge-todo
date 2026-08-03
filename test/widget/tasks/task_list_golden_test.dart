@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forge/core/ui/forge_theme.dart';
 import 'package:forge/features/tasks/application/task_views.dart';
 import 'package:forge/features/tasks/domain/task_due.dart';
 import 'package:forge/features/tasks/domain/task_priority.dart';
@@ -8,12 +9,15 @@ import 'package:forge/features/tasks/presentation/task_list_screen.dart';
 import 'package:forge/features/tasks/presentation/task_providers.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 
+import '../../helpers/forge_icon_font.dart';
 import 'tasks_widget_harness.dart';
 
 /// Golden test protecting the task list's visual contract (testing.md §6).
 ///
 /// **Validates: Requirements R-TASK-002, NFR-A11Y-003**
 void main() {
+  setUpAll(loadForgeIconFont);
+
   testWidgets('task list Today view — compact light golden', (
     WidgetTester tester,
   ) async {
@@ -32,6 +36,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    // The redesigned surface renders the Forge Foundry components, which read
+    // the `ForgeSemanticColors` theme extension; use the real ForgeTheme with
+    // the deterministic Ahem test font so the golden stays pixel-stable.
+    final ThemeData base = ForgeTheme.light();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -52,7 +60,11 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
-          theme: ThemeData(useMaterial3: true, fontFamily: 'Ahem'),
+          theme: base.copyWith(
+            platform: TargetPlatform.linux,
+            textTheme: base.textTheme.apply(fontFamily: 'Ahem'),
+            primaryTextTheme: base.primaryTextTheme.apply(fontFamily: 'Ahem'),
+          ),
           home: const Scaffold(
             body: TaskListScreen(initialView: TaskListView.today),
           ),

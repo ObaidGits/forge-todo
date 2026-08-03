@@ -1,7 +1,9 @@
 import 'package:drift/drift.dart';
 import 'package:forge/app/infrastructure/database/schema/forge_schema.dart';
+import 'package:forge/core/application/daily_activity.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/time_span.dart';
+import 'package:forge/features/learning/application/learning_activity_contract.dart';
 import 'package:forge/features/learning/application/learning_duration_contract.dart';
 import 'package:forge/features/learning/application/learning_resume_contract.dart';
 import 'package:forge/features/learning/domain/learning_item.dart';
@@ -18,14 +20,16 @@ import 'package:forge/features/learning/infrastructure/learning_mapper.dart';
 /// Query methods run outside a write transaction and return immutable domain
 /// aggregates (design.md §5 "Queries"). It also implements the study-side
 /// [StudyDurationContract] so combined focus/study metrics can union intervals
-/// without double counting (R-FOCUS-005), and the [LearningResumeContract] so
-/// Home can surface a Today study recommendation without mutating it
-/// (R-HOME-001, R-LEARN-003).
+/// without double counting (R-FOCUS-005), the [LearningResumeContract] so Home
+/// can surface a Today study recommendation without mutating it (R-HOME-001,
+/// R-LEARN-003), and the [LearningActivityContract] so Home can project per-day
+/// study activity over a planning-day window (R-HOME-001).
 final class LearningReadRepository
     implements
         LearningRepository,
         StudyDurationContract,
-        LearningResumeContract {
+        LearningResumeContract,
+        LearningActivityContract {
   LearningReadRepository(this._db);
 
   final ForgeSchemaDatabase _db;
@@ -235,6 +239,95 @@ final class LearningReadRepository
       );
     }
     return null;
+  }
+
+  @override
+  Future<DailyActivity> dailyActivity(
+    ProfileId profileId, {
+    required ActivityWindow window,
+    LifeAreaId? lifeAreaId,
+  }) async {
+    // One query for the whole window: only the start instant of each current
+    // session version is read, then bucketed onto the caller's planning-day
+    // grid. No clock and no timezone database is consulted.
+    final StringBuffer sql = StringBuffer(
+      'SELECT s.started_at_utc AS start_at FROM study_sessions s '
+      'JOIN courses c ON c.profile_id = s.profile_id AND c.id = s.course_id '
+      'WHERE s.profile_id = ? AND s.is_current = 1 '
+      'AND c.deleted_at_utc IS NULL '
+      'AND s.started_at_utc >= ? AND s.started_at_utc < ?',
+    );
+    final List<Variable<Object>> vars = <Variable<Object>>[
+      Variable<String>(profileId.value),
+      Variable<int>(window.startUtcMicros),
+      Variable<int>(window.endUtcMicros),
+    ];
+    if (lifeAreaId != null) {
+      sql.write(' AND c.life_area_id = ?');
+      vars.add(Variable<String>(lifeAreaId.value));
+    }
+    final List<QueryRow> rows = await _db
+        .customSelect(sql.toString(), variables: vars)
+        .get();
+
+    final List<int> counts = List<int>.filled(window.length, 0);
+    for (final QueryRow row in rows) {
+      final int index = window.indexOfInstant(row.data['start_at'] as int);
+      if (index >= 0) {
+        counts[index] += 1;
+      }
+    }
+
+    String? lastActive;
+    for (int i = counts.length - 1; i >= 0; i -= 1) {
+      if (counts[i] > 0) {
+        lastActive = window.days[i].dateIso;
+        break;
+      }
+    }
+    if (lastActive == null) {
+      final int? older = await _lastStudyInstantBefore(
+        profileId,
+        beforeUtcMicros: window.startUtcMicros,
+        lifeAreaId: lifeAreaId,
+      );
+      lastActive = older == null ? null : window.dateIsoAt(older);
+    }
+
+    return DailyActivity(
+      window: window,
+      counts: counts,
+      lastActiveDateIso: lastActive,
+    );
+  }
+
+  /// The most recent study-session start strictly before [beforeUtcMicros], or
+  /// null when nothing was ever studied before it. The unbounded lookback that
+  /// keeps "never studied" distinct from "not studied lately".
+  Future<int?> _lastStudyInstantBefore(
+    ProfileId profileId, {
+    required int beforeUtcMicros,
+    LifeAreaId? lifeAreaId,
+  }) async {
+    final StringBuffer sql = StringBuffer(
+      'SELECT MAX(s.started_at_utc) AS last_at FROM study_sessions s '
+      'JOIN courses c ON c.profile_id = s.profile_id AND c.id = s.course_id '
+      'WHERE s.profile_id = ? AND s.is_current = 1 '
+      'AND c.deleted_at_utc IS NULL '
+      'AND s.started_at_utc < ?',
+    );
+    final List<Variable<Object>> vars = <Variable<Object>>[
+      Variable<String>(profileId.value),
+      Variable<int>(beforeUtcMicros),
+    ];
+    if (lifeAreaId != null) {
+      sql.write(' AND c.life_area_id = ?');
+      vars.add(Variable<String>(lifeAreaId.value));
+    }
+    final List<QueryRow> rows = await _db
+        .customSelect(sql.toString(), variables: vars)
+        .get();
+    return rows.single.data['last_at'] as int?;
   }
 
   /// The resources with a current study session, most recently studied first.

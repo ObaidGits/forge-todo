@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/desktop/autostart_controller.dart';
 import 'package:forge/app/desktop/close_behavior.dart';
 import 'package:forge/app/desktop/desktop_settings_store.dart';
+import 'package:forge/app/desktop/desktop_widget_controller.dart';
+import 'package:forge/app/desktop/desktop_widget_preferences.dart';
 import 'package:forge/app/desktop/desktop_window_manager.dart';
 import 'package:forge/app/desktop/window_state.dart';
-import 'package:forge/features/widgets/desktop/desktop_widget_controller.dart';
-import 'package:forge/features/widgets/desktop/desktop_widget_preferences.dart';
 
 /// The device-local desktop settings store.
 ///

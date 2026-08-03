@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/core/domain/id.dart';
+import 'package:forge/core/ui/forge_theme.dart';
 import 'package:forge/features/planner/domain/planning_period.dart';
 import 'package:forge/features/planner/domain/planning_period_kind.dart';
 import 'package:forge/features/planner/presentation/planner_providers.dart';
@@ -14,6 +15,7 @@ void main() {
   MaterialApp app(String id) => MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
+    theme: ForgeTheme.light(),
     home: Scaffold(body: PlanningPeriodScreen(periodId: id)),
   );
 

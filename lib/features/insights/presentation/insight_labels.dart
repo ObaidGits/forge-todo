@@ -26,6 +26,22 @@ final class InsightLabels {
     required this.noComparison,
     required this.pausedSkippedNote,
     required this.missingDataCaveat,
+    this.summaryTitle = 'Summary',
+    this.metricsTitle = 'Metrics',
+    this.dataTableTitle = 'Data table',
+    this.rangeLabelPrefix = 'Range',
+    this.filterLabelPrefix = 'Filter',
+    this.allAreasFilter = 'all Life Areas',
+    this.detailLabel = 'View details',
+    this.taskCompletionFormula =
+        'Completed eligible tasks ÷ eligible tasks, summed over the range '
+        '(metric-policy-v1).',
+    this.habitConsistencyFormula =
+        'Completed eligible occurrences ÷ eligible (non-paused) occurrences '
+        'over the range (metric-policy-v1).',
+    this.noDataBehavior =
+        'Shows "no data" — never a misleading 0% — when nothing is eligible '
+        'in this range.',
   });
 
   final String weeklyTitle;
@@ -49,6 +65,40 @@ final class InsightLabels {
   final String pausedSkippedNote;
   final String missingDataCaveat;
 
+  // --- Foundry composed-anatomy / explainable-metric copy (UXR-SCR-008,
+  // UXR-FND-007). These describe the summary → modules → tables layout and the
+  // per-metric explanation the shared `ProgressView` renders.
+
+  /// The "summary" region heading (summary → modules → tables).
+  final String summaryTitle;
+
+  /// The "modules" region heading holding the explainable metric rings.
+  final String metricsTitle;
+
+  /// The "tables" region heading holding the text/table alternative.
+  final String dataTableTitle;
+
+  /// Prefix for the metric's covered range fact (`UXR-FND-007`).
+  final String rangeLabelPrefix;
+
+  /// Prefix for the metric's active-filter fact (`UXR-FND-007`).
+  final String filterLabelPrefix;
+
+  /// The unscoped (all Life Areas) filter value.
+  final String allAreasFilter;
+
+  /// The reachable "view details" action label on each metric.
+  final String detailLabel;
+
+  /// The task-completion formula/policy fact (`UXR-FND-007`).
+  final String taskCompletionFormula;
+
+  /// The habit-consistency formula/policy fact (`UXR-FND-007`).
+  final String habitConsistencyFormula;
+
+  /// The no-data behavior fact stated on every metric (`UXR-FND-007`).
+  final String noDataBehavior;
+
   static const InsightLabels en = InsightLabels(
     weeklyTitle: 'Weekly insights',
     monthlyTitle: 'Monthly insights',
@@ -69,6 +119,10 @@ final class InsightLabels {
         'Days without a factual close do not contribute to task or habit '
         'metrics.',
   );
+
+  /// The already-formatted active-filter value for [lifeAreaId].
+  String filterValue(String? lifeAreaId) =>
+      lifeAreaId == null ? allAreasFilter : 'area $lifeAreaId';
 
   String titleFor(InsightPeriodKind kind) => switch (kind) {
     InsightPeriodKind.weekly => weeklyTitle,

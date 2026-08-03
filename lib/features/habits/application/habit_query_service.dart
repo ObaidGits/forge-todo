@@ -1,3 +1,4 @@
+import 'package:forge/core/application/daily_activity.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/local_date.dart';
 import 'package:forge/features/habits/domain/habit_metric_policy.dart';
@@ -22,6 +23,15 @@ const String kHabitTargetCount = 'count';
 const String kHabitTargetDuration = 'duration';
 const String kHabitTargetQuantity = 'quantity';
 const String kHabitTargetAbstinence = 'abstinence';
+
+/// Presentation-safe habit schedule-frequency wire values.
+///
+/// Mirror the domain `HabitFrequency` wire values so the UI can name the
+/// target's period (per day/week/month) without importing the domain schedule
+/// type.
+const String kHabitFrequencyDaily = 'daily';
+const String kHabitFrequencyWeekly = 'weekly';
+const String kHabitFrequencyMonthly = 'monthly';
 
 /// A single habit's today occurrence, everything a check-in row needs
 /// (R-HOME-001, R-HABIT-003).
@@ -208,6 +218,7 @@ final class HabitSummary {
     required this.habitId,
     required this.title,
     required this.targetKindWire,
+    required this.frequencyWire,
     required this.isPaused,
     this.targetValue,
     this.unit,
@@ -217,6 +228,12 @@ final class HabitSummary {
   final String habitId;
   final String title;
   final String targetKindWire;
+
+  /// Stable schedule-frequency wire value (`daily`, `weekly`, `monthly`) used
+  /// to name the target's period neutrally in the detail surface (R-HABIT-001,
+  /// R-HABIT-002). Defaults to `daily` when a schedule version is unavailable.
+  final String frequencyWire;
+
   final bool isPaused;
   final int? targetValue;
   final String? unit;
@@ -250,6 +267,23 @@ abstract interface class HabitQueryService {
     required HabitId habitId,
     required LocalDate from,
     required LocalDate to,
+  });
+
+  /// The per-day forged activity across **all** of [profileId]'s habits over
+  /// [window]: one count per window day of the occurrences **completed** with
+  /// that anchor date, plus the most recent completed anchor date at or before
+  /// the window's end (R-HOME-001, R-HABIT-003).
+  ///
+  /// [history] and [statistics] answer for one habit; this is the cross-habit
+  /// projection Home needs for a whole activity window, and implementations
+  /// answer it with one query rather than one per day or one per habit.
+  /// Occurrence anchors are already local dates, so no instant conversion
+  /// happens here. [DailyActivity.lastActiveDateIso] looks back without bound
+  /// and is null only when no occurrence was ever completed — never as a stand-in
+  /// for "nothing completed lately".
+  Future<DailyActivity> dailyActivity({
+    required ProfileId profileId,
+    required ActivityWindow window,
   });
 
   /// The habit's occurrences within [year]/[month], keyed by anchor day, for

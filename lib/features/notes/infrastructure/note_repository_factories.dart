@@ -24,6 +24,11 @@ const Map<String, String> noteEntityOwnerTables = <String, String>{
   NoteEntityTargetType.goal: 'goals',
   NoteEntityTargetType.roadmap: 'roadmaps',
   NoteEntityTargetType.learningResource: 'courses',
+  // Wave 6: a habit owns `(profile_id, id)` in `habits` and can be linked from
+  // a canonical note (R-HABIT-001, R-NOTE-002). Registered here as part of the
+  // Wave 13 reachability completion so all six recognized note-entity target
+  // types are linkable.
+  NoteEntityTargetType.habit: 'habits',
   // Wave 9 (task 10.5): a logged workout session owns `(profile_id, id)` in
   // `workout_sessions` and can be linked from a canonical note so workouts
   // participate in the unified entity-link graph (R-FIT-001, R-NOTE-002).

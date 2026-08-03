@@ -6,6 +6,12 @@ import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/local_date.dart';
 import 'package:forge/core/domain/local_date_time.dart';
 import 'package:forge/core/domain/result.dart';
+import 'package:forge/core/ui/components/date_time_field.dart';
+import 'package:forge/core/ui/components/presentation_contracts.dart';
+import 'package:forge/core/ui/components/recurrence_editor.dart' as rce;
+import 'package:forge/core/ui/components/save_sync_status.dart';
+import 'package:forge/core/ui/components/section.dart';
+import 'package:forge/core/ui/components/status_indicator.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/tasks/application/recurrence_commands.dart';
@@ -13,6 +19,7 @@ import 'package:forge/features/tasks/application/task_command_service.dart';
 import 'package:forge/features/tasks/application/task_commands.dart';
 import 'package:forge/features/tasks/application/task_detail.dart';
 import 'package:forge/features/tasks/domain/recurrence/recurrence_end.dart';
+import 'package:forge/features/tasks/domain/recurrence/recurrence_engine.dart';
 import 'package:forge/features/tasks/domain/recurrence/recurrence_frequency.dart';
 import 'package:forge/features/tasks/domain/recurrence/recurrence_rule.dart';
 import 'package:forge/features/tasks/domain/recurrence/recurrence_weekday.dart';
@@ -22,16 +29,23 @@ import 'package:forge/features/tasks/presentation/task_labels.dart';
 import 'package:forge/features/tasks/presentation/task_providers.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 
-enum _DueType { none, date, instant }
-
-/// Progressive-disclosure task editor (R-TASK-001, R-TASK-003, R-TASK-004,
-/// R-TASK-005, R-TASK-010).
+/// Progressive-disclosure task editor migrated to the Forge Foundry composed
+/// anatomy (`UXR-SCR-003`, `UXR-SAFE-003`).
 ///
 /// Title comes first (fast path); every other field lives behind "More
-/// options" so quick capture stays one field (ux-design §7). All fields are
-/// keyboard reachable with labels and validation messages that are not
-/// color-only (NFR-A11Y-001/002). On a storage/validation failure the entered
-/// text is retained (ux-design Error Handling).
+/// options" so quick capture stays one field. Once expanded the form is
+/// composed from the ordered shared [Section]s the task detail/form contract
+/// prescribes: schedule → recurrence → organization → hierarchy/relations →
+/// notes. The mutually-exclusive due modes (date-only vs exact instant) are
+/// presented by the shared [DateTimeField], which structurally can never hold
+/// both due forms and never fabricates an instant from a floating date
+/// (`UXR-CMP-002`); recurrence uses the shared [RecurrenceEditor] with a
+/// plain-language summary and an occurrence-impact preview before commit.
+///
+/// This is a presentation migration: no domain, repository, or command logic
+/// changed. On a storage/validation failure the entered text is retained
+/// (`UXR-SAFE-003`), and all controls are keyboard reachable with text labels
+/// and non-color-only validation (`NFR-A11Y-001`/`002`).
 final class TaskEditorScreen extends ConsumerStatefulWidget {
   const TaskEditorScreen({this.initial, super.key});
 
@@ -47,32 +61,51 @@ final class TaskEditorScreen extends ConsumerStatefulWidget {
 class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _title;
-  late final TextEditingController _dueDate;
-  late final TextEditingController _dueTime;
   late final TextEditingController _scheduled;
   late final TextEditingController _estimate;
   late final TextEditingController _tags;
   late final TextEditingController _noteId;
   late final TextEditingController _parentId;
-  late final TextEditingController _interval;
-  late final TextEditingController _count;
 
   LifeAreaId? _areaId;
   String _priority = 'none';
-  _DueType _dueType = _DueType.none;
-  RecurrenceFrequency? _frequency;
-  final Set<RecurrenceWeekday> _weekdays = <RecurrenceWeekday>{};
-  bool _endAfterCount = false;
   bool _expanded = false;
   bool _saving = false;
+  // Quiet local save-status tracking, aligned with the Notes editor pattern
+  // (`UXR-FBK-001`): the editor surfaces a quiet `saved → dirty → saving`
+  // chip that never announces on routine edits, and only the non-routine
+  // `failed` state breaks the silence. This is presentation-only — it changes
+  // nothing about when or how the task is persisted (`UXR-CMP-001`).
+  bool _dirty = false;
+  bool _saveFailed = false;
+
+  // Mutually-exclusive due state. The single source of truth is [_dueDay] +
+  // [_dueTimeOfDay] + [_dueExactTime]; the [DueIntent] passed to the shared
+  // field is derived from them so a date-only value and an instant can never
+  // coexist (`UXR-CMP-002`).
+  bool _dueExactTime = false;
+  LocalDate? _dueDay;
+  LocalTime? _dueTimeOfDay;
+  DateTimeFieldKind _dueKind = DateTimeFieldKind.empty;
+  String? _dueError;
+
+  // Recurrence state (create flow only, matching the baseline: recurrence is
+  // attached to a freshly created task; editing scope lives on the detail).
+  bool _repeats = false;
+  rce.RecurrenceFrequency _recFrequency = rce.RecurrenceFrequency.daily;
+  int _recInterval = 1;
+  final Set<int> _recWeekdays = <int>{};
+  int? _recMonthDay;
+  rce.RecurrenceEndMode _recEndMode = rce.RecurrenceEndMode.never;
+  // The shared RecurrenceEditor exposes the end mode but not a count field, so
+  // "after N times" uses a fixed default horizon in Tranche A.
+  static const int _recEndCount = 10;
 
   @override
   void initState() {
     super.initState();
     final TaskDetail? initial = widget.initial;
     _title = TextEditingController(text: initial?.title ?? '');
-    _dueDate = TextEditingController(text: initial?.dueDate ?? '');
-    _dueTime = TextEditingController();
     _scheduled = TextEditingController(text: initial?.scheduledDate ?? '');
     _estimate = TextEditingController(
       text: initial?.estimateMinutes?.toString() ?? '',
@@ -80,33 +113,111 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     _tags = TextEditingController(text: initial?.tagIds.join(', ') ?? '');
     _noteId = TextEditingController(text: initial?.noteId ?? '');
     _parentId = TextEditingController(text: initial?.parentTaskId ?? '');
-    _interval = TextEditingController(text: '1');
-    _count = TextEditingController(text: '10');
     _priority = initial?.priorityWire ?? 'none';
     _areaId = initial == null ? null : LifeAreaId(initial.lifeAreaId);
     if (initial != null) {
-      if (initial.dueDate != null) {
-        _dueType = _DueType.date;
-      } else if (initial.dueAtUtc != null) {
-        _dueType = _DueType.instant;
-      }
       _expanded = true;
+      _loadInitialDue(initial);
+    }
+  }
+
+  void _loadInitialDue(TaskDetail initial) {
+    if (initial.dueDate != null) {
+      try {
+        _dueDay = LocalDate.parse(initial.dueDate!);
+        _dueExactTime = false;
+        _dueKind = DateTimeFieldKind.valid;
+      } on FormatException {
+        _dueKind = DateTimeFieldKind.empty;
+      }
+      return;
+    }
+    if (initial.dueAtUtc != null) {
+      final DateTime instant = DateTime.fromMicrosecondsSinceEpoch(
+        initial.dueAtUtc!,
+        isUtc: true,
+      );
+      _dueDay = LocalDate(instant.year, instant.month, instant.day);
+      _dueTimeOfDay = LocalTime(instant.hour, instant.minute, instant.second);
+      _dueExactTime = true;
+      _dueKind = DateTimeFieldKind.valid;
     }
   }
 
   @override
   void dispose() {
     _title.dispose();
-    _dueDate.dispose();
-    _dueTime.dispose();
     _scheduled.dispose();
     _estimate.dispose();
     _tags.dispose();
     _noteId.dispose();
     _parentId.dispose();
-    _interval.dispose();
-    _count.dispose();
     super.dispose();
+  }
+
+  /// The quiet local save state the editor surfaces (`UXR-FBK-001`).
+  LocalSaveState get _localSaveState {
+    if (_saveFailed) {
+      return LocalSaveState.failed;
+    }
+    if (_saving) {
+      return LocalSaveState.saving;
+    }
+    if (_dirty) {
+      return LocalSaveState.dirty;
+    }
+    return LocalSaveState.saved;
+  }
+
+  /// The quiet local save-status chip, aligned with the Notes editor
+  /// (`UXR-FBK-001`). Routine states (saved / unsaved / saving) render through
+  /// the shared save/sync contract as silent [StatusIndicator] chips; only the
+  /// non-routine `failed` state announces and offers Retry. For a brand-new,
+  /// untouched task there is nothing to report yet, so the chip is omitted
+  /// until the form is dirty (or a save is in flight / failed).
+  Widget _saveStatusChip(AppLocalizations l10n) {
+    final LocalSaveState state = _localSaveState;
+    final bool show =
+        widget.isEditing ||
+        _dirty ||
+        _saving ||
+        _saveFailed ||
+        state != LocalSaveState.saved;
+    if (!show) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: ForgeSpacing.xs),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: StatusIndicator(
+          state: localSaveStatusViewState(
+            state,
+            LocalSaveStatusStrings(
+              saved: l10n.taskEditorSaved,
+              dirty: l10n.taskEditorStatusUnsaved,
+              saving: l10n.taskEditorStatusSaving,
+              conflict: l10n.taskEditorStatusUnsaved,
+              failed: l10n.taskEditorStatusFailed,
+              retryAction: l10n.actionRetry,
+            ),
+          ),
+          intents: CallbackStatusIndicatorIntents(onRetry: (_) => _save()),
+        ),
+      ),
+    );
+  }
+
+  /// Marks the form dirty on any edit so the quiet status chip reflects
+  /// uncommitted changes. Clears a prior failure so a fresh edit can retry.
+  void _markDirty() {
+    if (_dirty && !_saveFailed) {
+      return;
+    }
+    setState(() {
+      _dirty = true;
+      _saveFailed = false;
+    });
   }
 
   @override
@@ -135,6 +246,10 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
       ),
       body: Form(
         key: _formKey,
+        // Any field edit marks the form dirty so the quiet save-status chip
+        // reflects uncommitted local changes (`UXR-FBK-001`). Routine edits
+        // never announce; the chip is silent until a save fails.
+        onChanged: _markDirty,
         child: ListView(
           restorationId: 'content-task-editor',
           padding: const EdgeInsets.all(ForgeSpacing.lg),
@@ -146,6 +261,8 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
+                  // Section 1 — title/completion. Title is the fast path and is
+                  // always visible; completion is managed from the detail.
                   TextFormField(
                     controller: _title,
                     autofocus: !widget.isEditing,
@@ -159,6 +276,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                         ? l10n.taskEditorTitleRequired
                         : null,
                   ),
+                  _saveStatusChip(l10n),
                   const SizedBox(height: ForgeSpacing.sm),
                   Align(
                     alignment: Alignment.centerLeft,
@@ -174,7 +292,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                       ),
                     ),
                   ),
-                  if (_expanded) ..._advancedFields(context, l10n, areas),
+                  if (_expanded) ..._orderedSections(context, l10n, areas),
                 ],
               ),
             ),
@@ -184,199 +302,486 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     );
   }
 
-  List<Widget> _advancedFields(
+  /// The ordered task-form sections (`UXR-SCR-003`): schedule → recurrence →
+  /// organization → hierarchy/relations → notes. Reminders are managed on the
+  /// task detail via the injected capability-aware slot, not in the form.
+  List<Widget> _orderedSections(
     BuildContext context,
     AppLocalizations l10n,
     List<TaskAreaOption> areas,
   ) {
     return <Widget>[
-      const SizedBox(height: ForgeSpacing.sm),
-      if (areas.isNotEmpty)
-        DropdownButtonFormField<String>(
-          initialValue: _areaId?.value,
-          decoration: InputDecoration(labelText: l10n.taskEditorArea),
-          items: <DropdownMenuItem<String>>[
-            for (final TaskAreaOption area in areas)
-              DropdownMenuItem<String>(
-                value: area.id.value,
-                child: Text(area.name),
-              ),
-          ],
-          onChanged: (String? value) => setState(
-            () => _areaId = value == null ? _areaId : LifeAreaId(value),
-          ),
-        ),
-      const SizedBox(height: ForgeSpacing.sm),
-      DropdownButtonFormField<String>(
-        initialValue: _priority,
-        decoration: InputDecoration(labelText: l10n.taskEditorPriority),
-        items: <DropdownMenuItem<String>>[
-          for (final String wire in const <String>[
-            'none',
-            'low',
-            'medium',
-            'high',
-            'urgent',
-          ])
-            DropdownMenuItem<String>(
-              value: wire,
-              child: Text(TaskLabels.priority(l10n, wire)),
-            ),
-        ],
-        onChanged: (String? value) =>
-            setState(() => _priority = value ?? 'none'),
-      ),
       const SizedBox(height: ForgeSpacing.md),
-      Text(l10n.taskEditorDue, style: Theme.of(context).textTheme.titleSmall),
-      const SizedBox(height: ForgeSpacing.xs),
-      SegmentedButton<_DueType>(
-        segments: <ButtonSegment<_DueType>>[
-          ButtonSegment<_DueType>(
-            value: _DueType.none,
-            label: Text(l10n.taskEditorDueNone),
-          ),
-          ButtonSegment<_DueType>(
-            value: _DueType.date,
-            label: Text(l10n.taskEditorDueDate),
-          ),
-          ButtonSegment<_DueType>(
-            value: _DueType.instant,
-            label: Text(l10n.taskEditorDueInstant),
-          ),
-        ],
-        selected: <_DueType>{_dueType},
-        onSelectionChanged: (Set<_DueType> value) =>
-            setState(() => _dueType = value.first),
+      _section(l10n.taskSectionSchedule, _scheduleContent(context, l10n)),
+      const SizedBox(height: ForgeSpacing.lg),
+      _section(l10n.taskSectionRecurrence, _recurrenceContent(context, l10n)),
+      const SizedBox(height: ForgeSpacing.lg),
+      _section(
+        l10n.taskSectionOrganization,
+        _organizationContent(context, l10n, areas),
       ),
-      if (_dueType != _DueType.none) ...<Widget>[
-        const SizedBox(height: ForgeSpacing.sm),
-        TextFormField(
-          controller: _dueDate,
-          decoration: InputDecoration(labelText: l10n.taskEditorDate),
-          validator: _validateOptionalDate,
-        ),
-      ],
-      if (_dueType == _DueType.instant) ...<Widget>[
-        const SizedBox(height: ForgeSpacing.sm),
-        TextFormField(
-          controller: _dueTime,
-          decoration: InputDecoration(labelText: l10n.taskEditorTime),
-          validator: _validateOptionalTime,
-        ),
-      ],
-      const SizedBox(height: ForgeSpacing.sm),
-      TextFormField(
-        controller: _scheduled,
-        decoration: InputDecoration(labelText: l10n.taskEditorScheduledDate),
-        validator: _validateOptionalDate,
-      ),
-      const SizedBox(height: ForgeSpacing.sm),
-      TextFormField(
-        controller: _estimate,
-        keyboardType: TextInputType.number,
-        decoration: InputDecoration(labelText: l10n.taskEditorEstimate),
-      ),
-      const SizedBox(height: ForgeSpacing.sm),
-      TextFormField(
-        controller: _tags,
-        decoration: InputDecoration(labelText: l10n.taskEditorTags),
-      ),
-      const SizedBox(height: ForgeSpacing.sm),
-      TextFormField(
-        controller: _noteId,
-        decoration: InputDecoration(labelText: l10n.taskEditorNoteId),
-      ),
-      const SizedBox(height: ForgeSpacing.sm),
-      TextFormField(
-        controller: _parentId,
-        decoration: InputDecoration(labelText: l10n.taskEditorParentId),
-      ),
-      if (!widget.isEditing) ..._recurrenceFields(context, l10n),
+      const SizedBox(height: ForgeSpacing.lg),
+      _section(l10n.taskSectionRelations, _relationsContent(l10n)),
+      const SizedBox(height: ForgeSpacing.lg),
+      _section(l10n.taskSectionNotes, _notesContent(l10n)),
     ];
   }
 
-  List<Widget> _recurrenceFields(BuildContext context, AppLocalizations l10n) {
-    return <Widget>[
-      const SizedBox(height: ForgeSpacing.md),
-      Text(
-        l10n.taskEditorRecurrence,
-        style: Theme.of(context).textTheme.titleSmall,
-      ),
-      const SizedBox(height: ForgeSpacing.xs),
-      DropdownButtonFormField<String>(
-        initialValue: _frequency?.wire ?? 'none',
-        decoration: InputDecoration(labelText: l10n.taskEditorRecurrence),
-        items: <DropdownMenuItem<String>>[
-          DropdownMenuItem<String>(
-            value: 'none',
-            child: Text(l10n.recurrenceNone),
+  Widget _section(String title, Widget child) {
+    return Section(
+      state: SectionViewState(title: title),
+      intents: const _StaticSectionIntents(),
+      child: child,
+    );
+  }
+
+  Widget _scheduleContent(BuildContext context, AppLocalizations l10n) {
+    final String tz = ref.read(tasksClockProvider).timezoneId();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        DateTimeField(
+          state: DateTimeFieldViewState(
+            due: _currentDue(tz),
+            exactTime: _dueExactTime,
+            kind: _dueKind,
+            label: l10n.taskEditorDue,
+            displayText: _dueDisplay(l10n),
+            timezoneLabel: _dueExactTime ? l10n.taskDueTimezone(tz) : null,
+            errorMessage: _dueError,
+            dateModeLabel: l10n.dateFieldModeDate,
+            dateTimeModeLabel: l10n.dateFieldModeDateTime,
+            noValueText: l10n.dateFieldNoValue,
+            pickerTooltip: l10n.dateFieldPickerTooltip,
+            clearTooltip: l10n.dateFieldClearTooltip,
+            typedEntryDateLabel: l10n.dateFieldTypedEntryDate,
+            typedEntryDateTimeLabel: l10n.dateFieldTypedEntryDateTime,
           ),
-          DropdownMenuItem<String>(
-            value: 'daily',
-            child: Text(l10n.recurrenceDaily),
+          intents: _DueIntentsAdapter(this),
+        ),
+        const SizedBox(height: ForgeSpacing.xs),
+        // Changing mode explains the stored interpretation/timezone
+        // (`UXR-SCR-003`).
+        Text(
+          _dueExactTime
+              ? l10n.taskDueModeExplainInstant
+              : l10n.taskDueModeExplainDate,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
-          DropdownMenuItem<String>(
-            value: 'weekly',
-            child: Text(l10n.recurrenceWeekly),
-          ),
-          DropdownMenuItem<String>(
-            value: 'monthly',
-            child: Text(l10n.recurrenceMonthly),
-          ),
-          DropdownMenuItem<String>(
-            value: 'yearly',
-            child: Text(l10n.recurrenceYearly),
-          ),
-        ],
-        onChanged: (String? value) => setState(() {
-          _frequency = (value == null || value == 'none')
-              ? null
-              : RecurrenceFrequency.fromWire(value);
-        }),
-      ),
-      if (_frequency != null) ...<Widget>[
+        ),
         const SizedBox(height: ForgeSpacing.sm),
         TextFormField(
-          controller: _interval,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: l10n.recurrenceInterval),
+          controller: _scheduled,
+          decoration: InputDecoration(labelText: l10n.taskEditorScheduledDate),
+          validator: _validateOptionalDate,
         ),
-        if (_frequency == RecurrenceFrequency.weekly) ...<Widget>[
-          const SizedBox(height: ForgeSpacing.sm),
-          Wrap(
-            spacing: ForgeSpacing.xs,
-            children: <Widget>[
-              for (final RecurrenceWeekday day in RecurrenceWeekday.values)
-                FilterChip(
-                  label: Text(day.wire),
-                  selected: _weekdays.contains(day),
-                  onSelected: (bool value) => setState(() {
-                    if (value) {
-                      _weekdays.add(day);
-                    } else {
-                      _weekdays.remove(day);
-                    }
-                  }),
-                ),
-            ],
-          ),
-        ],
-        const SizedBox(height: ForgeSpacing.sm),
+      ],
+    );
+  }
+
+  Widget _recurrenceContent(BuildContext context, AppLocalizations l10n) {
+    if (widget.isEditing) {
+      // Editing scope for an existing series is offered on the task detail
+      // (this occurrence / this and future), preserving the baseline flow.
+      return Text(
+        l10n.taskDetailRepeatsSummary,
+        style: Theme.of(context).textTheme.bodyMedium,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(l10n.recurrenceEndAfter),
-          value: _endAfterCount,
-          onChanged: (bool value) => setState(() => _endAfterCount = value),
+          title: Text(l10n.taskEditorRecurrence),
+          value: _repeats,
+          onChanged: (bool value) {
+            _markDirty();
+            setState(() => _repeats = value);
+          },
         ),
-        if (_endAfterCount)
-          TextFormField(
-            controller: _count,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: l10n.recurrenceEndCount),
+        if (_repeats)
+          rce.RecurrenceEditor(
+            state: _recurrenceViewState(l10n),
+            intents: _RecurrenceIntentsAdapter(this),
           ),
       ],
-    ];
+    );
   }
+
+  rce.RecurrenceEditorViewState _recurrenceViewState(AppLocalizations l10n) {
+    final Clock clock = ref.read(tasksClockProvider);
+    final RecurrenceRule? rule = _buildRule(clock, _buildDue(clock));
+    final List<String> preview = _recurrencePreview(rule);
+    return rce.RecurrenceEditorViewState(
+      frequency: _recFrequency,
+      interval: _recInterval,
+      // Valid so the shared editor's own commit affordance mirrors Save.
+      kind: rce.RecurrenceEditorKind.valid,
+      weekdays: _recWeekdays,
+      monthDay: _recMonthDay,
+      endMode: _recEndMode,
+      endLabel: _recEndMode == rce.RecurrenceEndMode.afterCount
+          ? l10n.recurrenceEndCount
+          : null,
+      timezoneLabel: l10n.recurrenceTimezone(clock.timezoneId()),
+      previewOccurrences: preview,
+      summary: _recurrenceSummary(l10n),
+      labels: rce.RecurrenceEditorLabels(
+        semanticsLabel: l10n.taskSectionRecurrence,
+        repeatsLabel: l10n.recurrenceEditorRepeats,
+        dailyLabel: l10n.recurrenceDaily,
+        weeklyLabel: l10n.recurrenceWeekly,
+        monthlyLabel: l10n.recurrenceMonthly,
+        yearlyLabel: l10n.recurrenceYearly,
+        everyLabel: l10n.recurrenceInterval,
+        onDaysLabel: l10n.recurrenceEditorOnDays,
+        dayOfMonthLabel: l10n.recurrenceEditorDayOfMonth,
+        endsLabel: l10n.recurrenceEndLabel,
+        endNeverLabel: l10n.recurrenceEndNever,
+        endOnDateLabel: l10n.recurrenceEditorEndOnDate,
+        endAfterLabel: l10n.recurrenceEditorEndAfter,
+        decreaseTooltip: l10n.recurrenceEditorDecrease,
+        increaseTooltip: l10n.recurrenceEditorIncrease,
+        nextOccurrencesLabel: l10n.recurrenceEditorNextOccurrences,
+        editScopeThisLabel: l10n.recurrenceEditorScopeThis,
+        editScopeThisAndFutureLabel: l10n.recurrenceEditThisAndFutureShort,
+        editScopeAllLabel: l10n.recurrenceEditorScopeAll,
+        saveLabel: l10n.recurrenceEditorSave,
+        weekdayLabels: <String>[
+          l10n.weekdayShortMon,
+          l10n.weekdayShortTue,
+          l10n.weekdayShortWed,
+          l10n.weekdayShortThu,
+          l10n.weekdayShortFri,
+          l10n.weekdayShortSat,
+          l10n.weekdayShortSun,
+        ],
+      ),
+    );
+  }
+
+  Widget _organizationContent(
+    BuildContext context,
+    AppLocalizations l10n,
+    List<TaskAreaOption> areas,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (areas.isNotEmpty) ...<Widget>[
+          DropdownButtonFormField<String>(
+            initialValue: _areaId?.value,
+            decoration: InputDecoration(labelText: l10n.taskEditorArea),
+            items: <DropdownMenuItem<String>>[
+              for (final TaskAreaOption area in areas)
+                DropdownMenuItem<String>(
+                  value: area.id.value,
+                  child: Text(area.name),
+                ),
+            ],
+            onChanged: (String? value) => setState(
+              () => _areaId = value == null ? _areaId : LifeAreaId(value),
+            ),
+          ),
+          const SizedBox(height: ForgeSpacing.sm),
+        ],
+        DropdownButtonFormField<String>(
+          initialValue: _priority,
+          decoration: InputDecoration(labelText: l10n.taskEditorPriority),
+          items: <DropdownMenuItem<String>>[
+            for (final String wire in const <String>[
+              'none',
+              'low',
+              'medium',
+              'high',
+              'urgent',
+            ])
+              DropdownMenuItem<String>(
+                value: wire,
+                child: Text(TaskLabels.priority(l10n, wire)),
+              ),
+          ],
+          onChanged: (String? value) =>
+              setState(() => _priority = value ?? 'none'),
+        ),
+        const SizedBox(height: ForgeSpacing.sm),
+        TextFormField(
+          controller: _tags,
+          decoration: InputDecoration(labelText: l10n.taskEditorTags),
+        ),
+        const SizedBox(height: ForgeSpacing.sm),
+        TextFormField(
+          controller: _estimate,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: l10n.taskEditorEstimate),
+        ),
+      ],
+    );
+  }
+
+  Widget _relationsContent(AppLocalizations l10n) {
+    return TextFormField(
+      controller: _parentId,
+      decoration: InputDecoration(labelText: l10n.taskEditorParentId),
+    );
+  }
+
+  Widget _notesContent(AppLocalizations l10n) {
+    return TextFormField(
+      controller: _noteId,
+      decoration: InputDecoration(labelText: l10n.taskEditorNoteId),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Due (DateTimeField) intents and derivation.
+  // ---------------------------------------------------------------------------
+
+  DueIntent _currentDue(String tz) {
+    final LocalDate? day = _dueDay;
+    if (day == null) {
+      return const NoDueIntent();
+    }
+    if (!_dueExactTime) {
+      return FloatingDueDate(day);
+    }
+    final LocalTime? time = _dueTimeOfDay;
+    if (time == null) {
+      // Exact mode without a time yet: no instant is fabricated.
+      return const NoDueIntent();
+    }
+    return ExactDueInstant(
+      instantUtc: DateTime.utc(
+        day.year,
+        day.month,
+        day.day,
+        time.hour,
+        time.minute,
+        time.second,
+      ),
+      displayTimeZone: tz,
+    );
+  }
+
+  String? _dueDisplay(AppLocalizations l10n) {
+    final LocalDate? day = _dueDay;
+    if (day == null) {
+      return null;
+    }
+    if (!_dueExactTime) {
+      return l10n.taskDueLabel(day.iso);
+    }
+    final LocalTime? time = _dueTimeOfDay;
+    if (time == null) {
+      return null;
+    }
+    return l10n.taskDueInstantLabel(
+      day.iso,
+      '${_pad2(time.hour)}:${_pad2(time.minute)}',
+    );
+  }
+
+  void _dueModeChanged(bool exactTime) {
+    _markDirty();
+    setState(() {
+      _dueExactTime = exactTime;
+      if (!exactTime) {
+        _dueTimeOfDay = null;
+      }
+      if (_dueDay == null) {
+        _dueKind = DateTimeFieldKind.empty;
+        _dueError = null;
+      } else if (exactTime && _dueTimeOfDay == null) {
+        _dueKind = DateTimeFieldKind.invalid;
+        _dueError = context.l10n.taskEditorInvalidTime;
+      } else {
+        _dueKind = DateTimeFieldKind.valid;
+        _dueError = null;
+      }
+    });
+  }
+
+  void _dueTyped(String raw) {
+    _markDirty();
+    final AppLocalizations l10n = context.l10n;
+    final String text = raw.trim();
+    if (text.isEmpty) {
+      setState(() {
+        _dueDay = null;
+        _dueTimeOfDay = null;
+        _dueKind = DateTimeFieldKind.empty;
+        _dueError = null;
+      });
+      return;
+    }
+    if (!_dueExactTime) {
+      try {
+        final LocalDate day = LocalDate.parse(text);
+        setState(() {
+          _dueDay = day;
+          _dueKind = DateTimeFieldKind.valid;
+          _dueError = null;
+        });
+      } on FormatException {
+        setState(() {
+          _dueKind = DateTimeFieldKind.invalid;
+          _dueError = l10n.taskEditorInvalidDate;
+        });
+      }
+      return;
+    }
+    final List<String> parts = text.split(RegExp(r'[ T]'));
+    try {
+      final LocalDate day = LocalDate.parse(parts[0]);
+      if (parts.length < 2) {
+        throw const FormatException('time required');
+      }
+      final LocalTime time = LocalTime.parse(parts[1]);
+      setState(() {
+        _dueDay = day;
+        _dueTimeOfDay = time;
+        _dueKind = DateTimeFieldKind.valid;
+        _dueError = null;
+      });
+    } on FormatException {
+      setState(() {
+        _dueKind = DateTimeFieldKind.invalid;
+        _dueError = l10n.taskEditorInvalidDate;
+      });
+    }
+  }
+
+  Future<void> _duePicker() async {
+    _markDirty();
+    final AppLocalizations l10n = context.l10n;
+    final DateTime seed = _dueDay == null
+        ? DateTime.now()
+        : DateTime(_dueDay!.year, _dueDay!.month, _dueDay!.day);
+    final DateTime? pickedDate = await showDatePicker(
+      context: context,
+      initialDate: seed,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (pickedDate == null || !mounted) {
+      return;
+    }
+    final LocalDate day = LocalDate(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+    );
+    if (!_dueExactTime) {
+      setState(() {
+        _dueDay = day;
+        _dueTimeOfDay = null;
+        _dueKind = DateTimeFieldKind.valid;
+        _dueError = null;
+      });
+      return;
+    }
+    final TimeOfDay? pickedTime = await showTimePicker(
+      context: context,
+      initialTime: _dueTimeOfDay == null
+          ? TimeOfDay.now()
+          : TimeOfDay(hour: _dueTimeOfDay!.hour, minute: _dueTimeOfDay!.minute),
+    );
+    if (!mounted) {
+      return;
+    }
+    if (pickedTime == null) {
+      setState(() {
+        _dueDay = day;
+        _dueKind = DateTimeFieldKind.invalid;
+        _dueError = l10n.taskEditorInvalidTime;
+      });
+      return;
+    }
+    setState(() {
+      _dueDay = day;
+      _dueTimeOfDay = LocalTime(pickedTime.hour, pickedTime.minute);
+      _dueKind = DateTimeFieldKind.valid;
+      _dueError = null;
+    });
+  }
+
+  void _dueClear() {
+    _markDirty();
+    setState(() {
+      _dueDay = null;
+      _dueTimeOfDay = null;
+      _dueKind = DateTimeFieldKind.empty;
+      _dueError = null;
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Recurrence (RecurrenceEditor) intents and derivation.
+  // ---------------------------------------------------------------------------
+
+  void _recFrequencyChanged(rce.RecurrenceFrequency frequency) {
+    _markDirty();
+    setState(() => _recFrequency = frequency);
+  }
+
+  void _recIntervalChanged(int interval) {
+    _markDirty();
+    setState(() => _recInterval = interval < 1 ? 1 : interval);
+  }
+
+  void _recWeekdayToggled(int weekday) {
+    _markDirty();
+    setState(() {
+      if (!_recWeekdays.add(weekday)) {
+        _recWeekdays.remove(weekday);
+      }
+    });
+  }
+
+  void _recMonthDayChanged(int day) {
+    _markDirty();
+    setState(() => _recMonthDay = day);
+  }
+
+  void _recEndModeChanged(rce.RecurrenceEndMode mode) {
+    _markDirty();
+    setState(() => _recEndMode = mode);
+  }
+
+  String _recurrenceSummary(AppLocalizations l10n) {
+    String base = switch (_recFrequency) {
+      rce.RecurrenceFrequency.daily => l10n.recurrenceSummaryDaily(
+        _recInterval,
+      ),
+      rce.RecurrenceFrequency.weekly => l10n.recurrenceSummaryWeekly(
+        _recInterval,
+      ),
+      rce.RecurrenceFrequency.monthly => l10n.recurrenceSummaryMonthly(
+        _recInterval,
+      ),
+      rce.RecurrenceFrequency.yearly => l10n.recurrenceSummaryYearly(
+        _recInterval,
+      ),
+    };
+    if (_recFrequency == rce.RecurrenceFrequency.weekly &&
+        _recWeekdays.isNotEmpty) {
+      final List<int> ordered = _recWeekdays.toList()..sort();
+      final String days = ordered
+          .map((int iso) => _weekdayShort(l10n, iso))
+          .join(', ');
+      base = '$base ${l10n.recurrenceSummaryOnDays(days)}';
+    }
+    if (_recEndMode == rce.RecurrenceEndMode.afterCount) {
+      base = '$base${l10n.recurrenceSummaryEndCount(_recEndCount)}';
+    }
+    return base;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Save (unchanged command logic; presentation-only migration).
+  // ---------------------------------------------------------------------------
 
   String? _validateOptionalDate(String? value) {
     if (value == null || value.trim().isEmpty) {
@@ -387,18 +792,6 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
       return null;
     } on FormatException {
       return context.l10n.taskEditorInvalidDate;
-    }
-  }
-
-  String? _validateOptionalTime(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return null;
-    }
-    try {
-      LocalTime.parse(value.trim());
-      return null;
-    } on FormatException {
-      return context.l10n.taskEditorInvalidTime;
     }
   }
 
@@ -416,7 +809,13 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     }
 
     final TaskDue? due = _buildDue(clock);
-    if (due == null && _dueType != _DueType.none) {
+    if (due == null) {
+      // Exact mode selected without a valid time; surface the field error and
+      // retain all input (`UXR-SAFE-003`).
+      setState(() {
+        _dueKind = DateTimeFieldKind.invalid;
+        _dueError = l10n.taskEditorInvalidTime;
+      });
       _showError(l10n, 'task.invalid_field');
       return;
     }
@@ -434,7 +833,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         input: UpdateTaskInput(
           title: _title.text.trim(),
           priority: TaskPriority.fromWire(_priority),
-          due: due ?? TaskDue.none,
+          due: due,
           scheduledDate: Opt<String?>(_trimOrNull(_scheduled.text)),
           estimateMinutes: Opt<int?>(_intOrNull(_estimate.text)),
           noteId: Opt<NoteId?>(_noteOrNull(_noteId.text)),
@@ -455,7 +854,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
           lifeAreaId: area,
           title: _title.text.trim(),
           priority: TaskPriority.fromWire(_priority),
-          due: due ?? TaskDue.none,
+          due: due,
           scheduledDate: _trimOrNull(_scheduled.text),
           estimateMinutes: _intOrNull(_estimate.text),
           noteId: _noteOrNull(_noteId.text),
@@ -470,7 +869,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
 
     // Attach recurrence for a freshly created task (R-TASK-005).
     if (!widget.isEditing &&
-        _frequency != null &&
+        _repeats &&
         createdId != null &&
         result is Success<CommittedCommandResult>) {
       final recurrence = ref.read(tasksRecurrenceServiceProvider);
@@ -488,60 +887,52 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     if (!mounted) {
       return;
     }
-    setState(() => _saving = false);
     switch (result) {
       case Success<CommittedCommandResult>():
+        // Committed locally: the quiet status settles to saved before the
+        // editor closes (`UXR-FBK-001`).
+        setState(() {
+          _saving = false;
+          _dirty = false;
+          _saveFailed = false;
+        });
         Navigator.of(context).pop(true);
       case Failed<CommittedCommandResult>(failure: final Failure failure):
+        // A failure retains all entered text and surfaces the non-routine
+        // "Couldn't save" status with Retry (`UXR-SAFE-003`, `UXR-FBK-001`).
+        setState(() {
+          _saving = false;
+          _saveFailed = true;
+        });
         _showError(l10n, failure.code);
     }
   }
 
   TaskDue? _buildDue(Clock clock) {
-    switch (_dueType) {
-      case _DueType.none:
-        return TaskDue.none;
-      case _DueType.date:
-        final String date = _dueDate.text.trim();
-        if (date.isEmpty) {
-          return null;
-        }
-        try {
-          LocalDate.parse(date);
-          return TaskDue.onDate(date);
-        } on FormatException {
-          return null;
-        }
-      case _DueType.instant:
-        final String date = _dueDate.text.trim();
-        final String time = _dueTime.text.trim();
-        if (date.isEmpty || time.isEmpty) {
-          return null;
-        }
-        try {
-          final LocalDate d = LocalDate.parse(date);
-          final LocalTime t = LocalTime.parse(time);
-          final int micros = DateTime.utc(
-            d.year,
-            d.month,
-            d.day,
-            t.hour,
-            t.minute,
-            t.second,
-          ).microsecondsSinceEpoch;
-          return TaskDue.atInstant(
-            utcMicros: micros,
-            timezoneId: clock.timezoneId(),
-          );
-        } on FormatException {
-          return null;
-        }
+    final LocalDate? day = _dueDay;
+    if (day == null) {
+      return TaskDue.none;
     }
+    if (!_dueExactTime) {
+      return TaskDue.onDate(day.iso);
+    }
+    final LocalTime? time = _dueTimeOfDay;
+    if (time == null) {
+      return null;
+    }
+    final int micros = DateTime.utc(
+      day.year,
+      day.month,
+      day.day,
+      time.hour,
+      time.minute,
+      time.second,
+    ).microsecondsSinceEpoch;
+    return TaskDue.atInstant(utcMicros: micros, timezoneId: clock.timezoneId());
   }
 
   RecurrenceRule? _buildRule(Clock clock, TaskDue? due) {
-    final RecurrenceFrequency? freq = _frequency;
-    if (freq == null) {
+    if (!_repeats) {
       return null;
     }
     final String startIso =
@@ -550,17 +941,25 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         _todayIso(clock);
     try {
       final LocalDate start = LocalDate.parse(startIso);
-      final int interval = int.tryParse(_interval.text.trim()) ?? 1;
-      final RecurrenceEnd end = _endAfterCount
-          ? RecurrenceEnd.count(int.tryParse(_count.text.trim()) ?? 1)
-          : RecurrenceEnd.never;
+      final RecurrenceFrequency freq = _toDomainFrequency(_recFrequency);
+      final RecurrenceEnd end = switch (_recEndMode) {
+        rce.RecurrenceEndMode.never => RecurrenceEnd.never,
+        rce.RecurrenceEndMode.afterCount => RecurrenceEnd.count(
+          _recEndCount < 1 ? 1 : _recEndCount,
+        ),
+        rce.RecurrenceEndMode.onDate => RecurrenceEnd.never,
+      };
       return RecurrenceRule(
         frequency: freq,
         start: start,
         timezoneId: clock.timezoneId(),
-        interval: interval < 1 ? 1 : interval,
-        byWeekdays: freq == RecurrenceFrequency.weekly && _weekdays.isNotEmpty
-            ? _weekdays
+        interval: _recInterval < 1 ? 1 : _recInterval,
+        byWeekdays:
+            freq == RecurrenceFrequency.weekly && _recWeekdays.isNotEmpty
+            ? _recWeekdays.map(RecurrenceWeekday.fromIso).toSet()
+            : null,
+        byMonthDays: freq == RecurrenceFrequency.monthly && _recMonthDay != null
+            ? <int>{_recMonthDay!}
             : null,
         end: end,
       );
@@ -580,6 +979,37 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
       .map((String t) => t.trim())
       .where((String t) => t.isNotEmpty)
       .toList(growable: false);
+
+  static RecurrenceFrequency _toDomainFrequency(rce.RecurrenceFrequency f) =>
+      switch (f) {
+        rce.RecurrenceFrequency.daily => RecurrenceFrequency.daily,
+        rce.RecurrenceFrequency.weekly => RecurrenceFrequency.weekly,
+        rce.RecurrenceFrequency.monthly => RecurrenceFrequency.monthly,
+        rce.RecurrenceFrequency.yearly => RecurrenceFrequency.yearly,
+      };
+
+  static List<String> _recurrencePreview(RecurrenceRule? rule) {
+    if (rule == null) {
+      return const <String>[];
+    }
+    return RecurrenceEngine.take(
+      rule,
+      limit: 3,
+    ).map((LocalDate d) => d.iso).toList(growable: false);
+  }
+
+  static String _weekdayShort(AppLocalizations l10n, int isoWeekday) =>
+      switch (isoWeekday) {
+        1 => l10n.weekdayShortMon,
+        2 => l10n.weekdayShortTue,
+        3 => l10n.weekdayShortWed,
+        4 => l10n.weekdayShortThu,
+        5 => l10n.weekdayShortFri,
+        6 => l10n.weekdayShortSat,
+        _ => l10n.weekdayShortSun,
+      };
+
+  static String _pad2(int value) => value.toString().padLeft(2, '0');
 
   static String? _trimOrNull(String value) =>
       value.trim().isEmpty ? null : value.trim();
@@ -624,4 +1054,72 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     final RegExp idPattern = RegExp(r'"id"\s*:\s*"([^"]+)"');
     return idPattern.firstMatch(payload)?.group(1);
   }
+}
+
+/// No-op [SectionIntents] for the editor's static (non-collapsible,
+/// non-actionable) grouping sections.
+final class _StaticSectionIntents implements SectionIntents {
+  const _StaticSectionIntents();
+
+  @override
+  void actionInvoked() {}
+
+  @override
+  void collapseToggled() {}
+
+  @override
+  void retryRequested() {}
+}
+
+/// Routes [DateTimeField] intents into the editor state.
+final class _DueIntentsAdapter implements DateTimeFieldIntents {
+  _DueIntentsAdapter(this._state);
+
+  final _TaskEditorScreenState _state;
+
+  @override
+  void modeChanged({required bool exactTime}) =>
+      _state._dueModeChanged(exactTime);
+
+  @override
+  void typedEntrySubmitted(String raw) => _state._dueTyped(raw);
+
+  @override
+  void pickerRequested() => _state._duePicker();
+
+  @override
+  void clearRequested() => _state._dueClear();
+}
+
+/// Routes [RecurrenceEditor] intents into the editor state.
+final class _RecurrenceIntentsAdapter implements rce.RecurrenceEditorIntents {
+  _RecurrenceIntentsAdapter(this._state);
+
+  final _TaskEditorScreenState _state;
+
+  @override
+  void frequencyChanged(rce.RecurrenceFrequency frequency) =>
+      _state._recFrequencyChanged(frequency);
+
+  @override
+  void intervalChanged(int interval) => _state._recIntervalChanged(interval);
+
+  @override
+  void weekdayToggled(int weekday) => _state._recWeekdayToggled(weekday);
+
+  @override
+  void monthDayChanged(int day) => _state._recMonthDayChanged(day);
+
+  @override
+  void endModeChanged(rce.RecurrenceEndMode mode) =>
+      _state._recEndModeChanged(mode);
+
+  @override
+  void editScopeChosen(rce.RecurrenceEditScope scope) {
+    // Edit-scope only applies to an existing series (impact-choice state),
+    // which the create flow never enters.
+  }
+
+  @override
+  void commitRequested() => _state._save();
 }

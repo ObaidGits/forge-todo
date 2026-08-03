@@ -12,6 +12,7 @@ final class DesktopMenuActions {
     required this.onNewNote,
     required this.onSearch,
     required this.onCommandPalette,
+    required this.onRecentActivity,
     required this.onShowShortcuts,
     required this.onAbout,
     required this.onQuit,
@@ -21,6 +22,11 @@ final class DesktopMenuActions {
   final VoidCallback onNewNote;
   final VoidCallback onSearch;
   final VoidCallback onCommandPalette;
+
+  /// Opens the Recent activity sheet. This is the guaranteed visible
+  /// non-palette path for the palette's Recent activity command
+  /// (`UXR-A11Y-002`).
+  final VoidCallback onRecentActivity;
   final VoidCallback onShowShortcuts;
   final VoidCallback onAbout;
 
@@ -69,6 +75,7 @@ final class DesktopMenuBar extends StatelessWidget {
               menuChildren: <Widget>[
                 _item(l10n.menuSearch, actions.onSearch),
                 _item(l10n.menuCommandPalette, actions.onCommandPalette),
+                _item(l10n.menuRecentActivity, actions.onRecentActivity),
               ],
               child: Text(l10n.menuView),
             ),

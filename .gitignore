@@ -74,8 +74,10 @@ devtools_options.yaml
 # explicitly re-included below.
 # ---------------------------------------------------------------------------
 
-# Kiro spec workspace (requirements/design/tasks/steering).
+# Product specification workspace (requirements, design, tasks, working notes).
+# Maintained alongside the source but not distributed with it.
 /.kiro/
+/UI_UX_Redesign.md
 
 # Internal docs: architecture decision records, machine evidence, trace matrix,
 # governance policy, generated contracts, and internal release records.
@@ -86,6 +88,11 @@ devtools_options.yaml
 /docs/governance/
 /docs/generated/
 /docs/release/
+# Spec-traceability and device-probe records. Both cite task IDs from the
+# specification workspace and drive the governance tooling above, so they belong
+# to the same class rather than to the published developer docs.
+/docs/platform-test-matrix.md
+/docs/support/device-verification-runbook.md
 
 # Python governance/probe tooling and its tests (not part of the app build).
 /tool/
@@ -99,3 +106,16 @@ devtools_options.yaml
 /.github/workflows/maintenance-annual.yml
 /.github/workflows/maintenance-monthly.yml
 /.github/workflows/maintenance-quarterly.yml
+
+# Golden-test diff artifacts: regenerated on every failing run, never reviewed.
+test/**/failures/
+
+# Packaged desktop artifacts and the AppImage toolchain they are built with.
+# Both are large binaries reproduced by `flutter build linux` plus packaging/, and
+# the cached appimagetool differs per machine, so committing either would make the
+# tree non-reproducible as well as heavy.
+/Forge-*.AppImage
+/.appimage-cache/
+
+# Editor workspace settings: per-developer, not project configuration.
+/.vscode/

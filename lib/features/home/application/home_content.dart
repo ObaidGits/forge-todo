@@ -181,6 +181,142 @@ final class HabitOccurrenceSlot {
       targetKindWire == 'quantity';
 }
 
+/// One of the four measurable dimensions of the person being forged: the
+/// strength panel's Work / Habits / Study / Fitness rows.
+///
+/// The enum is the stable identity Home uses to pair a dimension's today
+/// reading with its activity recency; the visible label is chosen by the view.
+enum HomeDimension {
+  work,
+  habits,
+  study,
+  fitness;
+
+  /// Stable wire value, used for keys and semantics.
+  String get wire => name;
+}
+
+/// How recently a dimension was worked, so the strength panel can say what is
+/// going cold (R-HOME-001, `UXR-FND-007`).
+///
+/// This is the honest inverse of heat. It reports three genuinely different
+/// states and never blurs them together:
+///
+///  * **unavailable** — no wired data source at all ([available] false). The
+///    dimension is not cold, it is simply not measured.
+///  * **no data yet** — a wired source that has never recorded anything
+///    ([lastActivityDateIso] null). "Nothing logged ever" is not "cold for N
+///    days" and MUST NOT be rendered as one.
+///  * **cooling down** — a wired source whose last activity is
+///    [coolingThresholdDays] or more days before the current planning date.
+///
+/// [daysSinceLastActivity] is measured against the caller's current planning
+/// date, never against a wall clock, so it is deterministic and reproducible.
+final class DimensionActivity {
+  const DimensionActivity({
+    required this.dimension,
+    this.available = true,
+    this.lastActivityDateIso,
+    this.daysSinceLastActivity,
+  });
+
+  /// A dimension with no wired data source. It reports honestly rather than
+  /// implying neglect.
+  const DimensionActivity.unavailable(this.dimension)
+    : available = false,
+      lastActivityDateIso = null,
+      daysSinceLastActivity = null;
+
+  /// The number of days without activity after which a dimension reads as
+  /// cooling down. Three days is the threshold: a day off is rest, a long gap
+  /// is information.
+  static const int coolingThresholdDays = 3;
+
+  final HomeDimension dimension;
+
+  /// False when the dimension has no wired source in this build.
+  final bool available;
+
+  /// The most recent local date (`YYYY-MM-DD`) on which anything was logged for
+  /// this dimension, or null when nothing ever was.
+  final String? lastActivityDateIso;
+
+  /// Whole days from [lastActivityDateIso] to the current planning date (0 when
+  /// the last activity was today). Null when there is no last activity or no
+  /// source.
+  final int? daysSinceLastActivity;
+
+  /// True when a wired source has recorded at least one activity.
+  bool get hasEverBeenActive => available && lastActivityDateIso != null;
+
+  /// True when a wired source has never recorded anything — "no data yet",
+  /// which is a different statement from cooling down.
+  bool get hasNoDataYet => available && lastActivityDateIso == null;
+
+  /// True when the dimension has been untouched for [coolingThresholdDays] or
+  /// more days. Exactly three days is cooling; two days is not.
+  bool get isCoolingDown {
+    final int? days = daysSinceLastActivity;
+    return available && days != null && days >= coolingThresholdDays;
+  }
+}
+
+/// One day of the heat streak strip: a local date and the number of forged units
+/// recorded on it (R-HOME-001, `UXR-FND-007`).
+///
+/// The count is the honest numerator — tasks completed plus habit occurrences
+/// completed plus study, focus, and workout sessions logged on that day — and it
+/// is always recoverable next to the colour, never replaced by it.
+final class HeatStreakDay {
+  const HeatStreakDay({required this.dateIso, required this.forged});
+
+  /// The local date (`YYYY-MM-DD`) this cell represents.
+  final String dateIso;
+
+  /// Units forged on this day. Zero is a real, recorded zero.
+  final int forged;
+
+  /// True when nothing was forged — cold steel, visually distinct from a
+  /// low-but-nonzero day.
+  bool get isCold => forged == 0;
+}
+
+/// The trailing window of daily forged volume behind the strength panel
+/// (R-HOME-001).
+///
+/// Days are ordered oldest → newest and the window is self-relative: a day's
+/// heat is its count over [maximum], the window's own busiest day, so the strip
+/// never implies an invented target the user never set. When [maximum] is zero
+/// every day is genuinely cold and the strip says so rather than shading noise.
+final class HeatStreakWindow {
+  const HeatStreakWindow({required this.days, this.metricPolicyVersion = 'v1'});
+
+  const HeatStreakWindow.empty()
+    : days = const <HeatStreakDay>[],
+      metricPolicyVersion = 'v1';
+
+  /// The window's days, oldest first.
+  final List<HeatStreakDay> days;
+
+  /// The named metric policy the counts were computed under (`UXR-FND-007`).
+  final String metricPolicyVersion;
+
+  /// Total units forged across the window.
+  int get total => days.fold(0, (int a, HeatStreakDay d) => a + d.forged);
+
+  /// The busiest day's count — the normalization denominator.
+  int get maximum =>
+      days.fold(0, (int a, HeatStreakDay d) => d.forged > a ? d.forged : a);
+
+  /// True when at least one day in the window has activity.
+  bool get hasData => maximum > 0;
+
+  /// The self-relative heat fraction (`0..1`) for [day]: its count over the
+  /// window [maximum]. Zero when the whole window is cold.
+  double fractionOf(HeatStreakDay day) =>
+      maximum == 0 ? 0 : (day.forged / maximum).clamp(0.0, 1.0);
+}
+
 /// Non-blocking replication status shown as a quiet indicator (R-HOME-005).
 ///
 /// Optional sync lands Wave 8; MVP is local-only. It never blocks content and
@@ -209,6 +345,8 @@ final class HomeTodayContent {
     this.studyRecommendation,
     this.focus,
     this.quickNote,
+    this.dimensionActivity = const <DimensionActivity>[],
+    this.heatStreak = const HeatStreakWindow.empty(),
     this.syncStatus = HomeSyncStatus.localOnly,
   });
 
@@ -219,6 +357,8 @@ final class HomeTodayContent {
       studyRecommendation = null,
       focus = null,
       quickNote = null,
+      dimensionActivity = const <DimensionActivity>[],
+      heatStreak = const HeatStreakWindow.empty(),
       syncStatus = HomeSyncStatus.localOnly;
 
   final TodayAgenda agenda;
@@ -227,5 +367,23 @@ final class HomeTodayContent {
   final StudyRecommendationSlot? studyRecommendation;
   final FocusSlot? focus;
   final QuickNoteSlot? quickNote;
+
+  /// Activity recency for each forged dimension, in strength-panel order
+  /// (R-HOME-001). Empty before the read stack is wired.
+  final List<DimensionActivity> dimensionActivity;
+
+  /// The trailing daily forged-volume window behind the strength panel.
+  final HeatStreakWindow heatStreak;
+
   final HomeSyncStatus syncStatus;
+
+  /// The activity reading for [dimension], or null when it was not projected.
+  DimensionActivity? activityFor(HomeDimension dimension) {
+    for (final DimensionActivity activity in dimensionActivity) {
+      if (activity.dimension == dimension) {
+        return activity;
+      }
+    }
+    return null;
+  }
 }

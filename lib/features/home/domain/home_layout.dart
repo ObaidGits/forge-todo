@@ -44,9 +44,12 @@ final class HomeLayout {
     );
   }
 
-  /// The minimal useful default (R-HOME-002), ordered per ux-design §8:
-  /// urgent/overdue, then Today tasks, habits, resume learning, focus, quick
-  /// note, progress, and finally completed.
+  /// The canonical Today section order (`UXR-TDY-001`, R-HOME-002): urgent/
+  /// overdue, then Today tasks, habits, resume learning, focus, quick note,
+  /// progress, the Daily Summary/reflection branch, and finally the collapsed
+  /// Completed group. Completed always occupies the final position and is never
+  /// reorderable ahead of Daily Summary (`UXR-TDY-001`); the view enforces that
+  /// terminal position regardless of any stored order.
   static HomeLayout get defaultLayout => HomeLayout.from(order: _defaultOrder);
 
   static const List<HomeSectionKind> _defaultOrder = <HomeSectionKind>[
@@ -57,6 +60,7 @@ final class HomeLayout {
     HomeSectionKind.focus,
     HomeSectionKind.quickNote,
     HomeSectionKind.progress,
+    HomeSectionKind.dailySummary,
     HomeSectionKind.completed,
   ];
 

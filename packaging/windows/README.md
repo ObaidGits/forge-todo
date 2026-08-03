@@ -22,10 +22,10 @@ Requires [Inno Setup 6](https://jrsoftware.org/isdl.php) (`iscc` on `PATH`).
 flutter build windows --release
 # Download the VC++ redistributable next to the script (optional locally):
 Invoke-WebRequest https://aka.ms/vs/17/release/vc_redist.x64.exe -OutFile packaging\windows\vc_redist.x64.exe
-iscc /DAppVersion=0.1.0 packaging\windows\forge.iss
+iscc /DAppVersion=0.2.0 packaging\windows\forge.iss
 ```
 
-The compiled installer is written to `packaging\windows\Forge-0.1.0-windows-setup.exe`.
+The compiled installer is written to `packaging\windows\Forge-0.2.0-windows-setup.exe`.
 
 If `vc_redist.x64.exe` is not downloaded, the script still compiles and installs
 the app (the redistributable step is skipped via `skipifsourcedoesntexist` /

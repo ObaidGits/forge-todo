@@ -49,6 +49,7 @@ import 'package:forge/features/backup/infrastructure/pointycastle_backup_crypto.
 import 'package:forge/features/backup/infrastructure/recovery_center.dart'
     as backup_infra;
 import 'package:forge/features/backup/infrastructure/staged_restore.dart';
+import 'package:forge/features/fitness/application/fitness_activity_contract.dart';
 import 'package:forge/features/fitness/application/fitness_command_service.dart';
 import 'package:forge/features/fitness/application/fitness_query_service.dart';
 import 'package:forge/features/fitness/infrastructure/fitness_command_service_drift.dart';
@@ -57,6 +58,7 @@ import 'package:forge/features/fitness/infrastructure/fitness_read_repository.da
 import 'package:forge/features/fitness/infrastructure/fitness_remote_appliers.dart';
 import 'package:forge/features/fitness/infrastructure/fitness_repository_factories.dart';
 import 'package:forge/features/fitness/infrastructure/settings_water_tracking_store.dart';
+import 'package:forge/features/focus/application/focus_activity_contract.dart';
 import 'package:forge/features/focus/application/focus_command_service.dart';
 import 'package:forge/features/focus/application/focus_session_read_contract.dart';
 import 'package:forge/features/focus/application/focus_today_contract.dart';
@@ -64,6 +66,7 @@ import 'package:forge/features/focus/infrastructure/focus_command_service_drift.
 import 'package:forge/features/focus/infrastructure/focus_read_repository.dart';
 import 'package:forge/features/focus/infrastructure/focus_repository_factories.dart';
 import 'package:forge/features/goals/application/goal_command_service.dart';
+import 'package:forge/features/goals/application/goal_progress_read_service.dart';
 import 'package:forge/features/goals/application/roadmap_command_service.dart';
 import 'package:forge/features/goals/domain/goal_repository.dart';
 import 'package:forge/features/goals/domain/roadmap_repository.dart';
@@ -81,8 +84,10 @@ import 'package:forge/features/habits/infrastructure/habit_repository_factories.
 import 'package:forge/features/home/application/home_layout_store.dart';
 import 'package:forge/features/home/infrastructure/settings_home_layout_store.dart';
 import 'package:forge/features/insights/application/combined_time_metrics_service.dart';
+import 'package:forge/features/insights/application/goal_progress_metrics_service.dart';
 import 'package:forge/features/insights/application/period_insights_service.dart';
 import 'package:forge/features/insights/infrastructure/drift_aggregate_cache_store.dart';
+import 'package:forge/features/learning/application/learning_activity_contract.dart';
 import 'package:forge/features/learning/application/learning_command_service.dart';
 import 'package:forge/features/learning/application/learning_resume_contract.dart';
 import 'package:forge/features/learning/domain/learning_repository.dart';
@@ -91,18 +96,28 @@ import 'package:forge/features/learning/infrastructure/learning_read_repository.
 import 'package:forge/features/learning/infrastructure/learning_repository_factories.dart';
 import 'package:forge/features/notes/application/note_command_service.dart';
 import 'package:forge/features/notes/application/note_draft_journal.dart';
+import 'package:forge/features/notes/application/note_link_read_service.dart';
 import 'package:forge/features/notes/domain/note_repository.dart';
 import 'package:forge/features/notes/infrastructure/aead_note_draft_cipher.dart';
 import 'package:forge/features/notes/infrastructure/note_command_service_drift.dart';
 import 'package:forge/features/notes/infrastructure/note_draft_journal_drift.dart';
 import 'package:forge/features/notes/infrastructure/note_link_deletion_maintenance.dart';
+import 'package:forge/features/notes/infrastructure/note_link_read_repository.dart';
 import 'package:forge/features/notes/infrastructure/note_read_repository.dart';
 import 'package:forge/features/notes/infrastructure/note_repository_factories.dart';
+import 'package:forge/features/notifications/application/notification_settings_writer.dart';
+import 'package:forge/features/notifications/application/notification_transport.dart';
+import 'package:forge/features/notifications/application/reminder_command_service.dart';
+import 'package:forge/features/notifications/application/reminder_read_service.dart';
 import 'package:forge/features/notifications/application/reminder_service.dart';
 import 'package:forge/features/notifications/infrastructure/horizon_reminder_scheduler.dart';
+import 'package:forge/features/notifications/infrastructure/in_app_reminder_transport.dart';
 import 'package:forge/features/notifications/infrastructure/local_notifications_transport.dart';
+import 'package:forge/features/notifications/infrastructure/reminder_command_service_drift.dart';
+import 'package:forge/features/notifications/infrastructure/reminder_read_service_drift.dart';
 import 'package:forge/features/notifications/infrastructure/reminder_repositories.dart';
 import 'package:forge/features/notifications/infrastructure/reminder_repository_factories.dart';
+import 'package:forge/features/notifications/infrastructure/settings_notification_settings_store.dart';
 import 'package:forge/features/planner/application/planner_command_service.dart';
 import 'package:forge/features/planner/domain/planner_repository.dart';
 import 'package:forge/features/planner/infrastructure/planner_command_service_drift.dart';
@@ -110,17 +125,34 @@ import 'package:forge/features/planner/infrastructure/planner_read_repository.da
 import 'package:forge/features/planner/infrastructure/planner_repository_factories.dart';
 import 'package:forge/features/planner/infrastructure/planner_summary_repository.dart';
 import 'package:forge/features/search/application/saved_filters_store.dart';
+import 'package:forge/features/search/application/search_filter_engine.dart';
+import 'package:forge/features/search/application/search_filter_options.dart';
 import 'package:forge/features/search/application/search_service.dart';
+import 'package:forge/features/search/infrastructure/search_filter_options_repository.dart';
 import 'package:forge/features/search/infrastructure/search_read_repository.dart';
 import 'package:forge/features/search/infrastructure/search_repository_factories.dart';
 import 'package:forge/features/search/infrastructure/settings_saved_filters_store.dart';
+import 'package:forge/features/settings/application/appearance_preferences_store.dart';
+import 'package:forge/features/settings/infrastructure/settings_appearance_preferences_store.dart';
+import 'package:forge/features/sync/application/auth/supabase_auth_state_machine.dart';
+import 'package:forge/features/sync/application/content_sealing_gate.dart';
 import 'package:forge/features/sync/application/forge_replication_manifest.dart';
 import 'package:forge/features/sync/application/remote_applier.dart';
+import 'package:forge/features/sync/application/sync_content_key_service.dart';
 import 'package:forge/features/sync/application/sync_serialization.dart';
+import 'package:forge/features/sync/domain/auth/oauth_flow.dart';
+import 'package:forge/features/sync/domain/auth/pkce.dart';
 import 'package:forge/features/sync/domain/sync_backend_config.dart';
 import 'package:forge/features/sync/domain/sync_identity.dart';
 import 'package:forge/features/sync/infrastructure/gotrue_auth_client.dart';
+import 'package:forge/features/sync/infrastructure/oauth_crypto.dart';
+import 'package:forge/features/sync/infrastructure/pointycastle_content_key_wrapper.dart';
+import 'package:forge/features/sync/infrastructure/pointycastle_sync_content_cipher.dart';
+import 'package:forge/features/sync/infrastructure/secure_storage_content_key_cache.dart';
 import 'package:forge/features/sync/infrastructure/secure_token_store.dart';
+import 'package:forge/features/sync/infrastructure/settings_sync_content_key_store.dart';
+import 'package:forge/features/sync/infrastructure/supabase_content_key_gateway.dart';
+import 'package:forge/features/sync/infrastructure/supabase_oauth.dart';
 import 'package:forge/features/sync/infrastructure/supabase_remote_profile_gateway.dart';
 import 'package:forge/features/sync/infrastructure/supabase_sync_engine.dart';
 import 'package:forge/features/sync/infrastructure/supabase_sync_environment.dart';
@@ -158,15 +190,19 @@ final class BootstrapReady extends BootstrapResult {
     required this.clock,
     required this.profileId,
     required this.quickCaptureAreaId,
+    this.wasSeeded = false,
     required this.layoutStore,
+    required this.appearanceStore,
     required this.taskQuery,
     required this.taskCommands,
     required this.learningResume,
+    required this.learningActivity,
     required this.learningRepository,
     required this.learningCommands,
     required this.habitQuery,
     required this.habitCommands,
     required this.focusContract,
+    required this.focusActivity,
     required this.focusSessionRead,
     required this.focusCommands,
     // Tasks feature (list, detail, recurrence, trash + purge).
@@ -186,9 +222,12 @@ final class BootstrapReady extends BootstrapResult {
     required this.noteRepository,
     required this.noteCommands,
     required this.noteDeletion,
+    required this.noteLinkReads,
     this.noteDraftJournal,
     // Search feature.
     required this.searchService,
+    required this.searchFilterEngine,
+    required this.searchFilterOptions,
     required this.savedFilters,
     // Life Areas feature.
     required this.areaQuery,
@@ -196,16 +235,23 @@ final class BootstrapReady extends BootstrapResult {
     // Fitness feature (workout templates, sessions, body-weight measurements).
     required this.fitnessQuery,
     required this.fitnessCommands,
+    required this.fitnessActivity,
     // Insights feature (weekly/monthly comparisons).
     required this.insightsService,
+    required this.goalProgressMetricsService,
     // Notifications feature (rolling-horizon OS reminder reconciliation).
     required this.reminderService,
+    required this.reminderCommands,
+    required this.reminderReadService,
+    required this.notificationSettingsStore,
     // Backup / recovery feature (recovery center over staged restore).
     this.recoveryCenter,
     this.backupExporter,
     // Optional cloud sync (R-SYNC-001/005/007). Null unless a backend is
     // configured via dart-define; the default local-first build is unchanged.
     this.syncService,
+    required this.contentKeyService,
+    required this.sealingGate,
   });
 
   final DatabaseRuntime runtime;
@@ -213,10 +259,26 @@ final class BootstrapReady extends BootstrapResult {
   final Clock clock;
   final ProfileId profileId;
   final LifeAreaId quickCaptureAreaId;
+
+  /// True when this run created the profile and seeded the default Life Areas
+  /// (a genuine first launch), so the app can present the retained
+  /// first-run/onboarding flow (`UXR-SCR-010`). False on every later launch.
+  final bool wasSeeded;
+
   final HomeLayoutStore layoutStore;
+
+  /// The durable device-local appearance preference store: theme mode
+  /// (Light/Dark/System, `G1`) and visual intensity (Calm/Forge, `G2`). Written
+  /// as one row in the profile-owned `settings` table and never synced.
+  final AppearancePreferencesStore appearanceStore;
+
   final TaskQueryService taskQuery;
   final TaskCommandService taskCommands;
   final LearningResumeContract learningResume;
+
+  /// The learning per-day study-activity contract behind the Study dimension's
+  /// cooling-down reading and the heat streak strip (R-HOME-001).
+  final LearningActivityContract learningActivity;
 
   /// The learning read contract (domain repository) backing the Learn tab
   /// (R-LEARN-001..004).
@@ -229,6 +291,10 @@ final class BootstrapReady extends BootstrapResult {
   final HabitQueryService habitQuery;
   final HabitCommandService habitCommands;
   final FocusTodayContract focusContract;
+
+  /// The focus per-day activity contract contributing logged sessions to the
+  /// heat streak strip (R-HOME-001).
+  final FocusActivityContract focusActivity;
 
   /// The focus per-session read contract backing the `/focus/<id>` detail
   /// surface (R-FOCUS-003).
@@ -261,6 +327,10 @@ final class BootstrapReady extends BootstrapResult {
   final NoteCommandService noteCommands;
   final DeletionService noteDeletion;
 
+  /// The additive read facade for a note's outgoing entity links and an
+  /// entity's backlinks (R-NOTE-002).
+  final NoteLinkReadService noteLinkReads;
+
   /// The encrypted draft journal (R-NOTE-005). Null when no production draft
   /// cipher is available in this build; note create/edit/list still work, only
   /// crash-recovery drafts are unavailable.
@@ -268,6 +338,8 @@ final class BootstrapReady extends BootstrapResult {
 
   // Search feature.
   final SearchService searchService;
+  final SearchFilterEngine searchFilterEngine;
+  final SearchFilterOptionsSource searchFilterOptions;
   final SavedFiltersStore savedFilters;
 
   // Life Areas feature.
@@ -283,10 +355,21 @@ final class BootstrapReady extends BootstrapResult {
   /// (R-FIT-001, R-FIT-002).
   final FitnessCommandService fitnessCommands;
 
+  /// The fitness per-day activity contract behind the Fitness dimension's
+  /// cooling-down reading and its contribution to the heat streak strip
+  /// (R-HOME-001, R-FIT-001).
+  final FitnessActivityContract fitnessActivity;
+
   // Insights feature.
   /// The weekly/monthly Insight compute service backing the Insights screen
   /// (R-INSIGHT-001, R-INSIGHT-002, R-INSIGHT-004).
   final PeriodInsightsService insightsService;
+
+  /// The derived goal-progress metrics service backing the Dashboard
+  /// (R-INSIGHT-006). Computes reproducible goal progress from the user's own
+  /// goal/roadmap records under the pure derived-progress policy, cached in
+  /// `aggregate_cache` keyed by `(window, policy-version, source-watermark)`.
+  final GoalProgressMetricsService goalProgressMetricsService;
 
   // Notifications feature.
   /// The unified reminder scheduling service backing real OS reminders
@@ -295,6 +378,17 @@ final class BootstrapReady extends BootstrapResult {
   /// launch and on app resume (R-NOTIFY-004). Plugin-free by construction — all
   /// OS notification work stays behind the [NotificationTransport] port.
   final ReminderService reminderService;
+
+  /// The durable reminder command surface backing the reminder create/edit/
+  /// enable/delete UI (R-NOTIFY-001, R-GEN-005).
+  final ReminderCommandService reminderCommands;
+
+  /// The reminder read projection backing the per-owner reminder lists and the
+  /// notification-settings surface (R-NOTIFY-003, R-NOTIFY-006).
+  final ReminderReadService reminderReadService;
+
+  /// The durable quiet-hours + per-category settings store (R-NOTIFY-006).
+  final MutableNotificationSettingsStore notificationSettingsStore;
 
   // Backup / recovery feature.
   /// The recovery-center port backing the Recovery Center surface (R-BACKUP-003,
@@ -319,6 +413,20 @@ final class BootstrapReady extends BootstrapResult {
   /// "Account & sync" surface can sign in and run a manual sync; the local-first
   /// store is unaffected either way (R-SYNC-007).
   final SupabaseSyncService? syncService;
+
+  /// Manages the content key's lifecycle: enable sealing, unlock with a
+  /// passphrase or recovery code, rotate, reissue, disable (R-SYNC-007).
+  ///
+  /// Present regardless of whether sync is configured in this build, because the
+  /// key can be provisioned before a backend is ever linked.
+  final SyncContentKeyService contentKeyService;
+
+  /// The live sealing state shared by the push and pull paths.
+  ///
+  /// The UI unlocks through it so a single unlock makes both directions agree; it
+  /// also distinguishes "sealing off" from "sealed but locked", which is what stops
+  /// a locked session uploading cleartext.
+  final ContentSealingGate sealingGate;
 }
 
 /// A Recovery-Mode entry. Existing ciphertext/key material is preserved; the UI
@@ -518,6 +626,9 @@ Future<BootstrapResult> bootstrapForge({
   // Learn tab's domain read contract (it implements both); the durable command
   // service backs create/complete/study-session flows (R-LEARN-001..004).
   final LearningReadRepository learningReads = LearningReadRepository(db);
+  // One search read repository serves both the plain search service and the
+  // R-SEARCH-006 filter engine (it implements both interfaces).
+  final SearchReadRepository searchReads = SearchReadRepository(db);
   final DriftLearningCommandService learningCommands =
       DriftLearningCommandService(
         bus: bus,
@@ -597,8 +708,12 @@ Future<BootstrapResult> bootstrapForge({
     db,
     clock,
   );
+  // One read repository instance serves both the Fitness screen's query
+  // service and Home's per-day workout-activity contract (it implements the
+  // latter directly) (R-FIT-001, R-HOME-001).
+  final FitnessReadRepository fitnessReads = FitnessReadRepository(db);
   final DriftFitnessQueryService fitnessQuery = DriftFitnessQueryService(
-    FitnessReadRepository(db),
+    fitnessReads,
     waterTracking,
   );
   final DriftFitnessCommandService fitnessCommands = DriftFitnessCommandService(
@@ -632,25 +747,61 @@ Future<BootstrapResult> bootstrapForge({
   );
 
   // ---- Notifications feature ---------------------------------------------
-  // Bind the real OS notification transport behind the NotificationTransport
-  // port, wrap it in the rolling-horizon reconciler, and build the plugin-free
+  // Bind the notification transport behind the NotificationTransport port,
+  // wrap it in the rolling-horizon reconciler, and build the plugin-free
   // ReminderService. The read repository also implements the local-only
   // reconciliation projection writer, so it doubles as `projection` to persist
   // next-fire/delivery/last-diagnostic back onto reminder rows (R-NOTIFY-003).
-  // Construction never touches the plugin; the transport initializes lazily and
-  // defensively on the first reconcile, so a missing daemon or denied
-  // permission degrades to diagnostics rather than blocking bootstrap.
-  final LocalNotificationsTransport notificationTransport =
-      LocalNotificationsTransport();
+  //
+  // Windows and Linux cannot place a reminder with the OS, so both use the
+  // in-app-only transport: reconciliation still records reminder state in the
+  // encrypted store and the honest `osNotificationsUnavailable` diagnostic is
+  // surfaced, with due reminders shown in Forge's in-app list (design §17,
+  // R-NOTIFY-003). The two reasons differ and are kept apart by evidence id —
+  // Windows is a deliberate scope decision (task 14.14), while Linux has no
+  // `zonedSchedule` in `flutter_local_notifications_linux` at all, so every
+  // placement threw `UnimplementedError` on a real desktop (ADR 0004).
+  //
+  // Android, iOS and macOS keep the real plugin-backed transport unchanged; its
+  // construction never touches the plugin, initializing lazily and defensively
+  // on the first reconcile so a missing daemon or denied permission degrades to
+  // diagnostics rather than blocking bootstrap.
+  final NotificationTransport notificationTransport = io.Platform.isWindows
+      ? InAppReminderTransport(
+          evidenceId: InAppReminderTransport.windowsEvidence,
+        )
+      : io.Platform.isLinux
+      ? InAppReminderTransport(evidenceId: InAppReminderTransport.linuxEvidence)
+      : LocalNotificationsTransport();
   final ReminderReadRepositoryDrift reminderReads = ReminderReadRepositoryDrift(
     db,
   );
+  // Durable, device-local quiet-hours + per-category settings (R-NOTIFY-006,
+  // R-SYNC-002 local-only class). Wired into the scheduling service so
+  // reconciliation honors the user's saved settings, and surfaced to the
+  // settings UI through the read service.
+  final SettingsNotificationSettingsStore notificationSettingsStore =
+      SettingsNotificationSettingsStore(db, clock);
+  final DriftReminderReadService reminderReadService = DriftReminderReadService(
+    reads: reminderReads,
+    settingsStore: notificationSettingsStore,
+  );
+  // The durable reminder command surface backing the reminder UI. Every
+  // mutation commits one atomic transaction and returns the stable committed
+  // result (R-NOTIFY-001, R-GEN-005).
+  final DriftReminderCommandService reminderCommands =
+      DriftReminderCommandService(
+        bus: bus,
+        clock: clock,
+        idGenerator: idGenerator,
+      );
   final ReminderService reminderService = ReminderService(
     reads: reminderReads,
     scheduler: HorizonReminderScheduler(notificationTransport),
     transport: notificationTransport,
     resolver: timeZoneResolver,
     clock: clock,
+    settingsStore: notificationSettingsStore,
     projection: reminderReads,
   );
 
@@ -727,6 +878,46 @@ Future<BootstrapResult> bootstrapForge({
   // push/pull through the replaceable transport + typed remote appliers.
   final SupabaseSyncEnvironment syncEnvironment =
       SupabaseSyncEnvironment.fromEnvironment();
+
+  // One authenticated Supabase session shared by the sync transport and the
+  // content-key RPCs.
+  final MutableSupabaseSyncSession supabaseSession =
+      MutableSupabaseSyncSession();
+
+  // Content sealing (R-SYNC-007). The key store is consulted here so the gate
+  // knows whether the account is *sealed* before any push can happen; the key
+  // itself is only unlocked later, by the user, with a passphrase or recovery
+  // code. Until then the gate blocks pushing rather than letting a sealed account
+  // silently upload cleartext.
+  final SyncContentKeyService contentKeyService = SyncContentKeyService(
+    wrapper: PointyCastleContentKeyWrapper(),
+    cipher: PointyCastleSyncContentCipher(),
+    store: SettingsSyncContentKeyStore(
+      store.database,
+      clock,
+      provisioned.profileId,
+    ),
+    // The OS secret store keeps the unwrapped key between launches, so a
+    // background sync can run without prompting. It is the same custodian that
+    // already holds the local database key, so the content key gains no weaker a
+    // resting place than the data it protects.
+    keyCache: SecureStorageContentKeyCache(),
+    // Publishing the wrapped set is what makes a SECOND device possible; without
+    // it the recovery code has nothing to unwrap anywhere else. Null when no
+    // backend is configured in this build.
+    gateway: syncEnvironment.isEnabled
+        ? SupabaseContentKeyGateway(
+            baseUrl: syncEnvironment.config!.url,
+            anonKey: syncEnvironment.config!.anonKey,
+            session: supabaseSession,
+          )
+        : null,
+  );
+  final ContentSealingGate sealingGate = ContentSealingGate();
+  if (await contentKeyService.isEnabled) {
+    sealingGate.markEnabledForAccount();
+  }
+
   final SupabaseSyncService? syncService = syncEnvironment.isEnabled
       ? _buildSupabaseSyncService(
           config: syncEnvironment.config!,
@@ -734,12 +925,30 @@ Future<BootstrapResult> bootstrapForge({
           clock: clock,
           idGenerator: idGenerator,
           profileId: provisioned.profileId,
-          baseDirectory: baseDirectory,
+          sealingGate: sealingGate,
+          session: supabaseSession,
         )
       : null;
   if (syncService != null) {
     // Restore any persisted session so a signed-in device resumes linked.
-    await syncService.restore();
+    //
+    // Failure here must never block startup. Forge is local-first: sync is an
+    // optional addition, so "the session could not be restored" has to degrade to
+    // signed-out, not to an app that will not open.
+    //
+    // This is not defensive padding — it was measured. On a GNOME/Wayland desktop
+    // with libsecret present, the keyring daemon running and the login collection
+    // unlocked, `flutter_secure_storage` still returns `KeyringLocked` to the app
+    // while `secret-tool` succeeds from a shell. `restore()` reads the token store,
+    // so before this a Supabase-configured build did not start at all on such a
+    // desktop (`integration_test/capability_probe_test.dart` records the
+    // observation).
+    try {
+      await syncService.restore();
+    } on Object {
+      // Deliberately broad: every failure mode here has the same correct outcome,
+      // which is to carry on unlinked. The sync surface reports its own state.
+    }
   }
 
   return BootstrapReady(
@@ -748,15 +957,21 @@ Future<BootstrapResult> bootstrapForge({
     clock: clock,
     profileId: provisioned.profileId,
     quickCaptureAreaId: provisioned.defaultAreaId,
+    wasSeeded: provisioned.wasSeeded,
     layoutStore: SettingsHomeLayoutStore(db, clock),
+    // Device-local appearance preferences (`G1`, `G2`) over the same atomic
+    // whole-row settings upsert the other presentation preferences use.
+    appearanceStore: SettingsAppearancePreferencesStore(db, clock),
     taskQuery: DriftTaskQueryService(TaskReadRepository(db)),
     taskCommands: taskCommands,
     learningResume: learningReads,
+    learningActivity: learningReads,
     learningRepository: learningReads,
     learningCommands: learningCommands,
     habitQuery: DriftHabitQueryService(db),
     habitCommands: habitCommands,
     focusContract: focusReads,
+    focusActivity: focusReads,
     focusSessionRead: focusReads,
     focusCommands: focusCommands,
     // Tasks feature.
@@ -776,9 +991,13 @@ Future<BootstrapResult> bootstrapForge({
     noteRepository: NoteReadRepository(db),
     noteCommands: noteCommands,
     noteDeletion: noteDeletion,
+    noteLinkReads: NoteLinkReadRepository(db),
     noteDraftJournal: noteDraftJournal,
-    // Search feature.
-    searchService: SearchReadRepository(db),
+    // Search feature. One SearchReadRepository implements both the plain search
+    // service and the R-SEARCH-006 filter engine over the same query builder.
+    searchService: searchReads,
+    searchFilterEngine: searchReads,
+    searchFilterOptions: SearchFilterOptionsRepository(db),
     savedFilters: SettingsSavedFiltersStore(db, clock),
     // Life Areas feature.
     areaQuery: LifeAreaReadRepository(db),
@@ -786,10 +1005,25 @@ Future<BootstrapResult> bootstrapForge({
     // Fitness feature.
     fitnessQuery: fitnessQuery,
     fitnessCommands: fitnessCommands,
+    fitnessActivity: fitnessReads,
     // Insights feature.
     insightsService: insightsService,
+    // Dashboard goal progress (R-INSIGHT-006): derived reproducibly from the
+    // user's own goal/roadmap records via the pure derived-progress policy,
+    // cached in `aggregate_cache` exactly like the period metrics.
+    goalProgressMetricsService: GoalProgressMetricsService(
+      progress: GoalProgressReadService(
+        goals: GoalReadRepository(db),
+        roadmaps: RoadmapReadRepository(db),
+      ),
+      cache: DriftAggregateCacheStore(db),
+      clock: clock,
+    ),
     // Notifications feature.
     reminderService: reminderService,
+    reminderCommands: reminderCommands,
+    reminderReadService: reminderReadService,
+    notificationSettingsStore: notificationSettingsStore,
     // Backup / recovery feature: the recovery center is now wired over the
     // production FBC1 codec + encrypted staged restore, and the point-in-time
     // exporter is available for creating recovery points. Restore always goes
@@ -798,6 +1032,8 @@ Future<BootstrapResult> bootstrapForge({
     backupExporter: backupExporter,
     // Optional cloud sync.
     syncService: syncService,
+    contentKeyService: contentKeyService,
+    sealingGate: sealingGate,
   );
 }
 
@@ -813,21 +1049,46 @@ SupabaseSyncService _buildSupabaseSyncService({
   required Clock clock,
   required IdGenerator idGenerator,
   required ProfileId profileId,
-  required String baseDirectory,
+  required ContentSealingGate sealingGate,
+  // Shared with the content-key gateway: one authenticated session backs both the
+  // sync transport and the wrapped-key RPCs, so they cannot disagree about who is
+  // signed in.
+  required MutableSupabaseSyncSession session,
 }) {
   final Uri baseUrl = config.url;
   final String anonKey = config.anonKey;
   final http.Client client = http.Client();
 
-  final MutableSupabaseSyncSession session = MutableSupabaseSyncSession();
   final GoTrueAuthClient auth = GoTrueAuthClient(
     baseUrl: baseUrl,
     anonKey: anonKey,
     client: client,
   );
-  final FileBackedSecureTokenStore tokenStore = FileBackedSecureTokenStore(
-    io.File('$baseDirectory${io.Platform.pathSeparator}sync_session.json'),
+  final FlutterSecureTokenStore tokenStore = FlutterSecureTokenStore();
+  final PlatformSecureRandomSource secureRandom = PlatformSecureRandomSource();
+  final DeviceId authDeviceId = DeviceId(idGenerator.uuidV7());
+  final SupabaseAuthStateMachine authStateMachine = SupabaseAuthStateMachine(
+    clock: clock,
+    ids: idGenerator,
+    pkce: PkceFactory(
+      random: secureRandom,
+      hasher: const PointyCastleSha256Hasher(),
+    ),
+    antiForgery: AntiForgeryFactory(secureRandom),
+    gateway: auth,
+    store: tokenStore,
+    deviceId: authDeviceId,
+    config: AuthFlowConfig(
+      redirectUri: forgeOAuthRedirectUri,
+      allowlist: RedirectUriAllowlist(const <String>[forgeOAuthRedirectUri]),
+      scopes: const <String>[],
+      callbackProof: OAuthCallbackProof.supabaseHostedPkce,
+    ),
   );
+  final SupabaseGoogleAuthorizationLauncher authorizationLauncher =
+      SupabaseGoogleAuthorizationLauncher(baseUrl: baseUrl);
+  final AppLinksOAuthCallbackSource callbackSource =
+      AppLinksOAuthCallbackSource();
   final SupabaseSyncTransport transport = SupabaseSyncTransport(
     baseUrl: baseUrl,
     anonKey: anonKey,
@@ -867,11 +1128,15 @@ SupabaseSyncService _buildSupabaseSyncService({
     transport: transport,
     pullApply: pullApply,
     acknowledgements: acknowledgements,
+    // The same gate instance on both directions, so unlocking once makes push and
+    // pull agree. A locked-but-sealed account blocks rather than downgrading
+    // (R-SYNC-007).
     envelopeBuilder: PushEnvelopeBuilder(
       translator: identity,
       manifest: buildForgeReplicationManifestV1(),
+      sealing: sealingGate,
     ),
-    pullTranslator: PullTranslator(identity),
+    pullTranslator: PullTranslator(identity, sealing: sealingGate),
     clock: clock,
     profileId: profileId,
     deviceId: DeviceId(idGenerator.uuidV7()),
@@ -879,6 +1144,9 @@ SupabaseSyncService _buildSupabaseSyncService({
 
   return SupabaseSyncService(
     auth: auth,
+    authStateMachine: authStateMachine,
+    authorizationLauncher: authorizationLauncher,
+    callbackSource: callbackSource,
     tokenStore: tokenStore,
     session: session,
     profileGateway: gateway,

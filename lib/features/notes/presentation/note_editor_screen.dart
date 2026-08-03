@@ -3,31 +3,54 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/infrastructure/database/command/command_write.dart';
+import 'package:forge/app/navigation/forge_navigation_safety.dart';
 import 'package:forge/app/routing/uri_policy.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/result.dart';
+import 'package:forge/core/ui/components/relationship_inspector_scaffold.dart';
+import 'package:forge/core/ui/components/status_indicator.dart';
+import 'package:forge/core/ui/feedback_timing_constants.dart';
+import 'package:forge/core/ui/forge_component_tokens.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/notes/application/note_commands.dart';
 import 'package:forge/features/notes/application/note_draft_journal.dart';
 import 'package:forge/features/notes/domain/note.dart';
 import 'package:forge/features/notes/domain/note_repository.dart';
+import 'package:forge/features/notes/presentation/attachment_section.dart';
 import 'package:forge/features/notes/presentation/markdown_editing.dart';
 import 'package:forge/features/notes/presentation/note_labels.dart';
+import 'package:forge/features/notes/presentation/note_link_section.dart';
 import 'package:forge/features/notes/presentation/note_providers.dart';
 import 'package:forge/features/notes/presentation/widgets/markdown_preview.dart';
 import 'package:forge/features/notes/presentation/widgets/markdown_toolbar.dart';
+import 'package:forge/features/notes/presentation/wiki_disambiguation_picker.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 /// The accessible, adaptive Markdown editor + preview for a single note
-/// (R-NOTE-001, R-NOTE-005, R-SEC-005, NFR-A11Y-001/002/003).
+/// migrated to the Forge Foundry composed anatomy (`UXR-SCR-005`,
+/// `UXR-STA-001`, `UXR-SAFE-003`; `[preserves: R-NOTE-001, R-NOTE-005,
+/// R-SEC-005]`).
 ///
-/// It loads the canonical note by id, offers edit and preview modes over the
-/// same body, a formatting toolbar with equivalent keyboard commands, rendered
-/// preview through the safe renderer, link opening routed through the central
-/// [UriPolicy], debounced autosave to the encrypted draft journal with
-/// crash/restart recovery, and bounded rendering for very large notes.
+/// The editor composes the title, the Markdown body + accessible toolbar, the
+/// edit/preview toggle, a **quiet** local save-status progression
+/// (`clean → dirty → journaling → saved`) via [StatusIndicator], a conflict
+/// banner that preserves both copies, and the release-applicable
+/// backlink/attachment controls (preserved unchanged in Tranche A). The
+/// route/controller owns the text/focus controllers and the encrypted
+/// draft-journal bridge.
+///
+/// Safety contract:
+///  * Routine save churn is quiet — the `clean`/`dirty`/`journaling`/`saved`
+///    statuses never enter a live region (`UXR-SCR-005`, `UXR-FBK-001`).
+///  * A save/journal failure retains all input and exposes Retry; success is
+///    never reported falsely (`UXR-SAFE-003`).
+///  * A save conflict preserves the local, remote, and base copies and offers
+///    resolution without overwriting either (`UXR-SCR-005`, `UXR-SAFE-003`).
+///  * Back with unjournaled edits offers Keep editing / Discard via
+///    [ForgeDirtyDraftGuard]; Escape never discards (`UXR-SCR-005`,
+///    `UXR-IA-006`).
 final class NoteEditorScreen extends ConsumerWidget {
   const NoteEditorScreen({required this.noteId, super.key});
 
@@ -58,6 +81,11 @@ final class NoteEditorScreen extends ConsumerWidget {
 
 enum _Mode { edit, preview }
 
+/// The quiet local save-status progression the [MarkdownEditor] contract
+/// defines (`clean → dirty → journaling → saved`), plus the two non-routine
+/// states that break the silence: `conflict` and `failure`.
+enum _EditorStatus { saved, dirty, journaling, conflict, failure }
+
 final class _NoteEditorBody extends ConsumerStatefulWidget {
   const _NoteEditorBody({required this.note, super.key});
 
@@ -76,6 +104,10 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
   _Mode _mode = _Mode.edit;
   bool _saving = false;
   bool _dirty = false;
+  bool _saveFailed = false;
+  bool _conflict = false;
+  bool _discarded = false;
+  String? _remoteBody;
   int _baseRevision = 1;
   Timer? _debounceTimer;
 
@@ -83,7 +115,10 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
   // (Riverpod forbids reading providers after the element is deactivated).
   NoteDraftJournal? _journal;
   ProfileId? _profile;
-  Duration _debounceDuration = const Duration(milliseconds: 800);
+  // The initial value is immediately replaced in build() by the provider-driven
+  // debounce; it references the shared domain constant rather than an inline
+  // literal (`UXR-TKN-001`, `UXR-FBK-001`).
+  Duration _debounceDuration = kAutosaveDebounce;
 
   @override
   void initState() {
@@ -98,12 +133,36 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
   }
 
   @override
+  void didUpdateWidget(_NoteEditorBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The canonical note changed underneath the open editor. When the editor
+    // holds diverging local edits this is a conflict: keep both copies and let
+    // the user resolve without overwriting either (`UXR-SCR-005`,
+    // `UXR-SAFE-003`). Otherwise silently adopt the new base revision.
+    final int incoming = widget.note.revision;
+    if (incoming > _baseRevision) {
+      final bool diverges = _dirty && widget.note.body != _body.text;
+      setState(() {
+        if (diverges) {
+          _conflict = true;
+          _remoteBody = widget.note.body;
+        } else {
+          _baseRevision = incoming;
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _debounceTimer?.cancel();
     // Flush any pending edit to the durable draft journal on navigation away
-    // (R-NOTE-005). Fire-and-forget: the write is a local transaction. Uses the
-    // captured fields because `ref` is unsafe once the element is deactivated.
-    _flushDraft();
+    // (R-NOTE-005) unless the user explicitly discarded. Fire-and-forget: the
+    // write is a local transaction. Uses the captured fields because `ref` is
+    // unsafe once the element is deactivated.
+    if (!_discarded) {
+      _flushDraft();
+    }
     WidgetsBinding.instance.removeObserver(this);
     _body.removeListener(_onBodyChanged);
     _title.dispose();
@@ -122,16 +181,35 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
     }
   }
 
+  _EditorStatus get _status {
+    if (_conflict) {
+      return _EditorStatus.conflict;
+    }
+    if (_saveFailed) {
+      return _EditorStatus.failure;
+    }
+    if (_saving) {
+      return _EditorStatus.journaling;
+    }
+    if (_dirty) {
+      return _EditorStatus.dirty;
+    }
+    return _EditorStatus.saved;
+  }
+
   void _onBodyChanged() {
-    if (!_dirty) {
-      setState(() => _dirty = true);
+    if (!_dirty || _saveFailed) {
+      setState(() {
+        _dirty = true;
+        _saveFailed = false;
+      });
     }
     _debounceTimer?.cancel();
     _debounceTimer = Timer(_debounceDuration, _flushDraft);
   }
 
   void _flushDraft({bool markAwaitingRecovery = false}) {
-    if (!_dirty) {
+    if (!_dirty || _discarded) {
       return;
     }
     final NoteDraftJournal? journal = _journal;
@@ -148,6 +226,18 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
         markAwaitingRecovery: markAwaitingRecovery,
       ),
     );
+  }
+
+  /// Discards the transient unsaved draft when the user explicitly chooses to
+  /// leave (via [ForgeDirtyDraftGuard]). Never called by Escape (`UXR-SCR-005`).
+  void _discardDraft() {
+    _discarded = true;
+    _debounceTimer?.cancel();
+    final NoteDraftJournal? journal = _journal;
+    final ProfileId? profile = _profile;
+    if (journal != null && profile != null) {
+      unawaited(journal.discard(profileId: profile, noteId: widget.note.id));
+    }
   }
 
   Future<void> _maybeOfferRecovery() async {
@@ -197,14 +287,20 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
     final commands = ref.read(notesCommandServiceProvider);
     final ProfileId? profile = ref.read(notesProfileProvider);
     if (commands == null || profile == null) {
+      setState(() => _saveFailed = true);
       _showMessage(NoteLabels.failure(l10n, 'notes.unavailable'));
       return;
     }
     if (_title.text.trim().isEmpty) {
+      // Validation failure: retain input, identify the field, no false success
+      // and no command dispatched (`UXR-SAFE-003`).
       _showMessage(l10n.noteTitleRequired);
       return;
     }
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _saveFailed = false;
+    });
     _debounceTimer?.cancel();
     final Result<CommittedCommandResult> result = await commands.update(
       commandId: ref.read(notesCommandIdFactoryProvider)(),
@@ -215,24 +311,35 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
     if (!mounted) {
       return;
     }
-    setState(() => _saving = false);
     switch (result) {
       case Success<CommittedCommandResult>():
         // A successful save removes the draft and advances the base revision so
-        // subsequent autosaves pin the new exact base (R-NOTE-005).
+        // subsequent autosaves pin the new exact base (R-NOTE-005). The
+        // conflict, if any, is now resolved in favor of the committed copy.
         setState(() {
+          _saving = false;
           _dirty = false;
+          _saveFailed = false;
+          _conflict = false;
+          _remoteBody = null;
           _baseRevision += 1;
         });
         ref.invalidate(noteDetailProvider(widget.note.id.value));
         ref.invalidate(noteListProvider);
-        _showMessage(l10n.noteEditorSaved);
       case Failed<CommittedCommandResult>(failure: final Failure failure):
-        _showMessage(
-          failure.code == 'note.not_found' || failure.kind.name == 'storage'
-              ? l10n.noteSaveError
-              : NoteLabels.failure(l10n, failure.code),
-        );
+        // A save conflict preserves both copies and offers resolution without
+        // overwriting either (`UXR-SCR-005`, `UXR-SAFE-003`). Any other
+        // storage/validation failure retains the text and exposes Retry; a
+        // failure never reports false success (`UXR-SAFE-003`).
+        setState(() {
+          _saving = false;
+          if (failure.kind == FailureKind.conflict) {
+            _conflict = true;
+            _remoteBody = widget.note.body;
+          } else {
+            _saveFailed = true;
+          }
+        });
     }
   }
 
@@ -268,10 +375,14 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
     _bodyFocus.requestFocus();
   }
 
+  /// Resolves a `[[wiki-link]]` tap deterministically (R-NOTE-003):
+  /// exactly one live candidate navigates directly with no prompt; more than
+  /// one opens the [showWikiDisambiguationPicker] so the user chooses; none
+  /// offers to create a matching note. Dismissing the picker or declining the
+  /// create offer leaves the note content unchanged.
   Future<void> _openWikiLink(String target) async {
     final NoteRepository? repo = ref.read(notesRepositoryProvider);
     final ProfileId? profile = ref.read(notesProfileProvider);
-    final AppLocalizations l10n = context.l10n;
     if (repo == null || profile == null) {
       return;
     }
@@ -284,12 +395,66 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
     }
     if (matches.length == 1) {
       unawaited(context.push('/notes/${matches.single.id.value}'));
-    } else if (matches.isEmpty) {
-      _showMessage(l10n.noteWikiLinkUnresolved(target));
-    } else {
-      // Ambiguity selection is task 5.2; surface an honest prompt here.
-      _showMessage(l10n.noteWikiLinkAmbiguous(target));
+      return;
     }
+    if (matches.isEmpty) {
+      await _offerCreateForWikiLink(target);
+      return;
+    }
+    final NoteId? chosen = await showWikiDisambiguationPicker(
+      context,
+      target: target,
+      candidates: matches,
+    );
+    // A null result is a dismissal: navigate to nothing, change nothing.
+    if (!mounted || chosen == null) {
+      return;
+    }
+    unawaited(context.push('/notes/${chosen.value}'));
+  }
+
+  /// Offers to create a note titled [target] when the wiki-link matches no live
+  /// note (R-NOTE-003, Requirement 4.6/4.7). Declining leaves the content
+  /// unchanged and shows a "no match" indication.
+  Future<void> _offerCreateForWikiLink(String target) async {
+    final AppLocalizations l10n = context.l10n;
+    final String title = target.trim();
+    final bool? create = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(l10n.noteWikiLinkCreateTitle),
+        content: Text(l10n.noteWikiLinkCreateBody(title)),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.dialogCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.noteWikiLinkCreate),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) {
+      return;
+    }
+    if (!(create ?? false)) {
+      // Declined: indicate no match, leave the note content untouched.
+      _showMessage(l10n.noteWikiLinkUnresolved(title));
+      return;
+    }
+    final String? createdId = await ref
+        .read(noteActionsProvider.notifier)
+        .create(title: title);
+    if (!mounted) {
+      return;
+    }
+    if (createdId == null) {
+      _showMessage(l10n.noteWikiLinkUnresolved(title));
+      return;
+    }
+    unawaited(context.push('/notes/$createdId'));
   }
 
   Future<void> _openExternalLink(String href) async {
@@ -353,6 +518,64 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Opens the note→entity linking surface (R-NOTE-002) in a modal sheet so the
+  /// user can link this note to a task/goal/roadmap/Learning Resource/habit/
+  /// workout and remove existing links without leaving the editor.
+  Future<void> _openLinks(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (BuildContext sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            ForgeSpacing.md,
+            0,
+            ForgeSpacing.md,
+            ForgeSpacing.md,
+          ),
+          child: SingleChildScrollView(
+            child: NoteLinkSection(noteId: widget.note.id.value),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Shows the other (remote) version's content in a read-only dialog. This is
+  /// an explicit user action that never overwrites the local editor buffer
+  /// (`UXR-SCR-005`, `UXR-SAFE-003`).
+  Future<void> _viewOtherVersion() async {
+    final AppLocalizations l10n = context.l10n;
+    final String other = _remoteBody ?? widget.note.body;
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(l10n.noteConflictOtherTitle),
+        content: SingleChildScrollView(
+          child: SelectableText(other.isEmpty ? l10n.notePreviewEmpty : other),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l10n.noteConflictClose),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Keeps the local edits and clears the conflict by adopting the new base
+  /// revision, so a subsequent explicit Save is based on the latest revision.
+  /// Neither copy is overwritten until the user saves (`UXR-SCR-005`).
+  void _keepMyVersion() {
+    setState(() {
+      _conflict = false;
+      _remoteBody = null;
+      _baseRevision = widget.note.revision;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = context.l10n;
@@ -361,121 +584,193 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
     _journal = ref.watch(notesDraftJournalProvider);
     _profile = ref.watch(notesProfileProvider);
     _debounceDuration = ref.watch(notesAutosaveDebounceProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            ForgeSpacing.md,
-            ForgeSpacing.sm,
-            ForgeSpacing.md,
-            0,
-          ),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: TextField(
-                  controller: _title,
-                  textInputAction: TextInputAction.done,
-                  style: theme.textTheme.titleLarge,
-                  decoration: InputDecoration(
-                    labelText: l10n.noteTitleLabel,
-                    border: InputBorder.none,
-                  ),
-                  onChanged: (_) {
-                    if (!_dirty) {
-                      setState(() => _dirty = true);
-                    }
-                  },
-                ),
+
+    // Back with unjournaled edits offers Keep editing / Discard; Escape never
+    // discards (`UXR-SCR-005`, `UXR-IA-006`). The guard mediates navigation
+    // only; discarding drops the transient draft via [_discardDraft].
+    return ForgeDirtyDraftGuard(
+      isDirty: _dirty,
+      onDiscard: _discardDraft,
+      child: RelationshipInspectorScaffold(
+        selectedId: widget.note.id.value,
+        inspectorLabel: l10n.noteRelationshipsInspector,
+        inspector: (BuildContext context) =>
+            _relationshipInspector(context, l10n),
+        content: (BuildContext context, bool inspectorVisible) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                ForgeSpacing.md,
+                ForgeSpacing.sm,
+                ForgeSpacing.md,
+                0,
               ),
-              const SizedBox(width: ForgeSpacing.xs),
-              FilledButton.icon(
-                onPressed: _saving ? null : _save,
-                icon: _saving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.save_outlined),
-                label: Text(l10n.noteEditorSave),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: ForgeSpacing.md),
-          child: Row(
-            children: <Widget>[
-              Flexible(child: _autosaveStatus(context, l10n)),
-              const SizedBox(width: ForgeSpacing.sm),
-              SegmentedButton<_Mode>(
-                segments: <ButtonSegment<_Mode>>[
-                  ButtonSegment<_Mode>(
-                    value: _Mode.edit,
-                    icon: const Icon(Icons.edit_outlined),
-                    label: Text(l10n.noteEditTab),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      controller: _title,
+                      textInputAction: TextInputAction.done,
+                      style: theme.textTheme.titleLarge,
+                      decoration: InputDecoration(
+                        labelText: l10n.noteTitleLabel,
+                        border: InputBorder.none,
+                      ),
+                      onChanged: (_) {
+                        if (!_dirty || _saveFailed) {
+                          setState(() {
+                            _dirty = true;
+                            _saveFailed = false;
+                          });
+                        }
+                      },
+                    ),
                   ),
-                  ButtonSegment<_Mode>(
-                    value: _Mode.preview,
-                    icon: const Icon(Icons.visibility_outlined),
-                    label: Text(l10n.notePreviewTab),
+                  const SizedBox(width: ForgeSpacing.xs),
+                  IconButton(
+                    onPressed: () => unawaited(_openLinks(context)),
+                    icon: const Icon(Icons.add_link),
+                    tooltip: l10n.noteLinksButton,
+                  ),
+                  const SizedBox(width: ForgeSpacing.xs),
+                  FilledButton.icon(
+                    onPressed: _saving ? null : _save,
+                    icon: _saving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.save_outlined),
+                    label: Text(l10n.noteEditorSave),
                   ),
                 ],
-                selected: <_Mode>{_mode},
-                onSelectionChanged: (Set<_Mode> value) {
-                  // Leaving edit mode flushes the current draft (R-NOTE-005).
-                  _flushDraft();
-                  setState(() => _mode = value.first);
-                },
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: ForgeSpacing.xs),
-        Expanded(
-          child: _mode == _Mode.edit
-              ? _buildEditor(context, l10n)
-              : MarkdownPreview(
-                  body: _body.text,
-                  onWikiLink: _openWikiLink,
-                  onExternalLink: _openExternalLink,
-                  largeDocumentNotice: l10n.noteLargeDocumentNotice,
-                  emptyPlaceholder: l10n.notePreviewEmpty,
+            ),
+            if (_conflict)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  ForgeSpacing.md,
+                  ForgeSpacing.xs,
+                  ForgeSpacing.md,
+                  0,
                 ),
+                child: _ConflictBanner(
+                  onKeepMine: _keepMyVersion,
+                  onViewOther: () => unawaited(_viewOtherVersion()),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: ForgeSpacing.md),
+              child: Row(
+                children: <Widget>[
+                  Flexible(child: _statusIndicator(context, l10n)),
+                  const SizedBox(width: ForgeSpacing.sm),
+                  SegmentedButton<_Mode>(
+                    segments: <ButtonSegment<_Mode>>[
+                      ButtonSegment<_Mode>(
+                        value: _Mode.edit,
+                        icon: const Icon(Icons.edit_outlined),
+                        label: Text(l10n.noteEditTab),
+                      ),
+                      ButtonSegment<_Mode>(
+                        value: _Mode.preview,
+                        icon: const Icon(Icons.visibility_outlined),
+                        label: Text(l10n.notePreviewTab),
+                      ),
+                    ],
+                    selected: <_Mode>{_mode},
+                    onSelectionChanged: (Set<_Mode> value) {
+                      // Leaving edit mode flushes the current draft (R-NOTE-005).
+                      _flushDraft();
+                      setState(() => _mode = value.first);
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: ForgeSpacing.xs),
+            // The Post-V1 attachment-sync notice states that attachment import is
+            // local-only for now (`UXR-SCR-005`). At `large` the attachment and
+            // linked-item controls move into the relationship inspector; below
+            // `large` they stay inline so they are never shown twice
+            // (`UXR-SCR-005`, `UXR-SHL-005`).
+            if (!inspectorVisible) ...<Widget>[
+              _AttachmentSyncNotice(),
+              AttachmentSection(noteId: widget.note.id.value),
+            ],
+            Expanded(
+              child: _mode == _Mode.edit
+                  ? _buildEditor(context, l10n)
+                  : MarkdownPreview(
+                      body: _body.text,
+                      onWikiLink: _openWikiLink,
+                      onExternalLink: _openExternalLink,
+                      largeDocumentNotice: l10n.noteLargeDocumentNotice,
+                      emptyPlaceholder: l10n.notePreviewEmpty,
+                    ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+
+  /// The relationship inspector shown at `large`: the note's linked items and
+  /// its local attachment controls, surfaced beside the editor via the shared
+  /// [RelationshipInspectorScaffold]/`PaneHost` pattern (`UXR-SCR-005`,
+  /// `UXR-SHL-005`). Below `large` these render inline in the editor body, so a
+  /// relationship is never presented twice. It is presentation-only and reuses
+  /// the same note-link/attachment providers as the inline controls.
+  Widget _relationshipInspector(BuildContext context, AppLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        NoteLinkSection(noteId: widget.note.id.value),
+        const SizedBox(height: ForgeSpacing.md),
+        _AttachmentSyncNotice(),
+        AttachmentSection(noteId: widget.note.id.value),
       ],
     );
   }
 
-  Widget _autosaveStatus(BuildContext context, AppLocalizations l10n) {
-    final ThemeData theme = Theme.of(context);
-    final String label = _dirty
-        ? l10n.noteAutosaveDraft
-        : l10n.noteAutosaveIdle;
-    return Semantics(
-      liveRegion: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(
-            _dirty ? Icons.cloud_upload_outlined : Icons.check_circle_outline,
-            size: 16,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: ForgeSpacing.xxs),
-          Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              softWrap: false,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
+  /// The quiet save-status chip driven by the [MarkdownEditor] status
+  /// progression. Routine states (`saved`/`dirty`/`journaling`) use the
+  /// silent [StatusKind.localSaved]/[StatusKind.pending] chips; only the
+  /// non-routine `conflict` and `failure` states announce and expose an action
+  /// (`UXR-SCR-005`, `UXR-FBK-001`, `UXR-SAFE-003`).
+  Widget _statusIndicator(BuildContext context, AppLocalizations l10n) {
+    final StatusIndicatorViewState state = switch (_status) {
+      _EditorStatus.saved => StatusIndicatorViewState(
+        kind: StatusKind.localSaved,
+        label: l10n.noteStatusSavedLabel,
+      ),
+      _EditorStatus.dirty => StatusIndicatorViewState(
+        kind: StatusKind.pending,
+        label: l10n.noteStatusUnsavedLabel,
+      ),
+      _EditorStatus.journaling => StatusIndicatorViewState(
+        kind: StatusKind.pending,
+        label: l10n.noteStatusSavingLabel,
+      ),
+      _EditorStatus.conflict => StatusIndicatorViewState(
+        kind: StatusKind.conflict,
+        label: l10n.noteStatusConflictLabel,
+        detailActionLabel: l10n.noteStatusResolveAction,
+      ),
+      _EditorStatus.failure => StatusIndicatorViewState(
+        kind: StatusKind.syncError,
+        label: l10n.noteStatusFailureLabel,
+        detailActionLabel: l10n.actionRetry,
+      ),
+    };
+    return StatusIndicator(
+      state: state,
+      intents: _EditorStatusIntents(
+        onResolve: _viewOtherVersion,
+        onRetry: _save,
       ),
     );
   }
@@ -518,6 +813,148 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
       ),
     );
   }
+}
+
+/// The editor conflict banner: it names the conflict, states both copies are
+/// kept, and offers non-overwriting resolution actions (`UXR-SCR-005`,
+/// `UXR-SAFE-003`). Icon + text + shape carry the meaning (never color alone).
+final class _ConflictBanner extends StatelessWidget {
+  const _ConflictBanner({required this.onKeepMine, required this.onViewOther});
+
+  final VoidCallback onKeepMine;
+  final VoidCallback onViewOther;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
+    final ThemeData theme = Theme.of(context);
+    final ForgeSemanticColors semantic = theme
+        .extension<ForgeSemanticColors>()!;
+    final bool highContrast = MediaQuery.highContrastOf(context);
+    final ForgeHighContrastOutline? outline = highContrast
+        ? ForgeHighContrastOutline.of(theme.colorScheme)
+        : null;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: semantic.warningContainer,
+          borderRadius: BorderRadius.circular(ForgeNoticeTokens.radius),
+          border: outline == null
+              ? null
+              : Border.all(color: outline.color, width: outline.width),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(ForgeSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  ExcludeSemantics(
+                    child: Icon(
+                      Icons.merge_type_outlined,
+                      color: semantic.onWarningContainer,
+                    ),
+                  ),
+                  const SizedBox(width: ForgeSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      l10n.noteConflictTitle,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: semantic.onWarningContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: ForgeSpacing.xs),
+              Text(
+                l10n.noteConflictBody,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: semantic.onWarningContainer,
+                ),
+              ),
+              const SizedBox(height: ForgeSpacing.xs),
+              Wrap(
+                spacing: ForgeSpacing.sm,
+                runSpacing: ForgeSpacing.xs,
+                children: <Widget>[
+                  TextButton(
+                    onPressed: onViewOther,
+                    child: Text(l10n.noteConflictViewOther),
+                  ),
+                  FilledButton(
+                    onPressed: onKeepMine,
+                    child: Text(l10n.noteConflictKeepMine),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Post-V1 attachment-sync notice: attachment import is local-only for now
+/// and remote attachment sync is planned after V1 (`UXR-SCR-005`).
+final class _AttachmentSyncNotice extends StatelessWidget {
+  const _AttachmentSyncNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        ForgeSpacing.md,
+        0,
+        ForgeSpacing.md,
+        0,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          ExcludeSemantics(
+            child: Icon(
+              Icons.cloud_off_outlined,
+              size: 16,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: ForgeSpacing.xxs),
+          Flexible(
+            child: Text(
+              l10n.attachmentRemoteSyncPostV1,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A [StatusIndicatorIntents] adapter mapping the conflict detail action to the
+/// non-overwriting "view other version" flow and the failure detail action to
+/// a Retry of the save.
+final class _EditorStatusIntents implements StatusIndicatorIntents {
+  const _EditorStatusIntents({required this.onResolve, required this.onRetry});
+
+  final Future<void> Function() onResolve;
+  final Future<void> Function() onRetry;
+
+  @override
+  void detailsRequested(StatusKind kind) => unawaited(onResolve());
+
+  @override
+  void retryRequested(StatusKind kind) => unawaited(onRetry());
 }
 
 /// A small stateful dialog for entering a link target. It owns its controller

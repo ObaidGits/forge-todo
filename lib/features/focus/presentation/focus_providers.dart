@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/infrastructure/database/command/command_write.dart';
 import 'package:forge/core/domain/clock.dart';
@@ -10,6 +11,7 @@ import 'package:forge/features/focus/application/focus_commands.dart';
 import 'package:forge/features/focus/application/focus_session_read_contract.dart';
 import 'package:forge/features/focus/application/focus_today_contract.dart';
 import 'package:forge/features/focus/domain/focus_preset.dart';
+import 'package:forge/features/focus/domain/focus_time_policy.dart';
 
 // ---------------------------------------------------------------------------
 // Composition seams. Defaults keep the running app safe and honest before the
@@ -75,6 +77,54 @@ final Provider<bool> focusConfiguredProvider = Provider<bool>((Ref ref) {
   return ref.watch(focusProfileProvider) != null &&
       ref.watch(focusCommandServiceProvider) != null;
 });
+
+// ---------------------------------------------------------------------------
+// Post-reboot / discontinuity time-correction explanation (R-FOCUS-002,
+// UXR-SCR-007).
+// ---------------------------------------------------------------------------
+
+/// A presentation-safe description of an *ambiguous* focus elapsed time that
+/// the app could not measure after a device reboot or clock discontinuity
+/// (R-FOCUS-002).
+///
+/// The domain [FocusResumeReconciler]/[FocusTimePolicy] resolve the current
+/// running segment on launch/resume; when the resolution is [ElapsedAmbiguous]
+/// the timer cannot be trusted and the presentation layer must *explain* the
+/// ambiguity rather than record a fabricated duration. This immutable view
+/// carries only the opaque [sessionId], the [reason] the resolution was
+/// ambiguous, and the safe [floorSeconds] lower bound (the accumulated work
+/// plus the segment lower bound, never an invented value) so the Focus screen
+/// can render a calm, honest correction notice (`UXR-SCR-007`).
+@immutable
+final class FocusTimeCorrection {
+  const FocusTimeCorrection({
+    required this.sessionId,
+    required this.reason,
+    required this.floorSeconds,
+  });
+
+  /// The opaque session id the ambiguity applies to.
+  final String sessionId;
+
+  /// Why the elapsed time could not be resolved without user input.
+  final AmbiguityReason reason;
+
+  /// The safe lower-bound elapsed seconds to state in the explanation. Never a
+  /// fabricated value: it is the accumulated work plus the resolved segment
+  /// floor (R-FOCUS-002).
+  final int floorSeconds;
+}
+
+/// The time-correction explanation for the single open focus session, or null
+/// when the resolved elapsed time is unambiguous.
+///
+/// This is a composition seam like the other focus providers: it defaults to
+/// null (no correction needed) and is overridden by the composition root once
+/// the [FocusResumeReconciler] has run on launch/resume, or by tests. Keeping
+/// it a pure provider means the presentation never runs the reconciler or
+/// touches a repository itself (design.md §4).
+final Provider<FocusTimeCorrection?> focusTimeCorrectionProvider =
+    Provider<FocusTimeCorrection?>((Ref ref) => null);
 
 // ---------------------------------------------------------------------------
 // Presentation-safe view of the active session.

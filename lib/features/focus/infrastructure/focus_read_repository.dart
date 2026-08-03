@@ -1,7 +1,9 @@
 import 'package:drift/drift.dart';
 import 'package:forge/app/infrastructure/database/schema/forge_schema.dart';
+import 'package:forge/core/application/daily_activity.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/time_span.dart';
+import 'package:forge/features/focus/application/focus_activity_contract.dart';
 import 'package:forge/features/focus/application/focus_duration_contract.dart';
 import 'package:forge/features/focus/application/focus_session_read_contract.dart';
 import 'package:forge/features/focus/application/focus_today_contract.dart';
@@ -23,6 +25,7 @@ final class FocusReadRepository
     implements
         FocusDurationContract,
         FocusTodayContract,
+        FocusActivityContract,
         FocusSessionReadContract,
         FocusRepository {
   FocusReadRepository(this._db);
@@ -221,5 +224,93 @@ final class FocusReadRepository
           return TimeSpan(startUtc: clippedStart, endUtc: clippedEnd);
         })
         .toList(growable: false);
+  }
+
+  /// The per-day focus activity over [window]: one count per window day of the
+  /// sessions started that day (R-HOME-001). A pure read: it never mutates any
+  /// focus row (R-HOME-005).
+  @override
+  Future<DailyActivity> dailyActivity(
+    ProfileId profileId, {
+    required ActivityWindow window,
+    LifeAreaId? lifeAreaId,
+  }) async {
+    // One query for the whole window: only the durable start instant is read,
+    // then bucketed onto the caller's planning-day grid. Live elapsed time is
+    // never consulted (R-FOCUS-002).
+    final StringBuffer sql = StringBuffer(
+      'SELECT started_at_utc AS start_at FROM focus_sessions '
+      'WHERE profile_id = ? AND deleted_at_utc IS NULL '
+      'AND started_at_utc >= ? AND started_at_utc < ?',
+    );
+    final List<Variable<Object>> vars = <Variable<Object>>[
+      Variable<String>(profileId.value),
+      Variable<int>(window.startUtcMicros),
+      Variable<int>(window.endUtcMicros),
+    ];
+    if (lifeAreaId != null) {
+      sql.write(' AND life_area_id = ?');
+      vars.add(Variable<String>(lifeAreaId.value));
+    }
+    final List<QueryRow> rows = await _db
+        .customSelect(sql.toString(), variables: vars)
+        .get();
+
+    final List<int> counts = List<int>.filled(window.length, 0);
+    for (final QueryRow row in rows) {
+      final int index = window.indexOfInstant(row.data['start_at'] as int);
+      if (index >= 0) {
+        counts[index] += 1;
+      }
+    }
+
+    String? lastActive;
+    for (int i = counts.length - 1; i >= 0; i -= 1) {
+      if (counts[i] > 0) {
+        lastActive = window.days[i].dateIso;
+        break;
+      }
+    }
+    if (lastActive == null) {
+      final int? older = await _lastSessionInstantBefore(
+        profileId,
+        beforeUtcMicros: window.startUtcMicros,
+        lifeAreaId: lifeAreaId,
+      );
+      lastActive = older == null ? null : window.dateIsoAt(older);
+    }
+
+    return DailyActivity(
+      window: window,
+      counts: counts,
+      lastActiveDateIso: lastActive,
+    );
+  }
+
+  /// The most recent session start strictly before [beforeUtcMicros], or null
+  /// when no session was ever started before it. The unbounded lookback that
+  /// keeps "never focused" distinct from "not focused lately".
+  Future<int?> _lastSessionInstantBefore(
+    ProfileId profileId, {
+    required int beforeUtcMicros,
+    LifeAreaId? lifeAreaId,
+  }) async {
+    final StringBuffer sql = StringBuffer(
+      'SELECT MAX(started_at_utc) AS last_at FROM focus_sessions '
+      'WHERE profile_id = ? AND deleted_at_utc IS NULL '
+      'AND started_at_utc < ?',
+    );
+    final List<Variable<Object>> vars = <Variable<Object>>[
+      Variable<String>(profileId.value),
+      Variable<int>(beforeUtcMicros),
+    ];
+    if (lifeAreaId != null) {
+      sql.write(' AND life_area_id = ?');
+      vars.add(Variable<String>(lifeAreaId.value));
+    }
+    final List<QueryRow> rows = await _db
+        .customSelect(sql.toString(), variables: vars)
+        .get();
+    return rows.single.data['last_at'] as int?;
   }
 }

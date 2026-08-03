@@ -99,4 +99,41 @@ void main() {
       );
     });
   });
+
+  group('canonicalToDisplay', () {
+    test('converts canonical seconds back to a whole display unit', () {
+      expect(
+        HabitUnitNormalizer.canonicalToDisplay(
+          unit: 'minutes',
+          canonical: 1800,
+        ),
+        30,
+      );
+      expect(
+        HabitUnitNormalizer.canonicalToDisplay(unit: 'hours', canonical: 7200),
+        2,
+      );
+    });
+
+    test('preserves a fractional display value', () {
+      expect(
+        HabitUnitNormalizer.canonicalToDisplay(unit: 'minutes', canonical: 90),
+        1.5,
+      );
+    });
+
+    test('returns the canonical amount unchanged for a unit factor of 1', () {
+      expect(
+        HabitUnitNormalizer.canonicalToDisplay(unit: 'glasses', canonical: 8),
+        8,
+      );
+    });
+
+    test('returns the canonical amount unchanged for an unknown unit', () {
+      expect(
+        HabitUnitNormalizer.canonicalToDisplay(unit: 'furlong', canonical: 5),
+        5,
+      );
+    });
+  });
 }

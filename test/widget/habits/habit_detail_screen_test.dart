@@ -73,6 +73,30 @@ void main() {
     expect(find.text('Streak: 3 to 0'), findsOneWidget);
   });
 
+  testWidgets('given_boolean_habit_when_opened_then_names_target_with_period', (
+    WidgetTester tester,
+  ) async {
+    await harness.pumpApp(tester, initialLocation: '/habits/$habitId');
+    // The scheduled target is named neutrally with its period (UXR-SCR-006).
+    expect(find.text('Check in each day'), findsOneWidget);
+  });
+
+  testWidgets(
+    'given_count_habit_when_opened_then_names_target_with_unit_and_period',
+    (WidgetTester tester) async {
+      const String countId = '018f0000-0000-7000-8000-0000000000b2';
+      await harness.createCountHabit(
+        id: countId,
+        title: 'Pushups',
+        target: 20,
+        startIso: '2024-06-10',
+      );
+      await harness.pumpApp(tester, initialLocation: '/habits/$countId');
+      // Count targets name their implicit unit (times) and their period.
+      expect(find.text('20 times each day'), findsOneWidget);
+    },
+  );
+
   testWidgets('given_calendar_tab_when_opened_then_renders_month_with_marks', (
     WidgetTester tester,
   ) async {

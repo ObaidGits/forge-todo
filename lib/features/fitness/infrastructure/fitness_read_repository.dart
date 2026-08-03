@@ -1,5 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:forge/app/infrastructure/database/schema/forge_schema.dart';
+import 'package:forge/core/application/daily_activity.dart';
+import 'package:forge/core/domain/id.dart';
+import 'package:forge/features/fitness/application/fitness_activity_contract.dart';
 import 'package:forge/features/fitness/domain/body_measurement.dart';
 import 'package:forge/features/fitness/domain/water_event.dart';
 import 'package:forge/features/fitness/domain/workout_session.dart';
@@ -12,7 +15,11 @@ import 'package:forge/features/fitness/infrastructure/fitness_mapper.dart';
 /// transaction-scoped). It returns immutable domain aggregates so callers see
 /// the exact entered values behind any chart, honoring the non-medical,
 /// records-exposed presentation policy (R-FIT-004).
-final class FitnessReadRepository {
+///
+/// It also implements the [FitnessActivityContract] so Home can project per-day
+/// workout activity over a planning-day window without reaching into the fitness
+/// domain or infrastructure (R-HOME-001).
+final class FitnessReadRepository implements FitnessActivityContract {
   FitnessReadRepository(this.db);
 
   final ForgeSchemaDatabase db;
@@ -165,5 +172,95 @@ final class FitnessReadRepository {
               ]))
             .get();
     return rows.map(FitnessMapper.waterEventFromRow).toList(growable: false);
+  }
+
+  /// The per-day fitness activity over [window]: one count per window day of
+  /// the workout sessions started that day (R-HOME-001, R-FIT-001). A pure
+  /// read: it never mutates any fitness row (R-HOME-005).
+  ///
+  /// Only logged workout sessions count. Body-weight measurements and water
+  /// events are deliberately excluded — see [FitnessActivityContract] for why.
+  @override
+  Future<DailyActivity> dailyActivity(
+    ProfileId profileId, {
+    required ActivityWindow window,
+    LifeAreaId? lifeAreaId,
+  }) async {
+    // One query for the whole window: only the durable start instant is read,
+    // then bucketed onto the caller's planning-day grid.
+    final StringBuffer sql = StringBuffer(
+      'SELECT started_at_utc AS start_at FROM workout_sessions '
+      'WHERE profile_id = ? AND deleted_at_utc IS NULL '
+      'AND started_at_utc >= ? AND started_at_utc < ?',
+    );
+    final List<Variable<Object>> vars = <Variable<Object>>[
+      Variable<String>(profileId.value),
+      Variable<int>(window.startUtcMicros),
+      Variable<int>(window.endUtcMicros),
+    ];
+    if (lifeAreaId != null) {
+      sql.write(' AND life_area_id = ?');
+      vars.add(Variable<String>(lifeAreaId.value));
+    }
+    final List<QueryRow> rows = await db
+        .customSelect(sql.toString(), variables: vars)
+        .get();
+
+    final List<int> counts = List<int>.filled(window.length, 0);
+    for (final QueryRow row in rows) {
+      final int index = window.indexOfInstant(row.data['start_at'] as int);
+      if (index >= 0) {
+        counts[index] += 1;
+      }
+    }
+
+    String? lastActive;
+    for (int i = counts.length - 1; i >= 0; i -= 1) {
+      if (counts[i] > 0) {
+        lastActive = window.days[i].dateIso;
+        break;
+      }
+    }
+    if (lastActive == null) {
+      final int? older = await _lastWorkoutInstantBefore(
+        profileId,
+        beforeUtcMicros: window.startUtcMicros,
+        lifeAreaId: lifeAreaId,
+      );
+      lastActive = older == null ? null : window.dateIsoAt(older);
+    }
+
+    return DailyActivity(
+      window: window,
+      counts: counts,
+      lastActiveDateIso: lastActive,
+    );
+  }
+
+  /// The most recent workout start strictly before [beforeUtcMicros], or null
+  /// when no workout was ever logged before it. The unbounded lookback that
+  /// keeps "never trained" distinct from "not trained lately".
+  Future<int?> _lastWorkoutInstantBefore(
+    ProfileId profileId, {
+    required int beforeUtcMicros,
+    LifeAreaId? lifeAreaId,
+  }) async {
+    final StringBuffer sql = StringBuffer(
+      'SELECT MAX(started_at_utc) AS last_at FROM workout_sessions '
+      'WHERE profile_id = ? AND deleted_at_utc IS NULL '
+      'AND started_at_utc < ?',
+    );
+    final List<Variable<Object>> vars = <Variable<Object>>[
+      Variable<String>(profileId.value),
+      Variable<int>(beforeUtcMicros),
+    ];
+    if (lifeAreaId != null) {
+      sql.write(' AND life_area_id = ?');
+      vars.add(Variable<String>(lifeAreaId.value));
+    }
+    final List<QueryRow> rows = await db
+        .customSelect(sql.toString(), variables: vars)
+        .get();
+    return rows.single.data['last_at'] as int?;
   }
 }

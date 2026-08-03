@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forge/app/navigation/forge_navigation_safety.dart';
 import 'package:forge/core/domain/id.dart';
-import 'package:forge/core/ui/forge_empty_state.dart';
+import 'package:forge/core/ui/components/section.dart';
+import 'package:forge/core/ui/components/state_view.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/fitness/domain/body_measurement.dart';
@@ -12,20 +14,27 @@ import 'package:forge/features/fitness/domain/workout_template.dart';
 import 'package:forge/features/fitness/presentation/fitness_providers.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 
-/// The accessible, non-medical Fitness screen (R-FIT-001, R-FIT-002, R-FIT-004,
-/// R-FIT-005).
+/// The accessible, non-medical Fitness screen migrated to the Forge Foundry
+/// composed anatomy (`UXR-SCR-008`, `UXR-SCR-009`; R-FIT-001, R-FIT-002,
+/// R-FIT-004, R-FIT-005).
 ///
-/// One calm screen renders rank-ordered workout templates, recently logged
-/// workouts, and body-weight measurements that preserve the exact value/unit a
-/// person entered. Every record shown is the underlying factual record itself:
-/// no health index, calorie estimate, or diagnostic interpretation is derived
+/// One calm screen renders, under a focus-managed heading, three composed
+/// [Section]s: rank-ordered workout templates, recently logged workouts, and
+/// body-weight measurements that preserve the exact value/unit a person
+/// entered. Every record shown is the underlying factual record itself: no
+/// health index, calorie estimate, or diagnostic interpretation is derived
 /// (R-FIT-004, R-FIT-005). Create affordances map one-to-one onto the durable
-/// command surface (create a template, log a workout, record a weight). Optional
-/// water tracking is disabled by default and is intentionally omitted from this
-/// screen (R-FIT-003). Content is reconstructed from the local generation, so it
-/// is available offline (R-GEN-001).
+/// command surface (create a template, log a workout, record a weight).
 ///
-/// Fitness has no navigation-rail tab; it is reached from the Settings hub.
+/// The populated-absent states (loading, command failure, capability
+/// unavailable) fall back to the shared [StateView] so the screen is never a
+/// bare spinner or error line (`UXR-SCR-009`, `UXR-STA-001`). Optional water
+/// tracking is disabled by default and is intentionally omitted from this
+/// screen (R-FIT-003). Content is reconstructed from the local generation, so
+/// it is available offline (R-GEN-001).
+///
+/// Fitness has no navigation-rail tab; it is reached from the Settings hub and
+/// resolves to the More destination.
 final class FitnessScreen extends ConsumerWidget {
   const FitnessScreen({super.key});
 
@@ -50,10 +59,16 @@ final class FitnessScreen extends ConsumerWidget {
     });
 
     if (!ref.watch(fitnessConfiguredProvider)) {
-      return ForgeEmptyState(
-        icon: Icons.fitness_center_outlined,
-        title: l10n.fitnessTitle,
-        body: l10n.fitnessUnavailable,
+      // An honest capability-unavailable state (`UXR-STA-001`,
+      // `UXR-STA-004`), never a bare empty screen.
+      return StateView(
+        autofocus: false,
+        state: StateViewState(
+          kind: StateViewKind.permission,
+          title: l10n.fitnessTitle,
+          explanation: l10n.fitnessUnavailable,
+        ),
+        intents: const _InertStateIntents(),
       );
     }
 
@@ -61,8 +76,28 @@ final class FitnessScreen extends ConsumerWidget {
       fitnessOverviewProvider,
     );
     return overview.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (Object error, _) => Center(child: Text(l10n.errorUnexpected)),
+      loading: () => StateView(
+        autofocus: false,
+        state: StateViewState(
+          kind: StateViewKind.loading,
+          title: l10n.fitnessTitle,
+          explanation: l10n.fitnessLoading,
+          hasLocalProjection: true,
+        ),
+        intents: const _InertStateIntents(),
+      ),
+      error: (Object error, _) => StateView(
+        autofocus: false,
+        state: StateViewState(
+          kind: StateViewKind.error,
+          title: l10n.errorTitle,
+          explanation: l10n.errorUnexpected,
+          primaryActionLabel: l10n.actionRetry,
+        ),
+        intents: _RetryStateIntents(
+          () => ref.read(fitnessOverviewProvider.notifier).reload(),
+        ),
+      ),
       data: (FitnessOverview data) => _OverviewView(overview: data),
     );
   }
@@ -76,68 +111,94 @@ final class _OverviewView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = context.l10n;
+    final ThemeData theme = Theme.of(context);
     final bool canCreate = ref.watch(fitnessDefaultAreaProvider) != null;
 
     return FocusTraversalGroup(
-      child: ListView(
-        restorationId: 'content-fitness',
-        padding: const EdgeInsets.symmetric(vertical: ForgeSpacing.sm),
-        children: <Widget>[
-          _Section(
-            title: l10n.fitnessSectionTemplates,
-            actionLabel: l10n.fitnessNewTemplate,
-            onAction: canCreate
-                ? () => unawaited(_createTemplate(context, ref))
-                : null,
-            emptyMessage: l10n.fitnessTemplatesEmpty,
-            isEmpty: overview.templates.isEmpty,
-            children: <Widget>[
-              for (final WorkoutTemplate template in overview.templates)
-                _TemplateTile(
-                  key: ValueKey<String>(
-                    'fitness-template-${template.id.value}',
+      child: Semantics(
+        label: l10n.fitnessListLabel,
+        child: ListView(
+          restorationId: 'content-fitness',
+          padding: const EdgeInsets.symmetric(vertical: ForgeSpacing.sm),
+          children: <Widget>[
+            // Opening the route moves focus to its heading before its content
+            // (`UXR-A11Y-003`).
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                ForgeSpacing.md,
+                ForgeSpacing.sm,
+                ForgeSpacing.md,
+                ForgeSpacing.xs,
+              ),
+              child: ForgeHeadingFocus(
+                debugLabel: 'fitness-heading',
+                child: Text(
+                  l10n.fitnessTitle,
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+            ),
+            _FitnessSection(
+              title: l10n.fitnessSectionTemplates,
+              count: overview.templates.length,
+              actionLabel: l10n.fitnessNewTemplate,
+              onAction: canCreate
+                  ? () => unawaited(_createTemplate(context, ref))
+                  : null,
+              emptyLabel: l10n.fitnessTemplatesEmpty,
+              isEmpty: overview.templates.isEmpty,
+              children: <Widget>[
+                for (final WorkoutTemplate template in overview.templates)
+                  _TemplateTile(
+                    key: ValueKey<String>(
+                      'fitness-template-${template.id.value}',
+                    ),
+                    template: template,
                   ),
-                  template: template,
-                ),
-            ],
-          ),
-          const Divider(),
-          _Section(
-            title: l10n.fitnessSectionSessions,
-            actionLabel: l10n.fitnessLogWorkout,
-            onAction: canCreate
-                ? () => unawaited(_logWorkout(context, ref))
-                : null,
-            emptyMessage: l10n.fitnessSessionsEmpty,
-            isEmpty: overview.sessions.isEmpty,
-            children: <Widget>[
-              for (final WorkoutSession session in overview.sessions)
-                _SessionTile(
-                  key: ValueKey<String>('fitness-session-${session.id.value}'),
-                  session: session,
-                ),
-            ],
-          ),
-          const Divider(),
-          _Section(
-            title: l10n.fitnessSectionBodyWeight,
-            actionLabel: l10n.fitnessRecordWeight,
-            onAction: canCreate
-                ? () => unawaited(_recordWeight(context, ref))
-                : null,
-            emptyMessage: l10n.fitnessBodyWeightEmpty,
-            isEmpty: overview.measurements.isEmpty,
-            children: <Widget>[
-              for (final BodyMeasurement measurement in overview.measurements)
-                _MeasurementTile(
-                  key: ValueKey<String>(
-                    'fitness-weight-${measurement.id.value}',
+              ],
+            ),
+            const Divider(),
+            _FitnessSection(
+              title: l10n.fitnessSectionSessions,
+              count: overview.sessions.length,
+              actionLabel: l10n.fitnessLogWorkout,
+              onAction: canCreate
+                  ? () => unawaited(_logWorkout(context, ref))
+                  : null,
+              emptyLabel: l10n.fitnessSessionsEmpty,
+              isEmpty: overview.sessions.isEmpty,
+              children: <Widget>[
+                for (final WorkoutSession session in overview.sessions)
+                  _SessionTile(
+                    key: ValueKey<String>(
+                      'fitness-session-${session.id.value}',
+                    ),
+                    session: session,
                   ),
-                  measurement: measurement,
-                ),
-            ],
-          ),
-        ],
+              ],
+            ),
+            const Divider(),
+            _FitnessSection(
+              title: l10n.fitnessSectionBodyWeight,
+              count: overview.measurements.length,
+              actionLabel: l10n.fitnessRecordWeight,
+              onAction: canCreate
+                  ? () => unawaited(_recordWeight(context, ref))
+                  : null,
+              emptyLabel: l10n.fitnessBodyWeightEmpty,
+              isEmpty: overview.measurements.isEmpty,
+              children: <Widget>[
+                for (final BodyMeasurement measurement in overview.measurements)
+                  _MeasurementTile(
+                    key: ValueKey<String>(
+                      'fitness-weight-${measurement.id.value}',
+                    ),
+                    measurement: measurement,
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -210,74 +271,56 @@ final class _OverviewView extends ConsumerWidget {
   }
 }
 
-/// A titled section with an optional single create action and an accessible
-/// empty state, followed by its rows.
-final class _Section extends StatelessWidget {
-  const _Section({
+/// A titled [Section] with an optional single create action and an accessible
+/// empty state, followed by its rows. Wraps the shared [Section] component so
+/// the fitness screen consumes the composed anatomy (`UXR-CMP-001`) rather than
+/// a bespoke section layout.
+final class _FitnessSection extends StatelessWidget {
+  const _FitnessSection({
     required this.title,
+    required this.count,
     required this.actionLabel,
     required this.onAction,
-    required this.emptyMessage,
+    required this.emptyLabel,
     required this.isEmpty,
     required this.children,
   });
 
   final String title;
+  final int count;
   final String actionLabel;
   final VoidCallback? onAction;
-  final String emptyMessage;
+  final String emptyLabel;
   final bool isEmpty;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            ForgeSpacing.md,
-            ForgeSpacing.md,
-            ForgeSpacing.md,
-            ForgeSpacing.xs,
-          ),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ),
-              const SizedBox(width: ForgeSpacing.sm),
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: ForgeSizes.minimumInteractiveDimension,
-                ),
-                child: TextButton.icon(
-                  onPressed: onAction,
-                  icon: const Icon(Icons.add),
-                  label: Text(actionLabel),
-                ),
-              ),
-            ],
-          ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        ForgeSpacing.md,
+        ForgeSpacing.xs,
+        ForgeSpacing.md,
+        ForgeSpacing.xs,
+      ),
+      child: Section(
+        state: SectionViewState(
+          title: title,
+          kind: isEmpty ? SectionKind.empty : SectionKind.normal,
+          count: isEmpty ? null : count,
+          // The create action is only offered when the durable command surface
+          // is reachable (a default Life Area exists).
+          actionLabel: onAction == null ? null : actionLabel,
+          emptyLabel: emptyLabel,
         ),
-        if (isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: ForgeSpacing.md),
-            child: ForgeEmptyState(
-              compact: true,
-              title: '',
-              body: emptyMessage,
-            ),
-          )
-        else
-          ...children,
-      ],
+        intents: _SectionActionIntents(onAction),
+        child: isEmpty
+            ? null
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+      ),
     );
   }
 }
@@ -498,6 +541,48 @@ class _RecordWeightDialogState extends State<_RecordWeightDialog> {
       ],
     );
   }
+}
+
+/// A [SectionIntents] that runs a single heading action. Collapse and retry are
+/// inert: the fitness sections are always expanded and load with the overview,
+/// so there is no per-section retry.
+final class _SectionActionIntents implements SectionIntents {
+  const _SectionActionIntents(this.onAction);
+
+  final VoidCallback? onAction;
+
+  @override
+  void actionInvoked() => onAction?.call();
+
+  @override
+  void collapseToggled() {}
+
+  @override
+  void retryRequested() {}
+}
+
+/// A [StateViewIntents] that runs a single primary action (retry).
+final class _RetryStateIntents implements StateViewIntents {
+  const _RetryStateIntents(this.onPrimary);
+
+  final VoidCallback onPrimary;
+
+  @override
+  void primaryActionInvoked() => onPrimary();
+
+  @override
+  void secondaryActionInvoked() {}
+}
+
+/// An inert [StateViewIntents] for states that offer no action.
+final class _InertStateIntents implements StateViewIntents {
+  const _InertStateIntents();
+
+  @override
+  void primaryActionInvoked() {}
+
+  @override
+  void secondaryActionInvoked() {}
 }
 
 /// Formats a numeric value without trailing decimals for whole numbers, so a

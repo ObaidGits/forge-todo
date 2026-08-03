@@ -81,6 +81,48 @@ flutter devices          # confirm the target is listed
 flutter run -d <deviceId>
 ```
 
+### macOS desktop (preview / unsigned — not a supported target)
+
+macOS is a **preview/unsigned, non-supported** runner target (product
+specification, design §17, decision D1). It exists so the shared
+desktop guards (`_isDesktopPlatform`, the desktop menu bar, and the desktop
+preferences section) run on macOS and wire the existing `_DesktopIntegration`
+(window manager, tray, launch-at-startup, shared global-hotkey registry) plus
+the `local_auth` Touch ID / device-credential app-lock **on a best-effort
+basis**. It is **not** in the supported platform matrix, ships **no
+notarization or code-signing pipeline**, and is produced only as an
+unsigned preview/nightly artifact.
+
+The runner lives under `macos/` (generated with `flutter create
+--platforms=macos`). It must be built on macOS with Xcode; it cannot be built
+from Linux/Windows.
+
+```sh
+# On a macOS host with Xcode + CocoaPods installed:
+flutter run    -d macos           # run the preview build
+flutter build macos               # unsigned preview artifact (no signing/notarization)
+```
+
+Manual Xcode steps (only when a signed/entitled local build is needed — never
+required for CI or the preview artifact):
+
+- Open `macos/Runner.xcworkspace` in Xcode.
+- Signing is left at the Flutter defaults (automatic/none); this spec adds no
+  signing or notarization. For a purely local run you may set an ad-hoc /
+  personal team under _Signing & Capabilities_.
+- The sandbox entitlements are the generated defaults
+  (`macos/Runner/DebugProfile.entitlements`,
+  `macos/Runner/Release.entitlements`). Keychain-backed secure storage
+  (KeyVault) and, if configured, outbound sync networking are subject to the
+  macOS sandbox; because macOS is best-effort/preview, any capability that the
+  sandbox or an unsigned build blocks degrades gracefully (the app-lock
+  biometric surface hides/disables; sync stays off unless dart-defines are set)
+  rather than crashing.
+
+Capabilities are reported honestly at runtime: macOS is absent from the Wave 0
+scheduling capability matrix, so notification scheduling reports as unavailable
+and other desktop capabilities report their actual runtime probe results.
+
 ### Encrypted database / sqlite3mc note
 
 Forge's source of truth is an **encrypted SQLite database**. The `sqlite3`

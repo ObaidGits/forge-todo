@@ -1,5 +1,6 @@
 import 'package:forge/features/habits/application/habit_query_service.dart';
 import 'package:forge/features/habits/domain/habit_metric_policy.dart';
+import 'package:forge/features/habits/domain/habit_unit_normalizer.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 
 /// Maps habit wire values and metric surfaces to localized, presentation-safe
@@ -43,6 +44,54 @@ abstract final class HabitLabels {
         HabitPreviewOutcome.missed => l10n.habitStatusNotLogged,
         HabitPreviewOutcome.skipped => l10n.habitStatusSkipped,
       };
+
+  /// A neutral, unit- and period-named description of a habit's scheduled
+  /// target (R-HABIT-001, R-HABIT-002; UXR-SCR-006). The period comes from the
+  /// schedule frequency ("each day/week/month") and every numeric kind names
+  /// its unit, so the target reads factually — e.g. "3 times each day",
+  /// "30 minutes each week" — never as pressure or a score.
+  static String targetDescriptor(AppLocalizations l10n, HabitSummary summary) {
+    final String period = _periodPhrase(l10n, summary.frequencyWire);
+    switch (summary.targetKindWire) {
+      case kHabitTargetBoolean:
+        return l10n.habitTargetBooleanDesc(period);
+      case kHabitTargetAbstinence:
+        return l10n.habitTargetAbstinenceDesc(period);
+      case kHabitTargetCount:
+        return l10n.habitTargetCountDesc(summary.targetValue ?? 0, period);
+      case kHabitTargetDuration:
+        final String unit = summary.displayUnit ?? '';
+        final num value = unit.isEmpty
+            ? (summary.targetValue ?? 0)
+            : HabitUnitNormalizer.canonicalToDisplay(
+                unit: unit,
+                canonical: summary.targetValue ?? 0,
+              );
+        return l10n.habitTargetMeasuredDesc(_trimNum(value), unit, period);
+      case kHabitTargetQuantity:
+        final String unit = summary.unit ?? '';
+        final num value = unit.isEmpty
+            ? (summary.targetValue ?? 0)
+            : HabitUnitNormalizer.canonicalToDisplay(
+                unit: unit,
+                canonical: summary.targetValue ?? 0,
+              );
+        return l10n.habitTargetMeasuredDesc(_trimNum(value), unit, period);
+      default:
+        return l10n.habitTargetBooleanDesc(period);
+    }
+  }
+
+  static String _periodPhrase(AppLocalizations l10n, String frequencyWire) =>
+      switch (frequencyWire) {
+        kHabitFrequencyWeekly => l10n.habitPeriodEachWeek,
+        kHabitFrequencyMonthly => l10n.habitPeriodEachMonth,
+        _ => l10n.habitPeriodEachDay,
+      };
+
+  /// Renders a display amount without a trailing `.0` for whole values.
+  static String _trimNum(num value) =>
+      value == value.roundToDouble() ? value.round().toString() : '$value';
 
   /// A screen-reader-friendly description of a numeric target's progress, or an
   /// empty string for non-numeric kinds.

@@ -111,4 +111,50 @@ void main() {
       },
     );
   });
+
+  group('UriPolicy attachment external-open grant (R-NOTE-006, R-SEC-005)', () {
+    final UriPolicy policy = UriPolicy();
+
+    test('admits a confirmed open of an allowlisted content type', () {
+      for (final String mime in <String>[
+        'image/png',
+        'image/jpeg',
+        'image/gif',
+        'image/webp',
+        'application/pdf',
+      ]) {
+        final UriPolicyDecision decision = policy.evaluateAttachmentOpen(
+          detectedMime: mime,
+          userConfirmed: true,
+        );
+        expect(decision.allowed, isTrue, reason: mime);
+        expect(decision.requiresExplicitAction, isTrue, reason: mime);
+      }
+    });
+
+    test('denies an unconfirmed open even for an allowlisted type', () {
+      final UriPolicyDecision decision = policy.evaluateAttachmentOpen(
+        detectedMime: 'application/pdf',
+        userConfirmed: false,
+      );
+      expect(decision.allowed, isFalse);
+      expect(decision.rejection, UriRejection.explicitActionRequired);
+    });
+
+    test('denies any content type outside the open allowlist', () {
+      for (final String mime in <String>[
+        'application/octet-stream',
+        'text/html',
+        'application/x-msdownload',
+        '',
+      ]) {
+        final UriPolicyDecision decision = policy.evaluateAttachmentOpen(
+          detectedMime: mime,
+          userConfirmed: true,
+        );
+        expect(decision.allowed, isFalse, reason: mime);
+        expect(decision.rejection, UriRejection.unsupportedArgument);
+      }
+    });
+  });
 }

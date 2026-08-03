@@ -97,11 +97,17 @@ final class ReminderReadRepositoryDrift
         final int? fireAt = placed[reminder.id.value];
         final ReminderDiagnostic? own = byReminder[reminder.id.value];
         final ReminderDiagnosticCode? code = own?.code ?? wideCode;
+        // The in-app-only note is informational, not a reason a reminder was
+        // skipped: an unplaced reminder on Windows is either awaiting its
+        // in-app surfacing or already due, so it stays "pending" and the honest
+        // diagnostic is still recorded for reminder details (R-NOTIFY-003).
+        final bool informational =
+            code == ReminderDiagnosticCode.osNotificationsUnavailable;
         final ReminderDeliveryStatus status = fireAt != null
             ? ReminderDeliveryStatus.scheduled
             : (code == ReminderDiagnosticCode.schedulerFailure
                   ? ReminderDeliveryStatus.failed
-                  : (code == null
+                  : (code == null || informational
                         ? ReminderDeliveryStatus.pending
                         : ReminderDeliveryStatus.skipped));
         await (db.update(db.reminders)..where(

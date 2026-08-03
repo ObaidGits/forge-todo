@@ -15,9 +15,10 @@ void main() {
     await tester.pumpWidget(const ForgeApp(config: config));
     await tester.pumpAndSettle();
 
-    // The production scaffold opens on the localized Today screen (R-HOME-001):
-    // its heading and the always-available quick capture label render.
-    expect(find.text('Today'), findsWidgets);
+    // The production scaffold opens on the localized home destination —
+    // "The Forge" (R-HOME-001, C1): its nav label and the always-available
+    // quick capture label render.
+    expect(find.text('The Forge'), findsWidgets);
     expect(find.text('Add a task'), findsOneWidget);
   });
 }

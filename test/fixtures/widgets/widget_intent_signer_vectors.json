@@ -1,0 +1,48 @@
+{
+  "purpose": "Known-answer vectors pinning cross-platform agreement of the widget intent signer (R-WIDGET-003, MANUAL-WIDGET-SIGNER-CROSSCHECK). Generated from the Dart signer, which is the verifier and therefore the authority. Regenerate with tool/widgets/generate_signer_vectors.dart.",
+  "tag_encoding": "Lowercase hex, 4 independent 64-bit lanes, 16 hex chars each, concatenated with no separator: 64 characters total.",
+  "vectors": [
+    {
+      "name": "complete_task_minimal",
+      "note": "The ordinary Today Tasks completion tap.",
+      "secret": "forge-widget-secret-profile-1",
+      "canonical_payload": "{\"action\":\"complete_task\",\"intent_id\":\"intent-0001\",\"issued_at_utc_micros\":1730000000000000,\"profile_id\":\"profile-1\",\"surface\":\"today_tasks\",\"target_entity_id\":\"task-0001\"}",
+      "expected_tag": "07f69bd3cdc5c0865a14b02892a5dfb74911b3656edff95084c7bd8747ffc6d9"
+    },
+    {
+      "name": "check_in_habit_minimal",
+      "note": "A different action over the same secret must change the tag.",
+      "secret": "forge-widget-secret-profile-1",
+      "canonical_payload": "{\"action\":\"check_in_habit\",\"intent_id\":\"intent-0002\",\"issued_at_utc_micros\":1730000000000000,\"profile_id\":\"profile-1\",\"surface\":\"habit_checklist\",\"target_entity_id\":\"habit-0002\"}",
+      "expected_tag": "11ffe56de8888f690aed74c6bcb3e6339af42fefa09215e997183fae122e577e"
+    },
+    {
+      "name": "different_secret_same_payload",
+      "note": "Same payload as complete_task_minimal but a different secret; proves the tag is keyed and not a plain digest.",
+      "secret": "forge-widget-secret-profile-2",
+      "canonical_payload": "{\"action\":\"complete_task\",\"intent_id\":\"intent-0001\",\"issued_at_utc_micros\":1730000000000000,\"profile_id\":\"profile-1\",\"surface\":\"today_tasks\",\"target_entity_id\":\"task-0001\"}",
+      "expected_tag": "43747fd15940f6a8353580451bda4b9667fd487d395555d103d9429a4ab8152d"
+    },
+    {
+      "name": "timestamp_sensitivity",
+      "note": "One microsecond later than complete_task_minimal; proves the timestamp is inside the authenticated payload.",
+      "secret": "forge-widget-secret-profile-1",
+      "canonical_payload": "{\"action\":\"complete_task\",\"intent_id\":\"intent-0001\",\"issued_at_utc_micros\":1730000000000001,\"profile_id\":\"profile-1\",\"surface\":\"today_tasks\",\"target_entity_id\":\"task-0001\"}",
+      "expected_tag": "e9e919dc7fa5fd62f436c0a792357f331a2d3f3b57325471fbe28b28006e3106"
+    },
+    {
+      "name": "non_ascii_identifiers",
+      "note": "Multi-byte UTF-8 in both the secret and the target. A platform that hashes UTF-16 code units, or re-encodes the JSON differently, produces a different tag here and nowhere else.",
+      "secret": "forge-widget-secret-प्रोफ़ाइल",
+      "canonical_payload": "{\"action\":\"complete_task\",\"intent_id\":\"intent-éè-0003\",\"issued_at_utc_micros\":1730000000000000,\"profile_id\":\"profile-ü\",\"surface\":\"today_tasks\",\"target_entity_id\":\"task-日本語\"}",
+      "expected_tag": "969c846d5d1698243f8b87d760289783dda70b353c35f5f3218ee9a5c88cb07b"
+    },
+    {
+      "name": "long_target_identifier",
+      "note": "A 64-character target id, long enough to span several hash rounds past the key block.",
+      "secret": "forge-widget-secret-profile-1",
+      "canonical_payload": "{\"action\":\"complete_task\",\"intent_id\":\"intent-0004\",\"issued_at_utc_micros\":1730000000000000,\"profile_id\":\"profile-1\",\"surface\":\"today_tasks\",\"target_entity_id\":\"task-0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab\"}",
+      "expected_tag": "8bab769e647e50e5ca7cac35a71dc74af5c03a89af16e2158c85de47e7442965"
+    }
+  ]
+}

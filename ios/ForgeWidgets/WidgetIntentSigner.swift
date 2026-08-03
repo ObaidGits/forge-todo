@@ -5,12 +5,30 @@ import Foundation
 ///
 /// Produces the SAME authentication tag the Dart signer produces for the same
 /// canonical payload and shared secret, using `UInt64` lanes so multiplication
-/// wraps mod 2^64 exactly like the masked Dart arithmetic. A widget tap uses it
-/// to authenticate its intent so the Dart bridge can reject a spoofed link
-/// before any command runs (R-WIDGET-003).
+/// wraps mod 2^64 like the Dart arithmetic. A widget tap uses it to authenticate
+/// its intent so the Dart bridge can reject a spoofed link before any command
+/// runs (R-WIDGET-003).
 ///
-/// Cross-platform tag agreement is validated on-device by the spoof/stale
-/// platform tests (task 11.4, MANUAL-WIDGET-SIGNER-CROSSCHECK).
+/// ## The tag is a wire format
+///
+/// This side signs and the Dart side verifies, so a rendering difference is
+/// indistinguishable from a forgery: the tap is rejected as `invalidSignature`
+/// and the widget's action silently never works. Three properties below are
+/// therefore load-bearing, and `tool/widgets/check_signer_vectors.py` asserts
+/// each one on every quality run:
+///
+///  - `UInt64` accumulator. A signed type renders negative lanes with a leading
+///    `-`, which is exactly the divergence that was found and fixed on the Dart
+///    side (it emitted `-1616e623805a029e` where this emits `e9e919dc7fa5fd62`).
+///  - `&*`, not `*`. Swift's plain `*` TRAPS on overflow and would crash the
+///    widget extension instead of wrapping mod 2^64.
+///  - `%016llx` rendering. Any other format changes the tag's width or case.
+///
+/// The equivalent Kotlin signer is compiled and executed against the pinned
+/// vectors in `test/fixtures/widgets/widget_intent_signer_vectors.json` on every
+/// quality run. This file is transcription-checked rather than executed, because
+/// no Swift toolchain is assumed on the build host; running it stays a device/SDK
+/// follow-up (MANUAL-WIDGET-IOS-RENDER).
 struct WidgetIntentSigner {
   let secret: String
 
