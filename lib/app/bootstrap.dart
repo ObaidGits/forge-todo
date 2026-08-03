@@ -134,6 +134,7 @@ import 'package:forge/features/search/infrastructure/search_repository_factories
 import 'package:forge/features/search/infrastructure/settings_saved_filters_store.dart';
 import 'package:forge/features/settings/application/appearance_preferences_store.dart';
 import 'package:forge/features/settings/infrastructure/settings_appearance_preferences_store.dart';
+import 'package:forge/features/sync/application/auth/auth_ports.dart';
 import 'package:forge/features/sync/application/auth/supabase_auth_state_machine.dart';
 import 'package:forge/features/sync/application/content_sealing_gate.dart';
 import 'package:forge/features/sync/application/forge_replication_manifest.dart';
@@ -1026,6 +1027,7 @@ Future<BootstrapResult> bootstrapForge({
           idGenerator: idGenerator,
           profileId: provisioned.profileId,
           sealingGate: sealingGate,
+          baseDirectory: baseDirectory,
           session: supabaseSession,
         )
       : null;
@@ -1150,6 +1152,7 @@ SupabaseSyncService _buildSupabaseSyncService({
   required IdGenerator idGenerator,
   required ProfileId profileId,
   required ContentSealingGate sealingGate,
+  required String baseDirectory,
   // Shared with the content-key gateway: one authenticated session backs both the
   // sync transport and the wrapped-key RPCs, so they cannot disagree about who is
   // signed in.
@@ -1164,7 +1167,19 @@ SupabaseSyncService _buildSupabaseSyncService({
     anonKey: anonKey,
     client: client,
   );
-  final FlutterSecureTokenStore tokenStore = FlutterSecureTokenStore();
+
+  // On Linux the keyring may be locked even when the daemon is present (measured
+  // on GNOME/Wayland; see bootstrap comment above restore()). FlutterSecureTokenStore
+  // now degrades writes to a no-op when the keyring throws, which prevents the crash,
+  // but the session would not survive a restart. Fall back to FileBackedSecureTokenStore
+  // on Linux so the auth session is durable via a chmod-600 file instead.
+  final SecureTokenStore tokenStore = io.Platform.isLinux
+      ? FileBackedSecureTokenStore(
+          io.File(
+            '$baseDirectory${io.Platform.pathSeparator}sync_auth_tokens.json',
+          ),
+        )
+      : FlutterSecureTokenStore();
   final PlatformSecureRandomSource secureRandom = PlatformSecureRandomSource();
   final DeviceId authDeviceId = DeviceId(idGenerator.uuidV7());
   final SupabaseAuthStateMachine authStateMachine = SupabaseAuthStateMachine(

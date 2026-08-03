@@ -194,6 +194,28 @@ final class FlutterSecureTokenStore implements SecureTokenStore {
     }();
   }
 
+  /// Writes or deletes a key, degrading gracefully on [PlatformException].
+  ///
+  /// Linux libsecret returns `KeyringLocked` even on delete calls when the
+  /// keyring daemon is present but locked. For OAuth token material the safe
+  /// behaviour is the same as for reads: treat the store as unavailable rather
+  /// than crash. A failed delete of pending-auth material is recoverable — the
+  /// state machine generates a fresh request ID on the next attempt.
+  Future<void> _writeOrDelete(String key, String? value) async {
+    try {
+      if (value == null) {
+        await _storage.delete(key: key);
+      } else {
+        await _storage.write(key: key, value: value);
+      }
+      _secretStoreUnavailable = false;
+    } on PlatformException {
+      _secretStoreUnavailable = true;
+      // Swallow: the auth layer degrades to "signed out" on the next read
+      // the same way it does when a read fails.
+    }
+  }
+
   /// Whether the OS secret store could not be reached on the last read.
   ///
   /// Exposed so the surface can say "sign in again because this desktop has no
@@ -261,11 +283,11 @@ final class FlutterSecureTokenStore implements SecureTokenStore {
       return false;
     }
     if (next == null) {
-      await _storage.delete(key: _tokensKey);
+      await _writeOrDelete(_tokensKey, null);
     } else {
-      await _storage.write(
-        key: _tokensKey,
-        value: jsonEncode(AuthTokensCodec.encode(next)),
+      await _writeOrDelete(
+        _tokensKey,
+        jsonEncode(AuthTokensCodec.encode(next)),
       );
     }
     return true;
@@ -301,12 +323,12 @@ final class FlutterSecureTokenStore implements SecureTokenStore {
   Future<void> writePendingAuthorization(PendingAuthorization? pending) =>
       _serialized<void>(() async {
         if (pending == null) {
-          await _storage.delete(key: _pendingKey);
+          await _writeOrDelete(_pendingKey, null);
           return;
         }
-        await _storage.write(
-          key: _pendingKey,
-          value: jsonEncode(<String, Object?>{
+        await _writeOrDelete(
+          _pendingKey,
+          jsonEncode(<String, Object?>{
             'request_id': pending.requestId,
             'code_verifier': pending.pkce.verifier.value,
             'code_challenge': pending.pkce.challenge.value,
@@ -339,9 +361,9 @@ final class FlutterSecureTokenStore implements SecureTokenStore {
         if (bounded.length > _maxReceipts) {
           bounded.removeRange(0, bounded.length - _maxReceipts);
         }
-        await _storage.write(
-          key: _receiptsKey,
-          value: jsonEncode(<String, Object?>{'ids': bounded}),
+        await _writeOrDelete(
+          _receiptsKey,
+          jsonEncode(<String, Object?>{'ids': bounded}),
         );
       });
 }
