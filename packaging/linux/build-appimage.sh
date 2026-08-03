@@ -53,8 +53,28 @@ mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" \
 cp -a "$BUNDLE_DIR/." "$APPDIR/usr/bin/"
 
 # Icon: place at both AppDir root and the hicolor theme path.
+#
+# The source is 512x512 and is installed into the 512x512 theme directory rather
+# than 256x256. That distinction mattered: the icon used to be a 32x32 tray glyph
+# installed into the 256x256 slot, so every desktop environment upscaled it eight
+# times over. The size is asserted here so a wrong-sized source fails the build
+# instead of shipping a blurry icon.
 if [ -f "$ICON_SRC" ]; then
-  cp "$ICON_SRC" "$APPDIR/usr/share/icons/hicolor/256x256/apps/${APP_NAME}.png"
+  ICON_DIM="$(python3 - "$ICON_SRC" <<'PY'
+import struct, sys
+with open(sys.argv[1], 'rb') as handle:
+    head = handle.read(24)
+print(struct.unpack('>I', head[16:20])[0] if head[:8] == b'\x89PNG\r\n\x1a\n' else 0)
+PY
+  )"
+  if [ "${ICON_DIM:-0}" -lt 256 ]; then
+    echo "ERROR: $ICON_SRC is ${ICON_DIM}px; the AppImage icon must be at least 256px." >&2
+    echo "       Regenerate it: flutter test tool/icon/generate_platform_icons_test.dart" >&2
+    exit 1
+  fi
+  mkdir -p "$APPDIR/usr/share/icons/hicolor/${ICON_DIM}x${ICON_DIM}/apps"
+  cp "$ICON_SRC" \
+    "$APPDIR/usr/share/icons/hicolor/${ICON_DIM}x${ICON_DIM}/apps/${APP_NAME}.png"
   cp "$ICON_SRC" "$APPDIR/${APP_NAME}.png"
 else
   echo "WARN: $ICON_SRC not found; generating a placeholder icon" >&2

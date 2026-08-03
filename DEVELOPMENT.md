@@ -159,6 +159,27 @@ flutter analyze --no-pub
 Lints are configured in `analysis_options.yaml` (`flutter_lints`). `tool/quality.sh`
 runs the repo's full quality gate (format check, analyze, tests).
 
+## App icon
+
+The artwork is code, not a binary someone once exported.
+`lib/core/ui/brand/forge_mark.dart` paints the Forge mark — a struck anvil, cold
+steel except its working face — sampling the same `ForgeHeat.darkRamp` the app
+uses to show progress. Every launcher icon under `android/`, `ios/`, `macos/`,
+`windows/` and `assets/` is rasterised from it, so those PNGs are derived
+artefacts. Edit the painter, then regenerate and commit both:
+
+```sh
+flutter test tool/icon/generate_platform_icons_test.dart
+```
+
+`test/widget/brand/forge_mark_test.dart` is the guard. It checks the mark's
+composition (safe margin, optical centring, small-size legibility) and that the
+committed platform files are actually the Forge mark rather than Flutter's
+template icon. That check exists because the template default had shipped on
+every platform — all five Android densities, all seven macOS sizes and the
+Windows `.ico` were byte-identical to the SDK's — without anything failing or
+warning.
+
 ## Optional Supabase sync (dart-defines)
 
 Forge works fully offline. Cloud sync is enabled **only** when both build-time
