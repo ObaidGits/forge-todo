@@ -24,6 +24,7 @@ final class RecoveryModeScreen extends StatelessWidget {
     this.onRetry,
     this.onRestore,
     this.onDiagnostics,
+    this.onStartFresh,
     super.key,
   });
 
@@ -37,6 +38,11 @@ final class RecoveryModeScreen extends StatelessWidget {
 
   /// Opens local diagnostics. Null hides the action.
   final VoidCallback? onDiagnostics;
+
+  /// Erases all local data and starts fresh. Only surfaced when
+  /// [RecoveryModeInfo.isLikelyStaleInstall] is true, and always behind a
+  /// confirmation dialog. Null hides the action.
+  final Future<void> Function()? onStartFresh;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +62,12 @@ final class RecoveryModeScreen extends StatelessWidget {
           onPressed: onRetry,
           icon: const Icon(Icons.refresh),
           label: Text(l10n.recoveryActionRetry),
+        ),
+      if (onStartFresh != null)
+        _StartFreshButton(
+          l10n: l10n,
+          colors: colors,
+          onConfirmed: onStartFresh!,
         ),
       if (onDiagnostics != null)
         TextButton.icon(
@@ -101,6 +113,21 @@ final class RecoveryModeScreen extends StatelessWidget {
                       _reasonMessage(l10n, info.reason),
                       style: theme.textTheme.bodyLarge,
                     ),
+                    // When the heuristic identifies a stale install, surface a
+                    // plain explanation before the generic "data is safe" banner.
+                    // The two messages serve different purposes: the stale-install
+                    // note explains *why this happened* so the user is not confused;
+                    // the reassurance banner explains *what was not done* so they
+                    // are not alarmed.
+                    if (info.isLikelyStaleInstall) ...<Widget>[
+                      const SizedBox(height: ForgeSpacing.md),
+                      Text(
+                        l10n.recoveryStaleInstallExplanation,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: ForgeSpacing.md),
                     _ReassuranceBanner(message: l10n.recoveryDataSafe),
                     if (info.detail case final String detail) ...<Widget>[
@@ -179,6 +206,88 @@ final class _ReassuranceBanner extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The "Start fresh" action for a likely stale install. Opens a confirmation
+/// dialog before doing anything, and clearly states the consequence (all data
+/// will be erased) rather than describing an action. The button is secondary
+/// in hierarchy — it sits below Retry — and uses a warning icon so the
+/// seriousness is not colour-only.
+final class _StartFreshButton extends StatefulWidget {
+  const _StartFreshButton({
+    required this.l10n,
+    required this.colors,
+    required this.onConfirmed,
+  });
+
+  final AppLocalizations l10n;
+  final ColorScheme colors;
+  final Future<void> Function() onConfirmed;
+
+  @override
+  State<_StartFreshButton> createState() => _StartFreshButtonState();
+}
+
+final class _StartFreshButtonState extends State<_StartFreshButton> {
+  bool _busy = false;
+
+  Future<void> _tap() async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) {
+        final AppLocalizations l10n = ctx.l10n;
+        return AlertDialog(
+          title: Text(l10n.recoveryStartFreshDialogTitle),
+          content: Text(l10n.recoveryStartFreshDialogBody),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l10n.dialogCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(ctx).colorScheme.error,
+                foregroundColor: Theme.of(ctx).colorScheme.onError,
+              ),
+              child: Text(l10n.recoveryStartFreshDialogConfirm),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await widget.onConfirmed();
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      onPressed: _busy ? null : _tap,
+      icon: _busy
+          ? SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: widget.colors.error,
+              ),
+            )
+          : Icon(Icons.delete_forever_outlined, color: widget.colors.error),
+      label: Text(
+        widget.l10n.recoveryActionStartFresh,
+        style: TextStyle(color: widget.colors.error),
       ),
     );
   }

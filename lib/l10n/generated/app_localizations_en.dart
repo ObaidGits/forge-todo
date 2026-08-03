@@ -2357,6 +2357,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'Forge found a problem while checking your data and stopped to protect it.';
 
   @override
+  String get recoveryStaleInstallExplanation =>
+      'This can happen when Forge is reinstalled and the previous installation\'s encrypted data was not fully removed. The data cannot be decrypted without the original encryption key, which was cleared during uninstall.';
+
+  @override
+  String get recoveryActionStartFresh => 'Start fresh — erase all local data';
+
+  @override
+  String get recoveryStartFreshDialogTitle => 'Erase all local data?';
+
+  @override
+  String get recoveryStartFreshDialogBody =>
+      'All tasks, notes, habits, goals and other content stored on this device will be permanently deleted. This cannot be undone. If you have a backup, restore from it instead.';
+
+  @override
+  String get recoveryStartFreshDialogConfirm => 'Erase and start fresh';
+
+  @override
   String get recoveryNextSteps => 'What you can do';
 
   @override

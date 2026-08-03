@@ -173,7 +173,21 @@ class _ForgeBootstrapState extends State<ForgeBootstrap> {
           BootstrapReady() => _WiredApp(config: widget.config, ready: result),
           BootstrapRecovery(:final info) => _ShellApp(
             config: widget.config,
-            child: RecoveryModeScreen(info: info, onRetry: _retry),
+            child: RecoveryModeScreen(
+              info: info,
+              onRetry: _retry,
+              onStartFresh: info.isLikelyStaleInstall
+                  ? () async {
+                      // `result` is narrowed to BootstrapRecovery by the
+                      // switch pattern above; but the outer variable is typed
+                      // as BootstrapResult. Rather than cast, bind locally.
+                      if (result case final BootstrapRecovery recovery) {
+                        await recovery.clearStaleData();
+                      }
+                      _retry();
+                    }
+                  : null,
+            ),
           ),
         };
       },

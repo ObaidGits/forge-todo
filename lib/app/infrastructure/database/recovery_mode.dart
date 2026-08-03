@@ -19,7 +19,11 @@ enum RecoveryReason {
 
 /// Minimal, content-free description of a Recovery-Mode entry.
 final class RecoveryModeInfo {
-  const RecoveryModeInfo({required this.reason, this.detail});
+  const RecoveryModeInfo({
+    required this.reason,
+    this.detail,
+    this.isLikelyStaleInstall = false,
+  });
 
   final RecoveryReason reason;
 
@@ -27,7 +31,17 @@ final class RecoveryModeInfo {
   /// check). Never contains user content.
   final String? detail;
 
+  /// True when a platform-specific heuristic suggests that the encrypted store
+  /// was left over from a previous install whose key was subsequently cleared by
+  /// the OS (the common Android reinstall scenario). When true the Recovery
+  /// screen surfaces an explicit "Start fresh" option with a clear disclosure
+  /// that all local data will be erased. This is never automatic — it requires
+  /// an explicit user confirmation.
+  final bool isLikelyStaleInstall;
+
   @override
   String toString() =>
-      'RecoveryModeInfo(${reason.name}${detail == null ? '' : ', $detail'})';
+      'RecoveryModeInfo(${reason.name}'
+      '${detail == null ? '' : ', $detail'}'
+      '${isLikelyStaleInstall ? ', likelyStale' : ''})';
 }

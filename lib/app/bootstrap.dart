@@ -431,11 +431,47 @@ final class BootstrapReady extends BootstrapResult {
 
 /// A Recovery-Mode entry. Existing ciphertext/key material is preserved; the UI
 /// offers restore/retry rather than any reset.
+///
+/// When [info.isLikelyStaleInstall] is true, `main.dart` surfaces an explicit
+/// "Start fresh" action. If the user confirms, it calls [clearStaleDataAndRetry]
+/// which deletes all database files under [baseDirectory] (including the pointer,
+/// the lock, and every generation directory) and then re-runs `bootstrapForge`.
+/// Deleting the files is the **only** correct action here: the Keystore key is
+/// gone, the ciphertext is unreadable, and the encrypted store cannot be opened
+/// or recovered. This is a user-confirmed, data-loss-disclosed erasure, not a
+/// silent reset.
 final class BootstrapRecovery extends BootstrapResult {
-  const BootstrapRecovery({required this.info, required this.runtimeFactory});
+  const BootstrapRecovery({
+    required this.info,
+    required this.runtimeFactory,
+    this.baseDirectory,
+  });
 
   final RecoveryModeInfo info;
   final DatabaseRuntimeFactory runtimeFactory;
+
+  /// The base directory that holds all database files. Present when stale-data
+  /// clearing is a meaningful option (i.e. when [info.isLikelyStaleInstall] is
+  /// true). Null in tests and legacy callers that do not supply it.
+  final String? baseDirectory;
+
+  /// Deletes all database files under [baseDirectory] and their containing
+  /// directory, leaving the app-support tree clean for a fresh install on the
+  /// next `bootstrapForge` call.
+  ///
+  /// Safe to call only after the user has explicitly confirmed data deletion.
+  /// The recovery-mode runtime has already been disposed before [baseDirectory]
+  /// is ever read.
+  Future<void> clearStaleData() async {
+    final String? dir = baseDirectory;
+    if (dir == null) {
+      return;
+    }
+    final io.Directory directory = io.Directory(dir);
+    if (directory.existsSync()) {
+      await directory.delete(recursive: true);
+    }
+  }
 }
 
 /// Async production entry point that opens the encrypted database and wires the
@@ -523,6 +559,48 @@ Future<BootstrapResult> bootstrapForge({
       paths.pointerFile.existsSync() ||
       _generationDatabaseExists(paths, opener.databaseFileName);
 
+  // On Android, the OS Keystore entry for the device key is cleared on
+  // uninstall, but the database files under getApplicationSupportDirectory()
+  // can survive if the uninstall was done via developer tools (adb) or certain
+  // OEM flows. This produces a `keyUnavailable` recovery entry on every
+  // subsequent reinstall — the user sees "Forge needs to recover" with no data
+  // loss but also no easy way forward, since there is no backup to restore from
+  // and no key to rotate.
+  //
+  // The heuristic below detects this condition: if (a) ciphertext exists, (b)
+  // the OS secret service has no key AND returned cleanly (i.e. it is not an
+  // outage), and (c) we are on Android where this OS behavior is expected, then
+  // the recovery info is annotated as `isLikelyStaleInstall`. The Recovery
+  // screen uses this flag to surface an explicit "Start fresh" action with a
+  // clear data-loss disclosure. Nothing is automatic — the user must confirm.
+  Future<bool> isStaleAndroidInstall() async {
+    if (!io.Platform.isAndroid) {
+      return false;
+    }
+    if (!ciphertextExists()) {
+      return false;
+    }
+    // Only probe if no legacy key file either — if the legacy file is present
+    // we are on an established install and should not offer to wipe.
+    if (keyFile.existsSync()) {
+      return false;
+    }
+    // The key selection function already ran, but we need the raw probe result.
+    // Re-check the secure store directly: if it returns null cleanly (no
+    // exception) then the store is reachable but has no key — the exact
+    // Android-uninstall signature.
+    try {
+      final String? probed = await FlutterSecureKeyStore().read(
+        SecureStorageKeyVault.defaultKeyName,
+      );
+      // Reachable store, no key, ciphertext exists → stale install.
+      return probed == null;
+    } on SecureKeyStoreUnavailable {
+      // The keyring itself is down; this is an outage, not a stale install.
+      return false;
+    }
+  }
+
   // Select and provision the device-key custodian. The composed decision
   // prefers the OS secret service (libsecret/Keychain/DPAPI/Keystore) when it
   // is reachable and consistent with the current ciphertext, and falls back to
@@ -553,11 +631,33 @@ Future<BootstrapResult> bootstrapForge({
 
   final DatabaseRuntime runtime = await runtimeFactory.open();
   if (runtime.state != DatabaseRuntimeState.ready) {
-    final RecoveryModeInfo info =
+    final RecoveryModeInfo baseInfo =
         (runtime is ForgeDatabaseRuntime ? runtime.recovery : null) ??
         const RecoveryModeInfo(reason: RecoveryReason.openFailed);
+    // Annotate with the stale-install flag on Android so the Recovery screen
+    // can surface an explicit "Start fresh" option. This is a best-effort probe
+    // and never blocks; if it throws for any reason, the base info is used.
+    RecoveryModeInfo info = baseInfo;
+    if (baseInfo.reason == RecoveryReason.keyUnavailable) {
+      try {
+        final bool stale = await isStaleAndroidInstall();
+        if (stale) {
+          info = RecoveryModeInfo(
+            reason: baseInfo.reason,
+            detail: baseInfo.detail,
+            isLikelyStaleInstall: true,
+          );
+        }
+      } on Object {
+        // Probe failed — leave info unchanged.
+      }
+    }
     await runtime.dispose();
-    return BootstrapRecovery(info: info, runtimeFactory: runtimeFactory);
+    return BootstrapRecovery(
+      info: info,
+      runtimeFactory: runtimeFactory,
+      baseDirectory: info.isLikelyStaleInstall ? baseDirectory : null,
+    );
   }
 
   final Sqlite3mcEncryptedStore store = opener.lastOpened!;

@@ -3996,6 +3996,36 @@ abstract class AppLocalizations {
   /// **'Forge found a problem while checking your data and stopped to protect it.'**
   String get recoveryReasonVerificationFailed;
 
+  /// Explanation shown on the Recovery screen when bootstrap detects a likely stale-install scenario on Android: ciphertext from a previous install exists but the Keystore key was cleared on uninstall. It states the cause plainly so the user is not alarmed or confused.
+  ///
+  /// In en, this message translates to:
+  /// **'This can happen when Forge is reinstalled and the previous installation\'s encrypted data was not fully removed. The data cannot be decrypted without the original encryption key, which was cleared during uninstall.'**
+  String get recoveryStaleInstallExplanation;
+
+  /// Destructive action on the Recovery screen that erases all local database files so the next bootstrap starts with a clean install. Only surfaced when isLikelyStaleInstall is true. Always behind a confirmation dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Start fresh — erase all local data'**
+  String get recoveryActionStartFresh;
+
+  /// Title of the confirmation dialog shown before erasing local database files on a stale-install recovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase all local data?'**
+  String get recoveryStartFreshDialogTitle;
+
+  /// Body of the confirmation dialog. States the consequence clearly and points to the backup restore option so the user knows the safer path.
+  ///
+  /// In en, this message translates to:
+  /// **'All tasks, notes, habits, goals and other content stored on this device will be permanently deleted. This cannot be undone. If you have a backup, restore from it instead.'**
+  String get recoveryStartFreshDialogBody;
+
+  /// Confirm button in the erase-and-restart dialog. Describes the action, not a generic 'OK'.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase and start fresh'**
+  String get recoveryStartFreshDialogConfirm;
+
   /// No description provided for @recoveryNextSteps.
   ///
   /// In en, this message translates to:
