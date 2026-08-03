@@ -123,8 +123,15 @@ final class SupabaseRemoteProfileGateway {
       );
     }
     if (status < 200 || status >= 300) {
+      // Distinguish "the backend was never provisioned" from a genuine protocol
+      // fault. PostgREST reports an unexposed or absent schema as PGRST106 /
+      // PGRST202 rather than 404, so the status code alone cannot tell them
+      // apart. Without this the sign-in surface reported `sync.transport.protocol`
+      // for what is really a missing one-time server setup step.
       throw SupabaseSyncTransportException(
-        SyncTransportErrorKind.protocol,
+        _isUnprovisionedBackend(response.body)
+            ? SyncTransportErrorKind.backendNotProvisioned
+            : SyncTransportErrorKind.protocol,
         statusCode: status,
       );
     }
@@ -138,5 +145,32 @@ final class SupabaseRemoteProfileGateway {
       SyncTransportErrorKind.protocol,
       hint: 'expected object response',
     );
+  }
+
+  /// Whether an error body says the Forge schema or its RPC is not there.
+  ///
+  /// Matches on PostgREST's own machine-readable codes rather than on prose, so
+  /// a wording change upstream does not silently turn this back into an opaque
+  /// protocol error:
+  ///
+  ///  * `PGRST106` — the schema is not in the exposed-schemas list.
+  ///  * `PGRST202` — the function does not exist in the exposed schema.
+  ///
+  /// Parsing is defensive: an unparseable body simply is not a provisioning
+  /// diagnosis, and falls through to [SyncTransportErrorKind.protocol].
+  static bool _isUnprovisionedBackend(String body) {
+    if (body.isEmpty) {
+      return false;
+    }
+    try {
+      final Object? decoded = jsonDecode(body);
+      if (decoded is! Map) {
+        return false;
+      }
+      final Object? code = decoded['code'];
+      return code == 'PGRST106' || code == 'PGRST202';
+    } on FormatException {
+      return false;
+    }
   }
 }

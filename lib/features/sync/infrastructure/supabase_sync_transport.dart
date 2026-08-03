@@ -47,6 +47,19 @@ enum SyncTransportErrorKind {
   /// The request was rejected as malformed or over-limit (HTTP 4xx other than
   /// 401/403), or the response could not be parsed; not retryable as-is.
   protocol,
+
+  /// The backend is reachable and the caller is authenticated, but the Forge
+  /// schema, its RPCs, or its PostgREST exposure are missing — the migrations
+  /// under `supabase/migrations/` have not been applied, or the `forge` schema
+  /// is not in the project's exposed-schemas list.
+  ///
+  /// Kept distinct from [protocol] because the two need opposite responses. A
+  /// protocol error is a client/serialization bug to investigate; this one is a
+  /// one-time backend setup step, and collapsing it into "unexpected" left
+  /// sign-in reporting an opaque `sync.transport.protocol` with no indication
+  /// that the server simply had not been provisioned. Measured against a fresh
+  /// Supabase project: PostgREST answers `406 PGRST106 Invalid schema: forge`.
+  backendNotProvisioned,
 }
 
 /// Raised by [SupabaseSyncTransport] for out-of-band failures. In-band protocol

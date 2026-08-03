@@ -408,13 +408,18 @@ final class SupabaseSyncService implements AccountSyncFacade {
     _status.dispose();
   }
 
-  SyncErrorKind _errorKindFor(SupabaseSyncTransportException error) =>
-      switch (error.kind) {
-        SyncTransportErrorKind.authentication => SyncErrorKind.authentication,
-        SyncTransportErrorKind.network => SyncErrorKind.network,
-        SyncTransportErrorKind.server => SyncErrorKind.server,
-        SyncTransportErrorKind.protocol => SyncErrorKind.unexpected,
-      };
+  SyncErrorKind _errorKindFor(
+    SupabaseSyncTransportException error,
+  ) => switch (error.kind) {
+    SyncTransportErrorKind.authentication => SyncErrorKind.authentication,
+    SyncTransportErrorKind.network => SyncErrorKind.network,
+    SyncTransportErrorKind.server => SyncErrorKind.server,
+    SyncTransportErrorKind.protocol => SyncErrorKind.unexpected,
+    // Not `unexpected`: nothing about it is unexpected once the backend has
+    // not been set up. It is a configuration state with a known fix, and the
+    // surface renders it with instructions rather than as a fault.
+    SyncTransportErrorKind.backendNotProvisioned => SyncErrorKind.configuration,
+  };
 
   Result<void> _fail(SyncErrorKind kind, String code) {
     _status.value = _status.value.copyWith(

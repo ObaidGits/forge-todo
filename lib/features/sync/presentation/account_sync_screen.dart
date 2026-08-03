@@ -170,7 +170,7 @@ class _AccountSyncViewState extends State<_AccountSyncView> {
       statusLabel: _statusLabelFor(status),
       trustSummary: _kTrustSummary,
       hasError: hasError,
-      errorLabel: status.currentErrorCode,
+      errorLabel: _errorLabelFor(status),
       pendingCount: status.pendingOperationCount,
       conflictCount: status.openConflictCount,
       backendLabel: 'Backend: ${widget.service.backendId}',
@@ -190,6 +190,38 @@ SyncPanelPhase _phaseFor(SyncLinkState linkState) => switch (linkState) {
   SyncLinkState.accountChanged => SyncPanelPhase.accountChanged,
   SyncLinkState.remoteDeleteReauth => SyncPanelPhase.remoteDeleteReauth,
 };
+
+/// What the error banner says.
+///
+/// The raw `currentErrorCode` is kept as the fallback because it is precise and
+/// greppable, but a code alone is not a message: a fresh backend reported
+/// `sync.transport.protocol`, which told the user nothing about the fact that
+/// sign-in had actually succeeded and only the server setup was missing. Known
+/// kinds therefore get a sentence that names the cause and the next step, with
+/// the code appended so a bug report still carries it.
+String? _errorLabelFor(SyncStatus status) {
+  final String? code = status.currentErrorCode;
+  return switch (status.error) {
+    SyncErrorKind.none => null,
+    SyncErrorKind.configuration =>
+      'Signed in, but this backend has no Forge schema yet. Apply the '
+          'migrations in supabase/migrations/ to your project and add "forge" '
+          "to the project's exposed schemas, then retry."
+          '${code == null ? '' : ' ($code)'}',
+    SyncErrorKind.network =>
+      'Could not reach the backend. Local work is unaffected.'
+          '${code == null ? '' : ' ($code)'}',
+    SyncErrorKind.authentication =>
+      'Sign-in could not be completed. Try signing in again.'
+          '${code == null ? '' : ' ($code)'}',
+    SyncErrorKind.server =>
+      'The backend reported an error. This is usually temporary.'
+          '${code == null ? '' : ' ($code)'}',
+    SyncErrorKind.conflict ||
+    SyncErrorKind.retentionOrEpochReset ||
+    SyncErrorKind.unexpected => code,
+  };
+}
 
 String _statusLabelFor(SyncStatus status) => switch (status.linkState) {
   SyncLinkState.signedOut => 'Signed out',

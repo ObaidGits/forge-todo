@@ -21,6 +21,15 @@ enum SyncErrorKind {
   /// required before further push/pull.
   retentionOrEpochReset,
   server,
+
+  /// The backend is reachable and the account authenticated, but the Forge
+  /// schema and its RPCs have not been installed on it (the migrations under
+  /// `supabase/migrations/` were never applied, or the `forge` schema is not in
+  /// the project's exposed-schemas list).
+  ///
+  /// Distinct from [unexpected] because it is not a fault: sign-in itself
+  /// succeeded and the fix is a one-time server setup step the surface can name.
+  configuration,
   unexpected,
 }
 
