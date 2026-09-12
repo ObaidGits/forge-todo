@@ -24,6 +24,7 @@ final class TaskDetail {
     this.dueAtUtc,
     this.dueTimezoneId,
     this.estimateMinutes,
+    this.estimateSeconds,
     this.noteId,
     this.parentTaskId,
     this.completedAtUtc,
@@ -48,6 +49,7 @@ final class TaskDetail {
   final int? dueAtUtc;
   final String? dueTimezoneId;
   final int? estimateMinutes;
+  final int? estimateSeconds;
   final String? noteId;
   final String? parentTaskId;
   final int? completedAtUtc;

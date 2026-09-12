@@ -225,6 +225,7 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
         profileId: profile,
         noteId: widget.note.id,
         baseRevision: _baseRevision,
+        title: _title.text,
         body: _body.text,
         markAwaitingRecovery: markAwaitingRecovery,
       ),
@@ -253,7 +254,9 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
       profileId: profile,
       noteId: widget.note.id,
     );
-    if (!mounted || draft == null || draft.body == _body.text) {
+    if (!mounted ||
+        draft == null ||
+        (draft.body == _body.text && draft.title == _title.text)) {
       return;
     }
     final AppLocalizations l10n = context.l10n;
@@ -278,6 +281,9 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
       return;
     }
     if (recover ?? false) {
+      if (draft.title.isNotEmpty) {
+        _title.text = draft.title;
+      }
       _body.text = draft.body;
       setState(() => _dirty = true);
     } else {
@@ -605,6 +611,8 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
                             _saveFailed = false;
                           });
                         }
+                        _debounceTimer?.cancel();
+                        _debounceTimer = Timer(_debounceDuration, _flushDraft);
                       },
                     ),
                   ),

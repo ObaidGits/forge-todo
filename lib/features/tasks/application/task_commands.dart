@@ -22,6 +22,7 @@ final class CreateTaskInput {
     this.scheduledDate,
     this.due = TaskDue.none,
     this.estimateMinutes,
+    this.estimateSeconds,
     this.noteId,
     this.parentTaskId,
     this.tagIds = const <String>[],
@@ -34,6 +35,7 @@ final class CreateTaskInput {
   final String? scheduledDate;
   final TaskDue due;
   final int? estimateMinutes;
+  final int? estimateSeconds;
   final NoteId? noteId;
   final TaskId? parentTaskId;
   final List<String> tagIds;
@@ -51,6 +53,7 @@ final class UpdateTaskInput {
     this.due,
     this.scheduledDate,
     this.estimateMinutes,
+    this.estimateSeconds,
     this.noteId,
     this.lifeAreaId,
   });
@@ -63,6 +66,7 @@ final class UpdateTaskInput {
 
   final Opt<String?>? scheduledDate;
   final Opt<int?>? estimateMinutes;
+  final Opt<int?>? estimateSeconds;
   final Opt<NoteId?>? noteId;
   final LifeAreaId? lifeAreaId;
 
@@ -72,6 +76,7 @@ final class UpdateTaskInput {
       due == null &&
       scheduledDate == null &&
       estimateMinutes == null &&
+      estimateSeconds == null &&
       noteId == null &&
       lifeAreaId == null;
 }

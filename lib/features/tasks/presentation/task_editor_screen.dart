@@ -68,6 +68,10 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   late final TextEditingController _title;
   late final TextEditingController _scheduled;
   late final TextEditingController _estimate;
+  late final TextEditingController _estimateDays;
+  late final TextEditingController _estimateHours;
+  late final TextEditingController _estimateMinutes;
+  late final TextEditingController _estimateSeconds;
 
   /// The chosen linked-note id, or null for no link.
   ///
@@ -107,6 +111,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   // Recurrence state (create flow only, matching the baseline: recurrence is
   // attached to a freshly created task; editing scope lives on the detail).
   bool _repeats = false;
+  String _recurrenceChoice = 'none';
   rce.RecurrenceFrequency _recFrequency = rce.RecurrenceFrequency.daily;
   int _recInterval = 1;
   final Set<int> _recWeekdays = <int>{};
@@ -134,10 +139,33 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   void _estimatePresetChosen(int minutes) {
     _markDirty();
     setState(() {
-      _estimate.text = int.tryParse(_estimate.text.trim()) == minutes
-          ? ''
-          : minutes.toString();
+      final int seconds = _durationSeconds() == minutes * 60 ? 0 : minutes * 60;
+      _setDurationSeconds(seconds);
     });
+  }
+
+  int _durationSeconds() =>
+      (_intOrNull(_estimateDays.text) ?? 0) * 86400 +
+      (_intOrNull(_estimateHours.text) ?? 0) * 3600 +
+      (_intOrNull(_estimateMinutes.text) ?? 0) * 60 +
+      (_intOrNull(_estimateSeconds.text) ?? 0);
+
+  void _setDurationSeconds(int seconds) {
+    _estimateDays.text = seconds == 0 ? '' : (seconds ~/ 86400).toString();
+    _estimateHours.text = seconds == 0
+        ? ''
+        : ((seconds % 86400) ~/ 3600).toString();
+    _estimateMinutes.text = seconds == 0
+        ? ''
+        : ((seconds % 3600) ~/ 60).toString();
+    _estimateSeconds.text = seconds == 0 ? '' : (seconds % 60).toString();
+    _syncEstimateMinutes();
+  }
+
+  void _syncEstimateMinutes() {
+    _estimate.text = _durationSeconds() == 0
+        ? ''
+        : (_durationSeconds() ~/ 60).toString();
   }
 
   @override
@@ -148,6 +176,22 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     _scheduled = TextEditingController(text: initial?.scheduledDate ?? '');
     _estimate = TextEditingController(
       text: initial?.estimateMinutes?.toString() ?? '',
+    );
+    final int totalSeconds =
+        initial?.estimateSeconds ?? (initial?.estimateMinutes ?? 0) * 60;
+    _estimateDays = TextEditingController(
+      text: totalSeconds == 0 ? '' : (totalSeconds ~/ 86400).toString(),
+    );
+    _estimateHours = TextEditingController(
+      text: totalSeconds == 0
+          ? ''
+          : ((totalSeconds % 86400) ~/ 3600).toString(),
+    );
+    _estimateMinutes = TextEditingController(
+      text: totalSeconds == 0 ? '' : ((totalSeconds % 3600) ~/ 60).toString(),
+    );
+    _estimateSeconds = TextEditingController(
+      text: totalSeconds == 0 ? '' : (totalSeconds % 60).toString(),
     );
     _selectedTagIds.addAll(initial?.tagIds ?? const <String>[]);
     _noteRelationId = initial?.noteId;
@@ -188,6 +232,10 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     _title.dispose();
     _scheduled.dispose();
     _estimate.dispose();
+    _estimateDays.dispose();
+    _estimateHours.dispose();
+    _estimateMinutes.dispose();
+    _estimateSeconds.dispose();
 
     super.dispose();
   }
@@ -430,16 +478,73 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.taskEditorRecurrence),
-          value: _repeats,
-          onChanged: (bool value) {
+        DropdownButtonFormField<String>(
+          initialValue: _recurrenceChoice,
+          decoration: InputDecoration(labelText: l10n.taskEditorRecurrence),
+          items: <DropdownMenuItem<String>>[
+            DropdownMenuItem<String>(
+              value: 'none',
+              child: Text(l10n.recurrenceNone),
+            ),
+            DropdownMenuItem<String>(
+              value: 'daily',
+              child: Text(l10n.recurrenceDaily),
+            ),
+            DropdownMenuItem<String>(
+              value: 'weekly',
+              child: Text(l10n.recurrenceWeekly),
+            ),
+            DropdownMenuItem<String>(
+              value: 'monthly',
+              child: Text(l10n.recurrenceMonthly),
+            ),
+            DropdownMenuItem<String>(
+              value: 'yearly',
+              child: Text(l10n.recurrenceYearly),
+            ),
+            DropdownMenuItem<String>(
+              value: 'custom',
+              child: Text(l10n.taskEditorMoreOptions),
+            ),
+          ],
+          onChanged: (String? value) {
+            if (value == null) {
+              return;
+            }
             _markDirty();
-            setState(() => _repeats = value);
+            setState(() {
+              _recurrenceChoice = value;
+              _repeats = value != 'none';
+              _recInterval = 1;
+              _recWeekdays.clear();
+              _recMonthDay = null;
+              _recEndMode = rce.RecurrenceEndMode.never;
+              _recEndDateIso = null;
+              if (value != 'custom') {
+                _recFrequency = switch (value) {
+                  'daily' => rce.RecurrenceFrequency.daily,
+                  'weekly' => rce.RecurrenceFrequency.weekly,
+                  'monthly' => rce.RecurrenceFrequency.monthly,
+                  'yearly' => rce.RecurrenceFrequency.yearly,
+                  _ => _recFrequency,
+                };
+              }
+            });
           },
         ),
-        if (_repeats)
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.taskEditorMoreOptions),
+          value: _recurrenceChoice == 'custom',
+          onChanged: (bool enabled) {
+            _markDirty();
+            setState(() {
+              _recurrenceChoice = enabled ? 'custom' : 'none';
+              _repeats = enabled;
+            });
+          },
+        ),
+        if (_repeats && _recurrenceChoice == 'custom')
           rce.RecurrenceEditor(
             state: _recurrenceViewState(l10n),
             intents: _RecurrenceIntentsAdapter(this),
@@ -550,17 +655,35 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         const SizedBox(height: ForgeSpacing.sm),
         _tagSelector(context, l10n),
         const SizedBox(height: ForgeSpacing.sm),
-        TextFormField(
-          controller: _estimate,
-          keyboardType: TextInputType.number,
-          // Digits only at the keyboard level, so most bad input cannot be typed
-          // at all; the validator covers paste and zero/negative values.
-          inputFormatters: <TextInputFormatter>[
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(5),
+        Text(l10n.taskEditorEstimate),
+        const SizedBox(height: ForgeSpacing.xs),
+        Row(
+          children: <Widget>[
+            for (final (String label, TextEditingController controller)
+                in <(String, TextEditingController)>[
+                  ('Days', _estimateDays),
+                  ('Hours', _estimateHours),
+                  (l10n.taskEditorEstimate, _estimateMinutes),
+                  ('Seconds', _estimateSeconds),
+                ])
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: ForgeSpacing.xs),
+                  child: TextFormField(
+                    controller: controller,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: <TextInputFormatter>[
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(5),
+                    ],
+                    decoration: InputDecoration(labelText: label),
+                    validator: (String? value) =>
+                        _validateEstimate(l10n, value),
+                    onChanged: (_) => _syncEstimateMinutes(),
+                  ),
+                ),
+              ),
           ],
-          decoration: InputDecoration(labelText: l10n.taskEditorEstimate),
-          validator: (String? value) => _validateEstimate(l10n, value),
         ),
         const SizedBox(height: ForgeSpacing.xs),
         // Common durations as one tap each. Typing a number is still available;
@@ -573,7 +696,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
               ChoiceChip(
                 key: ValueKey<String>('task-estimate-preset-$minutes'),
                 label: Text(l10n.taskEditorEstimatePreset(minutes)),
-                selected: int.tryParse(_estimate.text.trim()) == minutes,
+                selected: _durationSeconds() == minutes * 60,
                 onSelected: (_) => _estimatePresetChosen(minutes),
               ),
           ],
@@ -1045,7 +1168,12 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
           priority: TaskPriority.fromWire(_priority),
           due: due,
           scheduledDate: Opt<String?>(_trimOrNull(_scheduled.text)),
-          estimateMinutes: Opt<int?>(_intOrNull(_estimate.text)),
+          estimateMinutes: Opt<int?>(
+            _durationSeconds() == 0 ? null : (_durationSeconds() ~/ 60),
+          ),
+          estimateSeconds: Opt<int?>(
+            _durationSeconds() == 0 ? null : _durationSeconds(),
+          ),
           noteId: Opt<NoteId?>(_noteIdOrNull()),
           lifeAreaId: _areaId,
         ),
@@ -1066,7 +1194,10 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
           priority: TaskPriority.fromWire(_priority),
           due: due,
           scheduledDate: _trimOrNull(_scheduled.text),
-          estimateMinutes: _intOrNull(_estimate.text),
+          estimateMinutes: _durationSeconds() == 0
+              ? null
+              : (_durationSeconds() ~/ 60),
+          estimateSeconds: _durationSeconds() == 0 ? null : _durationSeconds(),
           noteId: _noteIdOrNull(),
           parentTaskId: _parentIdOrNull(),
           tagIds: _tagList(),

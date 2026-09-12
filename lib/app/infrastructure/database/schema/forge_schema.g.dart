@@ -13062,6 +13062,17 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _estimateSecondsMeta = const VerificationMeta(
+    'estimateSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> estimateSeconds = GeneratedColumn<int>(
+    'estimate_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _recurrenceRuleIdMeta = const VerificationMeta(
     'recurrenceRuleId',
   );
@@ -13172,6 +13183,7 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
     dueAtUtc,
     dueTimezone,
     estimateMinutes,
+    estimateSeconds,
     recurrenceRuleId,
     recurrenceVersion,
     completedAtUtc,
@@ -13287,6 +13299,15 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
         estimateMinutes.isAcceptableOrUnknown(
           data['estimate_minutes']!,
           _estimateMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('estimate_seconds')) {
+      context.handle(
+        _estimateSecondsMeta,
+        estimateSeconds.isAcceptableOrUnknown(
+          data['estimate_seconds']!,
+          _estimateSecondsMeta,
         ),
       );
     }
@@ -13425,6 +13446,10 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
         DriftSqlType.int,
         data['${effectivePrefix}estimate_minutes'],
       ),
+      estimateSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}estimate_seconds'],
+      ),
       recurrenceRuleId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}recurrence_rule_id'],
@@ -13483,6 +13508,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
   final int? dueAtUtc;
   final String? dueTimezone;
   final int? estimateMinutes;
+  final int? estimateSeconds;
   final String? recurrenceRuleId;
   final int? recurrenceVersion;
   final int? completedAtUtc;
@@ -13505,6 +13531,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     this.dueAtUtc,
     this.dueTimezone,
     this.estimateMinutes,
+    this.estimateSeconds,
     this.recurrenceRuleId,
     this.recurrenceVersion,
     this.completedAtUtc,
@@ -13541,6 +13568,9 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     }
     if (!nullToAbsent || estimateMinutes != null) {
       map['estimate_minutes'] = Variable<int>(estimateMinutes);
+    }
+    if (!nullToAbsent || estimateSeconds != null) {
+      map['estimate_seconds'] = Variable<int>(estimateSeconds);
     }
     if (!nullToAbsent || recurrenceRuleId != null) {
       map['recurrence_rule_id'] = Variable<String>(recurrenceRuleId);
@@ -13590,6 +13620,9 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       estimateMinutes: estimateMinutes == null && nullToAbsent
           ? const Value.absent()
           : Value(estimateMinutes),
+      estimateSeconds: estimateSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(estimateSeconds),
       recurrenceRuleId: recurrenceRuleId == null && nullToAbsent
           ? const Value.absent()
           : Value(recurrenceRuleId),
@@ -13630,6 +13663,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       dueAtUtc: serializer.fromJson<int?>(json['dueAtUtc']),
       dueTimezone: serializer.fromJson<String?>(json['dueTimezone']),
       estimateMinutes: serializer.fromJson<int?>(json['estimateMinutes']),
+      estimateSeconds: serializer.fromJson<int?>(json['estimateSeconds']),
       recurrenceRuleId: serializer.fromJson<String?>(json['recurrenceRuleId']),
       recurrenceVersion: serializer.fromJson<int?>(json['recurrenceVersion']),
       completedAtUtc: serializer.fromJson<int?>(json['completedAtUtc']),
@@ -13657,6 +13691,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       'dueAtUtc': serializer.toJson<int?>(dueAtUtc),
       'dueTimezone': serializer.toJson<String?>(dueTimezone),
       'estimateMinutes': serializer.toJson<int?>(estimateMinutes),
+      'estimateSeconds': serializer.toJson<int?>(estimateSeconds),
       'recurrenceRuleId': serializer.toJson<String?>(recurrenceRuleId),
       'recurrenceVersion': serializer.toJson<int?>(recurrenceVersion),
       'completedAtUtc': serializer.toJson<int?>(completedAtUtc),
@@ -13682,6 +13717,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     Value<int?> dueAtUtc = const Value.absent(),
     Value<String?> dueTimezone = const Value.absent(),
     Value<int?> estimateMinutes = const Value.absent(),
+    Value<int?> estimateSeconds = const Value.absent(),
     Value<String?> recurrenceRuleId = const Value.absent(),
     Value<int?> recurrenceVersion = const Value.absent(),
     Value<int?> completedAtUtc = const Value.absent(),
@@ -13708,6 +13744,9 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     estimateMinutes: estimateMinutes.present
         ? estimateMinutes.value
         : this.estimateMinutes,
+    estimateSeconds: estimateSeconds.present
+        ? estimateSeconds.value
+        : this.estimateSeconds,
     recurrenceRuleId: recurrenceRuleId.present
         ? recurrenceRuleId.value
         : this.recurrenceRuleId,
@@ -13748,6 +13787,9 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       estimateMinutes: data.estimateMinutes.present
           ? data.estimateMinutes.value
           : this.estimateMinutes,
+      estimateSeconds: data.estimateSeconds.present
+          ? data.estimateSeconds.value
+          : this.estimateSeconds,
       recurrenceRuleId: data.recurrenceRuleId.present
           ? data.recurrenceRuleId.value
           : this.recurrenceRuleId,
@@ -13787,6 +13829,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           ..write('dueAtUtc: $dueAtUtc, ')
           ..write('dueTimezone: $dueTimezone, ')
           ..write('estimateMinutes: $estimateMinutes, ')
+          ..write('estimateSeconds: $estimateSeconds, ')
           ..write('recurrenceRuleId: $recurrenceRuleId, ')
           ..write('recurrenceVersion: $recurrenceVersion, ')
           ..write('completedAtUtc: $completedAtUtc, ')
@@ -13814,6 +13857,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     dueAtUtc,
     dueTimezone,
     estimateMinutes,
+    estimateSeconds,
     recurrenceRuleId,
     recurrenceVersion,
     completedAtUtc,
@@ -13840,6 +13884,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           other.dueAtUtc == this.dueAtUtc &&
           other.dueTimezone == this.dueTimezone &&
           other.estimateMinutes == this.estimateMinutes &&
+          other.estimateSeconds == this.estimateSeconds &&
           other.recurrenceRuleId == this.recurrenceRuleId &&
           other.recurrenceVersion == this.recurrenceVersion &&
           other.completedAtUtc == this.completedAtUtc &&
@@ -13864,6 +13909,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
   final Value<int?> dueAtUtc;
   final Value<String?> dueTimezone;
   final Value<int?> estimateMinutes;
+  final Value<int?> estimateSeconds;
   final Value<String?> recurrenceRuleId;
   final Value<int?> recurrenceVersion;
   final Value<int?> completedAtUtc;
@@ -13887,6 +13933,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     this.dueAtUtc = const Value.absent(),
     this.dueTimezone = const Value.absent(),
     this.estimateMinutes = const Value.absent(),
+    this.estimateSeconds = const Value.absent(),
     this.recurrenceRuleId = const Value.absent(),
     this.recurrenceVersion = const Value.absent(),
     this.completedAtUtc = const Value.absent(),
@@ -13911,6 +13958,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     this.dueAtUtc = const Value.absent(),
     this.dueTimezone = const Value.absent(),
     this.estimateMinutes = const Value.absent(),
+    this.estimateSeconds = const Value.absent(),
     this.recurrenceRuleId = const Value.absent(),
     this.recurrenceVersion = const Value.absent(),
     this.completedAtUtc = const Value.absent(),
@@ -13943,6 +13991,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     Expression<int>? dueAtUtc,
     Expression<String>? dueTimezone,
     Expression<int>? estimateMinutes,
+    Expression<int>? estimateSeconds,
     Expression<String>? recurrenceRuleId,
     Expression<int>? recurrenceVersion,
     Expression<int>? completedAtUtc,
@@ -13967,6 +14016,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
       if (dueAtUtc != null) 'due_at_utc': dueAtUtc,
       if (dueTimezone != null) 'due_timezone': dueTimezone,
       if (estimateMinutes != null) 'estimate_minutes': estimateMinutes,
+      if (estimateSeconds != null) 'estimate_seconds': estimateSeconds,
       if (recurrenceRuleId != null) 'recurrence_rule_id': recurrenceRuleId,
       if (recurrenceVersion != null) 'recurrence_version': recurrenceVersion,
       if (completedAtUtc != null) 'completed_at_utc': completedAtUtc,
@@ -13993,6 +14043,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     Value<int?>? dueAtUtc,
     Value<String?>? dueTimezone,
     Value<int?>? estimateMinutes,
+    Value<int?>? estimateSeconds,
     Value<String?>? recurrenceRuleId,
     Value<int?>? recurrenceVersion,
     Value<int?>? completedAtUtc,
@@ -14017,6 +14068,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
       dueAtUtc: dueAtUtc ?? this.dueAtUtc,
       dueTimezone: dueTimezone ?? this.dueTimezone,
       estimateMinutes: estimateMinutes ?? this.estimateMinutes,
+      estimateSeconds: estimateSeconds ?? this.estimateSeconds,
       recurrenceRuleId: recurrenceRuleId ?? this.recurrenceRuleId,
       recurrenceVersion: recurrenceVersion ?? this.recurrenceVersion,
       completedAtUtc: completedAtUtc ?? this.completedAtUtc,
@@ -14069,6 +14121,9 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     if (estimateMinutes.present) {
       map['estimate_minutes'] = Variable<int>(estimateMinutes.value);
     }
+    if (estimateSeconds.present) {
+      map['estimate_seconds'] = Variable<int>(estimateSeconds.value);
+    }
     if (recurrenceRuleId.present) {
       map['recurrence_rule_id'] = Variable<String>(recurrenceRuleId.value);
     }
@@ -14117,6 +14172,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
           ..write('dueAtUtc: $dueAtUtc, ')
           ..write('dueTimezone: $dueTimezone, ')
           ..write('estimateMinutes: $estimateMinutes, ')
+          ..write('estimateSeconds: $estimateSeconds, ')
           ..write('recurrenceRuleId: $recurrenceRuleId, ')
           ..write('recurrenceVersion: $recurrenceVersion, ')
           ..write('completedAtUtc: $completedAtUtc, ')
@@ -52574,6 +52630,7 @@ typedef $$TasksTableCreateCompanionBuilder =
       Value<int?> dueAtUtc,
       Value<String?> dueTimezone,
       Value<int?> estimateMinutes,
+      Value<int?> estimateSeconds,
       Value<String?> recurrenceRuleId,
       Value<int?> recurrenceVersion,
       Value<int?> completedAtUtc,
@@ -52599,6 +52656,7 @@ typedef $$TasksTableUpdateCompanionBuilder =
       Value<int?> dueAtUtc,
       Value<String?> dueTimezone,
       Value<int?> estimateMinutes,
+      Value<int?> estimateSeconds,
       Value<String?> recurrenceRuleId,
       Value<int?> recurrenceVersion,
       Value<int?> completedAtUtc,
@@ -52677,6 +52735,11 @@ class $$TasksTableFilterComposer
 
   ColumnFilters<int> get estimateMinutes => $composableBuilder(
     column: $table.estimateMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get estimateSeconds => $composableBuilder(
+    column: $table.estimateSeconds,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -52795,6 +52858,11 @@ class $$TasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get estimateSeconds => $composableBuilder(
+    column: $table.estimateSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get recurrenceRuleId => $composableBuilder(
     column: $table.recurrenceRuleId,
     builder: (column) => ColumnOrderings(column),
@@ -52896,6 +52964,11 @@ class $$TasksTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get estimateSeconds => $composableBuilder(
+    column: $table.estimateSeconds,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get recurrenceRuleId => $composableBuilder(
     column: $table.recurrenceRuleId,
     builder: (column) => column,
@@ -52979,6 +53052,7 @@ class $$TasksTableTableManager
                 Value<int?> dueAtUtc = const Value.absent(),
                 Value<String?> dueTimezone = const Value.absent(),
                 Value<int?> estimateMinutes = const Value.absent(),
+                Value<int?> estimateSeconds = const Value.absent(),
                 Value<String?> recurrenceRuleId = const Value.absent(),
                 Value<int?> recurrenceVersion = const Value.absent(),
                 Value<int?> completedAtUtc = const Value.absent(),
@@ -53002,6 +53076,7 @@ class $$TasksTableTableManager
                 dueAtUtc: dueAtUtc,
                 dueTimezone: dueTimezone,
                 estimateMinutes: estimateMinutes,
+                estimateSeconds: estimateSeconds,
                 recurrenceRuleId: recurrenceRuleId,
                 recurrenceVersion: recurrenceVersion,
                 completedAtUtc: completedAtUtc,
@@ -53027,6 +53102,7 @@ class $$TasksTableTableManager
                 Value<int?> dueAtUtc = const Value.absent(),
                 Value<String?> dueTimezone = const Value.absent(),
                 Value<int?> estimateMinutes = const Value.absent(),
+                Value<int?> estimateSeconds = const Value.absent(),
                 Value<String?> recurrenceRuleId = const Value.absent(),
                 Value<int?> recurrenceVersion = const Value.absent(),
                 Value<int?> completedAtUtc = const Value.absent(),
@@ -53050,6 +53126,7 @@ class $$TasksTableTableManager
                 dueAtUtc: dueAtUtc,
                 dueTimezone: dueTimezone,
                 estimateMinutes: estimateMinutes,
+                estimateSeconds: estimateSeconds,
                 recurrenceRuleId: recurrenceRuleId,
                 recurrenceVersion: recurrenceVersion,
                 completedAtUtc: completedAtUtc,

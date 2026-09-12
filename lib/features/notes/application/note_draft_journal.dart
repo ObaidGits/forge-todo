@@ -20,6 +20,7 @@ abstract interface class NoteDraftJournal {
     required NoteId noteId,
     required int baseRevision,
     required String body,
+    String title = '',
     bool markAwaitingRecovery = false,
   });
 

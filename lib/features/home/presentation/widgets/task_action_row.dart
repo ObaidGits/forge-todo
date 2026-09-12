@@ -153,23 +153,22 @@ class _TaskActionRowState extends State<TaskActionRow> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
-                            Text(
-                              task.title,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                decoration: completed
-                                    ? TextDecoration.lineThrough
-                                    : null,
-                                // Even leading centres the glyphs in the line
-                                // box so the strike crosses the text's optical
-                                // centre. With the role's 14/20 line height and
-                                // default proportional leading, the rule sits
-                                // near the ascenders and clips lowercase tops.
-                                leadingDistribution: completed
-                                    ? TextLeadingDistribution.even
-                                    : null,
-                                color: completed
-                                    ? colors.onSurfaceVariant
-                                    : null,
+                            CustomPaint(
+                              foregroundPainter: completed
+                                  ? _CenteredStrikePainter(
+                                      color: colors.onSurfaceVariant,
+                                    )
+                                  : null,
+                              child: Text(
+                                task.title,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  decoration: completed
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                  color: completed
+                                      ? colors.onSurfaceVariant
+                                      : null,
+                                ),
                               ),
                             ),
                             if (task.isOverdue || metadata.isNotEmpty)
@@ -218,6 +217,26 @@ class _TaskActionRowState extends State<TaskActionRow> {
       ),
     );
   }
+}
+
+final class _CenteredStrikePainter extends CustomPainter {
+  const _CenteredStrikePainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+    final double y = size.height / 2;
+    canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+  }
+
+  @override
+  bool shouldRepaint(_CenteredStrikePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// The overdue badge: an ember icon **and** its localized label, so overdue is

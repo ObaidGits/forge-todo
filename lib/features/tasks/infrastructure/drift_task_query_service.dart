@@ -228,6 +228,7 @@ final class DriftTaskQueryService implements TaskQueryService {
       dueAtUtc: task.due.dueAtUtc,
       dueTimezoneId: task.due.timezoneId,
       estimateMinutes: task.estimateMinutes,
+      estimateSeconds: task.estimateSeconds,
       noteId: task.noteId?.value,
       parentTaskId: task.parentTaskId?.value,
       completedAtUtc: task.completedAtUtc,

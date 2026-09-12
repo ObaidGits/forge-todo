@@ -34,6 +34,7 @@ final class NoteDraft {
     required this.body,
     required this.updatedAtUtc,
     required this.recoveryStatus,
+    this.title = '',
   });
 
   final NoteId noteId;
@@ -43,6 +44,12 @@ final class NoteDraft {
 
   /// The plaintext draft Markdown body.
   final String body;
+
+  /// The unsaved title, when captured by newer journal writers.
+  ///
+  /// Older encrypted drafts contain only the body and decode with an empty
+  /// title, preserving backward compatibility.
+  final String title;
 
   final int updatedAtUtc;
   final DraftRecoveryStatus recoveryStatus;

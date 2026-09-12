@@ -69,6 +69,7 @@ final class DriftTaskCommandService implements TaskCommandService {
       'due_at_utc': input.due.dueAtUtc,
       'due_timezone': input.due.timezoneId,
       'estimate_minutes': input.estimateMinutes,
+      'estimate_seconds': input.estimateSeconds,
       'note_id': input.noteId?.value,
       'parent_task_id': input.parentTaskId?.value,
       'tag_ids': input.tagIds,
@@ -103,6 +104,8 @@ final class DriftTaskCommandService implements TaskCommandService {
         'scheduled_date': input.scheduledDate!.value,
       if (input.estimateMinutes != null)
         'estimate_minutes': input.estimateMinutes!.value,
+      if (input.estimateSeconds != null)
+        'estimate_seconds': input.estimateSeconds!.value,
       if (input.noteId != null) 'note_id': input.noteId!.value?.value,
       if (input.lifeAreaId != null) 'life_area_id': input.lifeAreaId!.value,
     };
@@ -265,6 +268,7 @@ final class DriftTaskCommandService implements TaskCommandService {
         scheduledDate: input.scheduledDate,
         due: input.due,
         estimateMinutes: input.estimateMinutes,
+        estimateSeconds: input.estimateSeconds,
         noteId: input.noteId,
         rank: rank,
         createdAtUtc: now,
@@ -353,6 +357,9 @@ final class DriftTaskCommandService implements TaskCommandService {
         estimateMinutes: input.estimateMinutes == null
             ? Task.unchanged
             : input.estimateMinutes!.value,
+        estimateSeconds: input.estimateSeconds == null
+            ? Task.unchanged
+            : input.estimateSeconds!.value,
         noteId: input.noteId == null ? Task.unchanged : input.noteId!.value,
         lifeAreaId: input.lifeAreaId,
         revision: current.revision + 1,

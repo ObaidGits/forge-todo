@@ -501,7 +501,7 @@ final class _AgendaTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text('$typeLabel · ${_shortReference(item.entityId)}'),
+                    Text(typeLabel),
                     if (item.isCarried)
                       Text(
                         l10n.plannerReferenceCarried,
@@ -642,10 +642,7 @@ class _CarryForwardDialogState extends ConsumerState<_CarryForwardDialog> {
           for (final CarryForwardCandidate candidate in data.candidates)
             CheckboxListTile(
               value: _selected.contains(candidate.entry.id),
-              title: Text(
-                '${_referenceLabel(l10n, candidate.entry.referenceType)}'
-                ' · ${_shortReference(candidate.entry.entityId)}',
-              ),
+              title: Text(_referenceLabel(l10n, candidate.entry.referenceType)),
               controlAffinity: ListTileControlAffinity.leading,
               onChanged: _applying
                   ? null
@@ -696,23 +693,6 @@ class _CarryForwardDialogState extends ConsumerState<_CarryForwardDialog> {
       Navigator.of(context).pop();
     }
   }
-}
-
-/// A short, stable tie-breaker for a referenced entity.
-///
-/// These rows previously printed the entity's full uuid, which is meaningless to
-/// a user and made every reference of the same type look identical. A planning
-/// entry carries only the id — no title — so a *resolved* title needs a per-type
-/// read the planner does not have; until it does, the last six characters keep
-/// two references of the same type distinguishable (the carry-forward list is a
-/// choice, so rows must not be interchangeable) without showing a 36-character
-/// identifier.
-String _shortReference(String entityId) {
-  const int visible = 6;
-  final String id = entityId;
-  return id.length <= visible
-      ? '#$id'
-      : '#${id.substring(id.length - visible)}';
 }
 
 String _referenceLabel(AppLocalizations l10n, PlanningReferenceType type) {

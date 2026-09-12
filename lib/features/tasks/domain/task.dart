@@ -27,6 +27,7 @@ final class Task {
     this.parentTaskId,
     this.scheduledDate,
     this.estimateMinutes,
+    this.estimateSeconds,
     this.recurrenceRuleId,
     this.recurrenceVersion,
     this.completedAtUtc,
@@ -41,6 +42,9 @@ final class Task {
       throw FormatException('scheduled_date must be ISO YYYY-MM-DD.');
     }
     if (estimateMinutes != null && estimateMinutes! < 0) {
+      throw const FormatException('estimate must be non-negative.');
+    }
+    if (estimateSeconds != null && estimateSeconds! < 0) {
       throw const FormatException('estimate must be non-negative.');
     }
     final bool terminal = status.isTerminal;
@@ -71,6 +75,8 @@ final class Task {
   final TaskDue due;
 
   final int? estimateMinutes;
+  /// Canonical duration precision. [estimateMinutes] remains for old clients.
+  final int? estimateSeconds;
   final String? recurrenceRuleId;
   final int? recurrenceVersion;
 
@@ -103,6 +109,7 @@ final class Task {
     Object? scheduledDate = _sentinel,
     TaskDue? due,
     Object? estimateMinutes = _sentinel,
+    Object? estimateSeconds = _sentinel,
     Object? noteId = _sentinel,
     Object? parentTaskId = _sentinel,
     LifeAreaId? lifeAreaId,
@@ -131,6 +138,9 @@ final class Task {
       estimateMinutes: estimateMinutes == _sentinel
           ? this.estimateMinutes
           : estimateMinutes as int?,
+      estimateSeconds: estimateSeconds == _sentinel
+          ? this.estimateSeconds
+          : estimateSeconds as int?,
       recurrenceRuleId: recurrenceRuleId == _sentinel
           ? this.recurrenceRuleId
           : recurrenceRuleId as String?,

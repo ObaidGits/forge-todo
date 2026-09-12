@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:forge/core/application/unit_of_work.dart';
 import 'package:forge/core/domain/clock.dart';
 import 'package:forge/core/domain/id.dart';
@@ -33,9 +35,12 @@ final class DriftNoteDraftJournal implements NoteDraftJournal {
     required NoteId noteId,
     required int baseRevision,
     required String body,
+    String title = '',
     bool markAwaitingRecovery = false,
   }) async {
-    final String sealed = cipher.seal(body);
+    final String sealed = cipher.seal(
+      jsonEncode(<String, String>{'title': title, 'body': body}),
+    );
     final DraftRecoveryStatus status = markAwaitingRecovery
         ? DraftRecoveryStatus.awaitingRecovery
         : DraftRecoveryStatus.active;
@@ -95,11 +100,28 @@ final class DriftNoteDraftJournal implements NoteDraftJournal {
     });
   }
 
-  NoteDraft _decrypt(StoredDraft stored) => NoteDraft(
-    noteId: NoteId(stored.noteId),
-    baseRevision: stored.baseRevision,
-    body: cipher.open(stored.encryptedBody),
-    updatedAtUtc: stored.updatedAtUtc,
-    recoveryStatus: DraftRecoveryStatus.fromWire(stored.recoveryStatus),
-  );
+  NoteDraft _decrypt(StoredDraft stored) {
+    final String plaintext = cipher.open(stored.encryptedBody);
+    String title = '';
+    String body = plaintext;
+    try {
+      final Object? decoded = jsonDecode(plaintext);
+      if (decoded is Map<String, dynamic> &&
+          decoded['body'] is String &&
+          decoded['title'] is String) {
+        title = decoded['title'] as String;
+        body = decoded['body'] as String;
+      }
+    } on FormatException {
+      // Legacy body-only drafts remain valid plaintext after decryption.
+    }
+    return NoteDraft(
+      noteId: NoteId(stored.noteId),
+      baseRevision: stored.baseRevision,
+      title: title,
+      body: body,
+      updatedAtUtc: stored.updatedAtUtc,
+      recoveryStatus: DraftRecoveryStatus.fromWire(stored.recoveryStatus),
+    );
+  }
 }

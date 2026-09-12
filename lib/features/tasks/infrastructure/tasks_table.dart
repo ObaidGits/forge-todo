@@ -57,6 +57,7 @@ class Tasks extends Table {
   IntColumn get dueAtUtc => integer().nullable()();
   TextColumn get dueTimezone => text().nullable()();
   IntColumn get estimateMinutes => integer().nullable()();
+  IntColumn get estimateSeconds => integer().nullable()();
   TextColumn get recurrenceRuleId => text().nullable()();
   IntColumn get recurrenceVersion => integer().nullable()();
   IntColumn get completedAtUtc => integer().nullable()();
@@ -86,6 +87,7 @@ class Tasks extends Table {
     // A completed task has a completion instant; a non-terminal task does not.
     "CHECK ((status = 'completed' AND completed_at_utc IS NOT NULL) OR (status = 'cancelled') OR (status IN ('open', 'in_progress') AND completed_at_utc IS NULL))",
     'CHECK (estimate_minutes IS NULL OR estimate_minutes >= 0)',
+    'CHECK (estimate_seconds IS NULL OR estimate_seconds >= 0)',
     // A task cannot be its own parent.
     'CHECK (parent_task_id IS NULL OR parent_task_id <> id)',
   ];

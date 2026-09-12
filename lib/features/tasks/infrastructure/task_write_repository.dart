@@ -75,6 +75,7 @@ final class TaskWriteRepository {
     required int? dueAtUtc,
     required String? dueTimezone,
     required int? estimateMinutes,
+    required int? estimateSeconds,
     required String? noteId,
     required String rank,
     required int? completedAtUtc,
@@ -88,9 +89,10 @@ final class TaskWriteRepository {
       'INSERT INTO tasks '
       '(id, profile_id, life_area_id, parent_task_id, title, status, priority, '
       'scheduled_date, due_date, due_at_utc, due_timezone, estimate_minutes, '
+      'estimate_seconds, '
       'note_id, rank, completed_at_utc, revision, recurrence_rule_id, '
       'recurrence_version, created_at_utc, updated_at_utc) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
       'ON CONFLICT(id) DO UPDATE SET '
       // COALESCE, not plain assignment: a payload that says nothing about
       // recurrence must leave the linkage intact (a title edit from another
@@ -110,6 +112,7 @@ final class TaskWriteRepository {
       'due_date = excluded.due_date, due_at_utc = excluded.due_at_utc, '
       'due_timezone = excluded.due_timezone, '
       'estimate_minutes = excluded.estimate_minutes, '
+      'estimate_seconds = excluded.estimate_seconds, '
       'note_id = excluded.note_id, rank = excluded.rank, '
       'completed_at_utc = excluded.completed_at_utc, '
       'revision = excluded.revision, '
@@ -127,6 +130,7 @@ final class TaskWriteRepository {
         dueAtUtc,
         dueTimezone,
         estimateMinutes,
+        estimateSeconds,
         noteId,
         rank,
         completedAtUtc,

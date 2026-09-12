@@ -46,6 +46,7 @@ final class TaskReplicationRow {
     required this.dueAtUtc,
     required this.dueTimezone,
     required this.estimateMinutes,
+    required this.estimateSeconds,
     required this.noteId,
     required this.rank,
     required this.completedAtUtc,
@@ -64,6 +65,7 @@ final class TaskReplicationRow {
   final int? dueAtUtc;
   final String? dueTimezone;
   final int? estimateMinutes;
+  final int? estimateSeconds;
   final String? noteId;
   final String rank;
   final int? completedAtUtc;
@@ -137,6 +139,7 @@ abstract final class TaskReplicationPayload {
     }
 
     final int? estimate = _int(payload['estimate_minutes']);
+    final int? estimateSeconds = _int(payload['estimate_seconds']);
 
     return TaskReplicationRow(
       lifeAreaId: _str(payload['life_area_id']) ?? '',
@@ -150,6 +153,9 @@ abstract final class TaskReplicationPayload {
       dueTimezone: dueTimezone,
       // The column rejects a negative estimate.
       estimateMinutes: estimate == null || estimate < 0 ? null : estimate,
+      estimateSeconds: estimateSeconds == null || estimateSeconds < 0
+          ? (estimate == null ? null : estimate * 60)
+          : estimateSeconds,
       noteId: _str(payload['note_id']),
       rank: _str(payload['rank']) ?? 'zz',
       completedAtUtc: completedAtUtc,
@@ -180,6 +186,7 @@ abstract final class TaskReplicationPayload {
     'due_at_utc': task.due.dueAtUtc,
     'due_timezone': task.due.timezoneId,
     'estimate_minutes': task.estimateMinutes,
+    'estimate_seconds': task.estimateSeconds,
     'note_id': task.noteId?.value,
     'rank': task.rank.value,
     'completed_at_utc': task.completedAtUtc,
@@ -292,6 +299,7 @@ final class TaskApplier implements RemoteApplier {
       dueAtUtc: row.dueAtUtc,
       dueTimezone: row.dueTimezone,
       estimateMinutes: row.estimateMinutes,
+      estimateSeconds: row.estimateSeconds,
       noteId: row.noteId,
       rank: row.rank,
       completedAtUtc: row.completedAtUtc,

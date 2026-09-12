@@ -129,11 +129,11 @@ enum ForgeNavGroup {
               ForgeGroupItem.recovery,
             ]
           : const <ForgeGroupItem>[
+              ForgeGroupItem.widgets,
               ForgeGroupItem.planner,
               ForgeGroupItem.focus,
               ForgeGroupItem.dashboard,
               ForgeGroupItem.insights,
-              ForgeGroupItem.widgets,
               ForgeGroupItem.fitness,
               ForgeGroupItem.settings,
               ForgeGroupItem.accountSync,
