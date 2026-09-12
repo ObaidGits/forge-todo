@@ -46,6 +46,16 @@ abstract final class ForgeDurations {
 
   /// One-shot genuine milestone only — 560 ms.
   static const Duration milestone = Duration(milliseconds: 560);
+
+  /// One turn of a continuous, indeterminate progress glyph — 1200 ms.
+  ///
+  /// Distinct from every token above, which describe one-shot transitions between
+  /// two states. This one describes a loop that runs for as long as the work does,
+  /// so it is deliberately slower than [milestone]: a fast spin reads as urgency,
+  /// and background sync is not urgent. Any surface using it must still honour
+  /// reduced motion, because a persistent rotation is exactly the motion users
+  /// disable it for.
+  static const Duration indeterminateCycle = Duration(milliseconds: 1200);
 }
 
 abstract final class ForgeSizes {

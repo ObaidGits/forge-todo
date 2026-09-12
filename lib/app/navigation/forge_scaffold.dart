@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:forge/app/capture/quick_capture_dialog.dart';
 import 'package:forge/app/navigation/desktop_menu_bar.dart';
+import 'package:forge/app/navigation/forge_account_chip.dart';
 import 'package:forge/app/navigation/forge_bottom_chrome_budget.dart';
 import 'package:forge/app/navigation/forge_destination.dart';
 import 'package:forge/app/navigation/forge_group_navigator.dart';
@@ -27,7 +28,6 @@ import 'package:forge/core/ui/motifs/forge_ember.dart';
 import 'package:forge/features/redesign/presentation/capture_recent_activity.dart';
 import 'package:forge/features/redesign/presentation/capture_undo_host.dart';
 import 'package:forge/features/redesign/presentation/quick_capture_bottom_sheet.dart';
-import 'package:forge/features/redesign/presentation/quick_capture_fab.dart';
 import 'package:forge/features/search/presentation/command_palette.dart';
 import 'package:go_router/go_router.dart';
 
@@ -266,7 +266,6 @@ final class ForgeScaffold extends StatelessWidget {
         ? ForgeBottomChromeBudget.resolve(
             safeViewportHeight: height,
             navBarHeight: compactBarHeight,
-            isTodayRoute: _isTodayCompactRoute(location),
           )
         : null;
     // IME-inset behaviour (`UXR-SHL-007`): the enclosing `Scaffold` reduces the
@@ -286,25 +285,26 @@ final class ForgeScaffold extends StatelessWidget {
             : SafeArea(child: child),
       ),
     );
-    // The compact 56 dp Ember capture FAB (`UXR-CAP-001`, `UXR-MTF-003`). It is
-    // rendered only where the bottom-chrome budget allows it
-    // (`UXR-SHL-009`): suppressed on Today compact (inline capture is primary)
-    // and on too-short viewports, and never shown on medium/expanded/large
-    // (those use the app-bar action, resolved shortcut, File menu, and command
-    // palette). It never replaces a navigation destination; the budget's
-    // content scroll padding (FAB height + 32 dp, injected in `_compactContent`)
-    // keeps it clear of the last list item.
-    final Widget? captureFab = isCompact && budget!.showFab
-        ? QuickCaptureFab(
-            onPressed: () => _invokeCompactCapture(context),
-            tooltip: context.l10n.actionQuickCapture,
-          )
-        : null;
+    // There is deliberately NO capture FAB.
+    //
+    // Capture used to move: the app bar on Today and on medium-and-wider, a
+    // bottom-right FAB on every other narrow route. Each placement was locally
+    // defensible — the FAB sits in the thumb zone — but the result was that the
+    // primary action changed position depending on which page you were on, and
+    // Today's exception made the rule impossible to infer. A user cannot learn
+    // "this screen has inline capture, so the button moved to the corner".
+    //
+    // One fixed home for Add task, on every route and every width, beats a
+    // per-screen reachability optimisation. See `_captureAction` below.
+
+    // A keyboard-first shell. Read from the platform rather than from observed
+    // key events so the app bar is identical on two identical phones
+    // (NFR-A11Y-003); see the command-palette comment below.
+    final bool isDesktopShell =
+        defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.windows;
     return Scaffold(
-      // Bottom-end placement, floating 16 dp above the navigation bar / safe
-      // area and 16 dp from the trailing edge (`UXR-CAP-001`).
-      floatingActionButton: captureFab,
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       appBar: AppBar(
         // The visible title matches the active screen: it reads the owning
         // destination's label, except Search (routed under Today) reads
@@ -319,31 +319,61 @@ final class ForgeScaffold extends StatelessWidget {
               icon: const ForgeIcon.decorative(ForgeIconToken.search),
             ),
           ),
+          // Add task. Unconditional: same icon, same slot, every route and every
+          // width, so the primary action is somewhere the user has already
+          // learned. Today also offers an inline capture field; that is an
+          // additional convenience on one screen, not a replacement, and this
+          // button stays put either way.
           _orderedAction(
             order: 2,
             child: IconButton(
-              onPressed: () => _invokeQuickCapture(context),
+              // Same button everywhere, but the sheet-versus-dialog choice
+              // still follows the width: a centred dialog on a phone fights the
+              // on-screen keyboard, and a bottom sheet on a wide desktop window
+              // is a long throw from the pointer. Consistent POSITION was the
+              // goal, not an identical presentation.
+              onPressed: () => _invokeCapture(context, compact: isCompact),
               tooltip: context.l10n.actionQuickCapture,
               icon: const ForgeIcon.decorative(ForgeIconToken.capture),
             ),
           ),
-          _orderedAction(
-            order: 3,
-            child: IconButton(
-              onPressed: () => _openCommandPalette(context),
-              tooltip: context.l10n.actionCommandPalette,
-              icon: const ForgeIcon.decorative(ForgeIconToken.commandPalette),
-            ),
-          ),
-          _orderedAction(
-            order: 4,
-            child: IconButton(
-              onPressed: () => _showShortcuts(context),
-              tooltip: context.l10n.actionShowShortcuts,
-              icon: const ForgeIcon.decorative(
-                ForgeIconToken.keyboardShortcuts,
+          // The command palette is a keyboard accelerator. Its bolt icon means
+          // nothing on its own, its tooltip never appears on touch, and every
+          // command it offers is reachable from a visible path anyway
+          // (`CommandVisiblePath`).
+          //
+          // Gated on the PLATFORM, not on observed keyboard input. The old
+          // `keyboardAvailable` gate latched: a phone that ever saw one physical
+          // key event grew a bolt icon that never went away, so the header
+          // differed between two identical phones for reasons the user could not
+          // see. A desktop shell is keyboard-first and a phone is not, and that
+          // does not change mid-session.
+          if (isDesktopShell)
+            _orderedAction(
+              order: 3,
+              child: IconButton(
+                onPressed: () => _openCommandPalette(context),
+                tooltip: context.l10n.actionCommandPalette,
+                icon: const ForgeIcon.decorative(ForgeIconToken.commandPalette),
               ),
             ),
+          // The shortcuts cheatsheet is NOT in the app bar. It is reference
+          // material read once, not an action taken repeatedly, and it occupied a
+          // top-bar slot on every screen to say something that never changes. It
+          // now lives in Settings, where a user looks for reference and where it
+          // is findable on a phone too. The shortcuts themselves stay bound
+          // regardless — moving the hint must never unbind a working key.
+          // The account control is last so the four working actions keep their
+          // established positions and focus order. It renders nothing at all in
+          // a build without sync configured, so the app bar is unchanged there.
+          //
+          // Deliberately NOT wrapped in [_orderedAction]: that helper imposes a
+          // 48 dp minimum, which would hold an empty 48 dp gap in the app bar
+          // whenever the chip is hidden. The chip supplies its own 48 dp target
+          // when visible and collapses to zero when not.
+          const FocusTraversalOrder(
+            order: NumericFocusOrder(5),
+            child: ForgeAccountChip(),
           ),
           const SizedBox(width: ForgeSpacing.xs),
         ],
@@ -594,17 +624,6 @@ final class ForgeScaffold extends StatelessWidget {
     );
   }
 
-  /// Whether [location] is the compact Today screen, where the inline capture
-  /// surface is the primary control and the global FAB is suppressed
-  /// (`UXR-SHL-009`, `UXR-CAP-001`). Search routes under Today but is a
-  /// separate utility screen without inline capture, so it is not treated as
-  /// Today here.
-  bool _isTodayCompactRoute(String location) {
-    final List<String> segments = location.split('/');
-    final String firstSegment = segments.length > 1 ? segments[1] : '';
-    return firstSegment == 'today';
-  }
-
   /// The compact bottom navigation bar height (`UXR-SHL-004`).
   ///
   /// The bar never drops below the 80 dp navigation token floor and grows to
@@ -822,16 +841,22 @@ final class ForgeScaffold extends StatelessWidget {
     unawaited(showQuickCaptureDialog(context));
   }
 
-  /// Opens Quick Capture from the compact capture FAB. On compact the design's
-  /// binding pattern uses the bottom-sheet variant (`UXR-CAP-001`,
-  /// `UXR-CAP-002`). A test-supplied [onQuickCapture] override intercepts the
-  /// invocation so the tap can be asserted without a live provider scope.
-  void _invokeCompactCapture(BuildContext context) {
+  /// Opens Quick Capture from the app-bar action.
+  ///
+  /// [compact] selects the bottom-sheet variant the design specifies for narrow
+  /// widths (`UXR-CAP-001`, `UXR-CAP-002`); wider shells get the dialog. A
+  /// test-supplied [onQuickCapture] override intercepts the invocation so the tap
+  /// can be asserted without a live provider scope.
+  void _invokeCapture(BuildContext context, {required bool compact}) {
     if (onQuickCapture case final VoidCallback callback) {
       callback();
       return;
     }
-    unawaited(showQuickCaptureBottomSheet(context));
+    unawaited(
+      compact
+          ? showQuickCaptureBottomSheet(context)
+          : showQuickCaptureDialog(context),
+    );
   }
 
   void _showShortcuts(BuildContext context) {

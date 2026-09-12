@@ -122,6 +122,38 @@ final class AttachmentReadRepository {
     return rows.map(_mapRow).toList(growable: false);
   }
 
+  /// Every attachment the byte-transfer pass must consider: published rows whose
+  /// file may still need uploading or downloading, AND deleted rows whose remote
+  /// object still needs removing.
+  ///
+  /// Deleted rows are included deliberately. [publishedForProfile] excludes them,
+  /// and using that here would mean a deleted attachment's bytes stayed in cloud
+  /// storage forever — the row would be gone from every device while the file it
+  /// pointed at was never collected. The transfer queue treats a deleted candidate
+  /// as "remove the object and drop the local file", both idempotent.
+  ///
+  /// Ordered oldest-first so a long backlog drains in the order it was created
+  /// rather than in whatever order the rows happen to sit.
+  Future<List<Attachment>> transferCandidatesForProfile(
+    String profileId,
+  ) async {
+    final List<AttachmentRow> rows =
+        await (db.select(db.attachments)
+              ..where(
+                (Attachments t) =>
+                    t.profileId.equals(profileId) &
+                    t.state.isIn(<String>[
+                      AttachmentState.published.wire,
+                      AttachmentState.deleted.wire,
+                    ]),
+              )
+              ..orderBy(<OrderClauseGenerator<Attachments>>[
+                (Attachments t) => OrderingTerm.asc(t.createdAtUtc),
+              ]))
+            .get();
+    return rows.map(_mapRow).toList(growable: false);
+  }
+
   /// The published attachments of a single note, oldest first. Used by the note
   /// editor's attachment section to render previews (R-NOTE-006).
   Future<List<Attachment>> publishedForNote({

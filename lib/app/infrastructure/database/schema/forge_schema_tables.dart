@@ -26,6 +26,29 @@ import 'package:drift/drift.dart';
 class Profiles extends Table {
   TextColumn get id => text()();
   TextColumn get displayName => text()();
+
+  /// Account avatar URL supplied by the identity provider at sign-in, or null.
+  ///
+  /// A **URL only** — the image bytes are never stored in the database.
+  ///
+  /// **Deliberately not replicated.** It looks like something that should sync,
+  /// but it must not: every device signs into the *same* account and therefore
+  /// receives the *same* URL from the provider on its own sign-in. Replicating it
+  /// would add an outbox path, a projection field, and a conflict surface to
+  /// distribute a value each device already has first-hand. `profiles` is
+  /// local-only in the replication manifest, and this column stays inside that
+  /// boundary.
+  ///
+  /// Two consequences for readers:
+  ///
+  ///  * Fetching it is network egress from an app that otherwise makes none, so
+  ///    the image is fetched **once per device and cached on disk**, never on
+  ///    every paint. Re-fetching per render would report every app-open to the
+  ///    identity provider.
+  ///  * Provider avatar URLs rotate and expire, so this value goes stale. Every
+  ///    reader must fall back to initials rather than render a broken image.
+  TextColumn get avatarUrl => text().nullable()();
+
   TextColumn get locale => text()();
   TextColumn get timezoneId => text()();
   IntColumn get weekStart => integer()();
@@ -75,8 +98,19 @@ class Devices extends Table {
 /// Life Area taxonomy. `UNIQUE(profile_id, id)` makes the composite parent key
 /// referenceable by every direct-area owner in later waves.
 @DataClassName('LifeAreaRow')
+// Deliberately NOT unique (schema v16, R-SYNC-004).
+//
+// Two offline devices can each create an area called "Health"; both are real
+// rows with different ids, and both must survive replication. A unique index here
+// made the second one un-appliable, which would abort the whole pull page — one
+// name collision silencing sync for everything else.
+//
+// Uniqueness is still enforced where it belongs: the command service checks
+// `findIdByNormalizedName` before creating an area, so a user still cannot make a
+// duplicate on one device. The database no longer hard-stops a duplicate that
+// arrived from another device; the user merges the two when they notice.
 @TableIndex.sql(
-  'CREATE UNIQUE INDEX ux_life_areas_name '
+  'CREATE INDEX ix_life_areas_name '
   'ON life_areas (profile_id, normalized_name) WHERE deleted_at_utc IS NULL',
 )
 @TableIndex.sql(
@@ -112,8 +146,12 @@ class LifeAreas extends Table {
 /// Tags. `UNIQUE(profile_id, id)` lets `entity_tags` reject cross-profile tags
 /// through a composite foreign key.
 @DataClassName('TagRow')
+// Not unique, for the same reason as `ix_life_areas_name` (schema v16,
+// R-SYNC-004): the same tag name created independently on two devices is two
+// legitimate rows, and blocking the second at the database would abort the pull
+// page. Command-time uniqueness is unchanged.
 @TableIndex.sql(
-  'CREATE UNIQUE INDEX ux_tags_name '
+  'CREATE INDEX ix_tags_name '
   'ON tags (profile_id, normalized_name) WHERE deleted_at_utc IS NULL',
 )
 class Tags extends Table {

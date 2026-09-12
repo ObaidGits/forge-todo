@@ -8,6 +8,7 @@ import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/result.dart';
 import 'package:forge/features/focus/application/focus_command_service.dart';
 import 'package:forge/features/focus/application/focus_commands.dart';
+import 'package:forge/features/focus/application/focus_resume_reconciler.dart';
 import 'package:forge/features/focus/application/focus_session_read_contract.dart';
 import 'package:forge/features/focus/application/focus_today_contract.dart';
 import 'package:forge/features/focus/domain/focus_preset.dart';
@@ -115,29 +116,84 @@ final class FocusTimeCorrection {
   final int floorSeconds;
 }
 
-/// The time-correction explanation for the single open focus session, or null
-/// when the resolved elapsed time is unambiguous.
+/// The resume reconciler seam (R-FOCUS-002). Null until wired.
+final Provider<FocusResumeReconciler?> focusResumeReconcilerProvider =
+    Provider<FocusResumeReconciler?>((Ref ref) => null);
+
+/// Holds the time-correction explanation for the single open focus session, or
+/// null when the resolved elapsed time is unambiguous.
 ///
-/// This is a composition seam like the other focus providers: it defaults to
-/// null (no correction needed) and is overridden by the composition root once
-/// the [FocusResumeReconciler] has run on launch/resume, or by tests. Keeping
-/// it a pure provider means the presentation never runs the reconciler or
-/// touches a repository itself (design.md §4).
-final Provider<FocusTimeCorrection?> focusTimeCorrectionProvider =
-    Provider<FocusTimeCorrection?>((Ref ref) => null);
+/// [reconcile] runs the domain [FocusResumeReconciler] against a fresh clock
+/// reading and keeps only the *ambiguous* outcome — an unambiguous resolution
+/// clears the state, because there is nothing to explain. It records no duration
+/// and writes nothing: correction is the user's decision (R-FOCUS-002).
+///
+/// This used to be an inert `Provider` returning null that the composition root
+/// never overrode, so the notice was unreachable in the shipped app no matter
+/// what the device clock did.
+// Deliberately not `final`: tests seed the ambiguous state directly so the
+// correction notice can be asserted without a real clock discontinuity.
+class FocusTimeCorrectionController extends Notifier<FocusTimeCorrection?> {
+  @override
+  FocusTimeCorrection? build() => null;
+
+  /// Re-resolves the open session's current segment. Safe to call repeatedly and
+  /// on any platform; a missing reconciler or profile is a no-op.
+  Future<void> reconcile() async {
+    final FocusResumeReconciler? reconciler = ref.read(
+      focusResumeReconcilerProvider,
+    );
+    final ProfileId? profile = ref.read(focusProfileProvider);
+    if (reconciler == null || profile == null) {
+      return;
+    }
+    final FocusResumeReport report = await reconciler.reconcileOnResume(
+      profile,
+      maxPlausibleSegment: kMaxPlausibleFocusSegment,
+    );
+    final String? sessionId = report.sessionId;
+    if (!report.needsUserCorrection || sessionId == null) {
+      // Resolved cleanly: drop any stale notice rather than leaving a warning on
+      // screen for a session whose time is now known.
+      state = null;
+      return;
+    }
+    final ElapsedResolution? resolution = report.resolution;
+    state = FocusTimeCorrection(
+      sessionId: sessionId,
+      reason: resolution is ElapsedAmbiguous
+          ? resolution.reason
+          : AmbiguityReason.wallDeltaExceedsBound,
+      // The floor, never an invented value: accumulated work plus the segment
+      // lower bound the policy could actually establish.
+      floorSeconds: report.liveElapsed?.inSeconds ?? 0,
+    );
+  }
+}
+
+final NotifierProvider<FocusTimeCorrectionController, FocusTimeCorrection?>
+focusTimeCorrectionProvider =
+    NotifierProvider<FocusTimeCorrectionController, FocusTimeCorrection?>(
+      FocusTimeCorrectionController.new,
+    );
 
 // ---------------------------------------------------------------------------
 // Presentation-safe view of the active session.
 // ---------------------------------------------------------------------------
 
-/// A presentation view of the single open focus session, derived from the
-/// durable [FocusTodaySnapshot] plus the instant it was observed.
+/// A presentation view of the single open focus session, derived entirely from
+/// the durable [FocusTodaySnapshot].
 ///
-/// The displayed elapsed time is a cosmetic projection (R-FOCUS-002): the
-/// durable [accumulatedDurationSec] holds whole seconds already completed by
-/// closed segments, and while [isRunning] the UI adds the wall time elapsed
-/// since [observedAtUtcMicros]. UI ticks are never persisted — pause/resume/end
+/// The displayed elapsed time is a derived projection (R-FOCUS-002): the durable
+/// [accumulatedDurationSec] holds whole seconds already completed by closed
+/// segments, and while [isRunning] the UI adds the wall time elapsed since the
+/// segment's own [wallAnchorUtc]. UI ticks are never persisted — pause/resume/end
 /// recompute the real accumulated seconds from the timer anchors.
+///
+/// Deriving from the durable anchor rather than from when the snapshot happened
+/// to be read is what makes the value stable: reloading the provider, or
+/// relaunching the app onto an already-running session, recomputes the same
+/// elapsed time instead of restarting from zero.
 final class FocusSessionView {
   const FocusSessionView({
     required this.sessionId,
@@ -145,45 +201,61 @@ final class FocusSessionView {
     required this.isPaused,
     required this.modeWire,
     required this.accumulatedDurationSec,
-    required this.observedAtUtcMicros,
+    required this.wallAnchorUtc,
+    required this.startedAtUtc,
     this.plannedDurationSec,
     this.linkLabel,
   });
 
-  factory FocusSessionView.fromSnapshot(
-    FocusTodaySnapshot snapshot,
-    DateTime observedAtUtc,
-  ) => FocusSessionView(
-    sessionId: snapshot.sessionId,
-    isRunning: snapshot.isRunning,
-    isPaused: snapshot.isPaused,
-    modeWire: snapshot.modeWire,
-    accumulatedDurationSec: snapshot.accumulatedDurationSec,
-    observedAtUtcMicros: observedAtUtc.microsecondsSinceEpoch,
-    plannedDurationSec: snapshot.plannedDurationSec,
-    linkLabel: snapshot.linkLabel,
-  );
+  factory FocusSessionView.fromSnapshot(FocusTodaySnapshot snapshot) =>
+      FocusSessionView(
+        sessionId: snapshot.sessionId,
+        isRunning: snapshot.isRunning,
+        isPaused: snapshot.isPaused,
+        modeWire: snapshot.modeWire,
+        accumulatedDurationSec: snapshot.accumulatedDurationSec,
+        wallAnchorUtc: snapshot.wallAnchorUtc,
+        startedAtUtc: snapshot.startedAtUtc,
+        plannedDurationSec: snapshot.plannedDurationSec,
+        linkLabel: snapshot.linkLabel,
+      );
 
   final String sessionId;
   final bool isRunning;
   final bool isPaused;
   final String modeWire;
   final int accumulatedDurationSec;
-  final int observedAtUtcMicros;
+
+  /// The wall anchor (UTC micros) of the current running segment (R-FOCUS-002).
+  final int wallAnchorUtc;
+
+  /// The instant the session first started (UTC micros).
+  final int startedAtUtc;
   final int? plannedDurationSec;
   final String? linkLabel;
 
   bool get isInterval => modeWire == 'interval';
 
-  /// The cosmetic elapsed seconds to display at wall instant [nowUtc]
-  /// (R-FOCUS-002). Never negative; a running session adds the time since the
-  /// snapshot was observed, a paused session shows only the durable anchor.
+  /// The remaining whole seconds of an interval session at [nowUtc], or null for
+  /// a count-up session. Clamped at zero once the planned length is reached.
+  int? remainingSec(DateTime nowUtc) {
+    final int? planned = plannedDurationSec;
+    if (planned == null) {
+      return null;
+    }
+    final int remaining = planned - displayedElapsedSec(nowUtc);
+    return remaining < 0 ? 0 : remaining;
+  }
+
+  /// The elapsed seconds to display at wall instant [nowUtc] (R-FOCUS-002).
+  /// Never negative; a running session adds the time since its durable wall
+  /// anchor, a paused session shows only the accumulated anchor.
   int displayedElapsedSec(DateTime nowUtc) {
     if (!isRunning) {
       return accumulatedDurationSec;
     }
     final int deltaSec =
-        (nowUtc.microsecondsSinceEpoch - observedAtUtcMicros) ~/ 1000000;
+        (nowUtc.microsecondsSinceEpoch - wallAnchorUtc) ~/ 1000000;
     return accumulatedDurationSec + (deltaSec < 0 ? 0 : deltaSec);
   }
 }
@@ -218,10 +290,7 @@ final class FocusController extends AsyncNotifier<FocusSessionView?> {
     if (snapshot == null) {
       return null;
     }
-    return FocusSessionView.fromSnapshot(
-      snapshot,
-      ref.read(focusClockProvider).utcNow(),
-    );
+    return FocusSessionView.fromSnapshot(snapshot);
   }
 
   void reload() => ref.invalidateSelf();
@@ -266,6 +335,14 @@ final class FocusController extends AsyncNotifier<FocusSessionView?> {
     );
     if (result is Success<CommittedCommandResult>) {
       reload();
+    } else if (result is Failed<CommittedCommandResult> &&
+        result.failure.code == focusSessionAlreadyOpenCode) {
+      // Self-correcting: the one-open constraint rejected the start because a
+      // session is already running (R-FOCUS-003). This view was showing a stale
+      // "no session" state, which is exactly why the start was offered. Re-read
+      // so the surface immediately shows the running session instead of leaving
+      // the user on a dead end.
+      reload();
     }
     return result;
   }
@@ -288,12 +365,25 @@ final class FocusController extends AsyncNotifier<FocusSessionView?> {
     ),
   );
 
-  /// Ends the open session (R-FOCUS-003).
+  /// Ends the open session, keeping the work it recorded (R-FOCUS-003). This is
+  /// the ordinary "stop" a user wants: the elapsed time is accumulated and the
+  /// session closes as completed.
   Future<Result<CommittedCommandResult>> end() => _transition(
     (FocusCommandService c, ProfileId p, String id) => c.end(
       commandId: _id(),
       profileId: p,
       input: EndFocusSessionInput(sessionId: id),
+    ),
+  );
+
+  /// Discards the open session (R-FOCUS-003), closing it as `cancelled` rather
+  /// than `completed`. Distinct from [end]: this is the "that was not real work"
+  /// escape hatch, so the session is not counted as a completed block.
+  Future<Result<CommittedCommandResult>> cancel() => _transition(
+    (FocusCommandService c, ProfileId p, String id) => c.cancel(
+      commandId: _id(),
+      profileId: p,
+      input: CancelFocusSessionInput(sessionId: id),
     ),
   );
 

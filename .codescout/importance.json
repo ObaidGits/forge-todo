@@ -1,0 +1,1636 @@
+{
+  "schemaVersion": "1.0.0",
+  "scores": {
+    "AGENTS.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "ARCHITECTURE.md": {
+      "score": 15,
+      "dependents": 2,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "CLAUDE.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "CONTRIBUTING.md": {
+      "score": 20,
+      "dependents": 2,
+      "imports": 2,
+      "gitCommits": 2,
+      "routeUsage": 0
+    },
+    "DEVELOPMENT.md": {
+      "score": 27,
+      "dependents": 2,
+      "imports": 4,
+      "gitCommits": 3,
+      "routeUsage": 0
+    },
+    "PRIVACY.md": {
+      "score": 18,
+      "dependents": 3,
+      "imports": 0,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "README.md": {
+      "score": 43,
+      "dependents": 3,
+      "imports": 8,
+      "gitCommits": 4,
+      "routeUsage": 0
+    },
+    "SECURITY.md": {
+      "score": 38,
+      "dependents": 6,
+      "imports": 1,
+      "gitCommits": 2,
+      "routeUsage": 0
+    },
+    "SUPPORT.md": {
+      "score": 21,
+      "dependents": 2,
+      "imports": 4,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "THIRD_PARTY_NOTICES.md": {
+      "score": 28,
+      "dependents": 4,
+      "imports": 1,
+      "gitCommits": 2,
+      "routeUsage": 0
+    },
+    "UI_UX_Redesign.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "android/app/src/main/kotlin/app/forge/forge/widgets/README.md": {
+      "score": 13,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 2,
+      "routeUsage": 0
+    },
+    "config/README.md": {
+      "score": 3,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "docs/RELEASE.md": {
+      "score": 24,
+      "dependents": 3,
+      "imports": 3,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "docs/SUPABASE_SETUP.md": {
+      "score": 20,
+      "dependents": 2,
+      "imports": 2,
+      "gitCommits": 2,
+      "routeUsage": 0
+    },
+    "docs/adr/0000-template.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/adr/0001-encrypted-sqlite-provider.md": {
+      "score": 7,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/adr/0002-wave13-scope-change-macos-windows.md": {
+      "score": 22,
+      "dependents": 2,
+      "imports": 6,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/adr/0003-sync-content-encryption.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/adr/0004-linux-in-app-only-reminders.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/architecture/README.md": {
+      "score": 13,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 2,
+      "routeUsage": 0
+    },
+    "docs/architecture/data-dictionary.md": {
+      "score": 13,
+      "dependents": 2,
+      "imports": 0,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "docs/evidence/ACCESSIBILITY-CAPABILITY-MATRIX.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/BENCHMARK-PROFILE.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/FBC1-CONTAINER-PARSER.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/FBC1-THREAT-MODEL.md": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/KEYVAULT-STATE-MACHINE.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/SCHEDULING-COMPATIBILITY.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/SECURITY-CONFORMANCE.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/SPIKE-PLATFORM-MATRIX.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/SQLITE-ENCRYPTION-COMPARISON.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/SUPABASE-CONFORMANCE.md": {
+      "score": 7,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/SYNC-PROTOCOL-CONFORMANCE.md": {
+      "score": 9,
+      "dependents": 1,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/SYNC-SERVER-FOUNDATION.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/TRACE-CONTRACT-001.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/UX-ACCESSIBILITY-REVIEW.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/WAVE0-TOOLCHAIN-DEPENDENCIES.md": {
+      "score": 7,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/REVIEW-MVP-OSS.md": {
+      "score": 14,
+      "dependents": 0,
+      "imports": 7,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/REVIEW-MVP-PORTABILITY.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-ACCESSIBILITY.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-ARCHITECTURE.md": {
+      "score": 6,
+      "dependents": 0,
+      "imports": 3,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-FOCUS.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-GENERATION.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-GOALS.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-HABITS.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-HOME.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-LEARNING.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-NOTES.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-NOTIFICATIONS.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-PERFORMANCE.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-PLANNER.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-RELIABILITY.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-SEARCH.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-SEC-RELEASE-HYGIENE.md": {
+      "score": 6,
+      "dependents": 0,
+      "imports": 3,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-SECURITY.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-TASKS.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-MVP-UX.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/TEST-V1-SYNC-SEALING.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/mvp/manual-release-evidence.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/spike-template.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-a/DEFINITION-OF-DONE.md": {
+      "score": 7,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-a/MANUAL-EVIDENCE-MATRIX.md": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-a/ORIGINALITY-REVIEW.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-a/PREMIUM-QUALITY-RUBRIC.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-a/RATIFICATION-STUDIES.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-a/README.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-b/DEFINITION-OF-DONE.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-b/MANUAL-EVIDENCE-MATRIX.md": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-b/ORIGINALITY-REVIEW.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-b/PREMIUM-QUALITY-RUBRIC.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-b/RATIFICATION-STUDIES.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-b/README.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-c/DEFINITION-OF-DONE.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-c/MANUAL-EVIDENCE-MATRIX.md": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-c/ORIGINALITY-REVIEW.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-c/PREMIUM-QUALITY-RUBRIC.md": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-c/RATIFICATION-STUDIES.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-c/README.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/tranche-c/RELEASE-PROMOTION-READINESS.md": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/ui-baseline/README.md": {
+      "score": 10,
+      "dependents": 0,
+      "imports": 5,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/ui-baseline/accessibility-snapshot.md": {
+      "score": 7,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/ui-baseline/artifacts/README.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/ui-baseline/capture-runbook.md": {
+      "score": 20,
+      "dependents": 4,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/ui-baseline/component-inventory.md": {
+      "score": 10,
+      "dependents": 2,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/ui-baseline/heuristic-evaluation.md": {
+      "score": 9,
+      "dependents": 1,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/evidence/ui-baseline/performance-baseline.md": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/generated/repository-contract.md": {
+      "score": 32,
+      "dependents": 0,
+      "imports": 16,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/governance/scope-change-template.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/governance/spec-authority.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/platform-test-matrix.md": {
+      "score": 8,
+      "dependents": 0,
+      "imports": 4,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/release/COMPATIBILITY-EOL.md": {
+      "score": 6,
+      "dependents": 0,
+      "imports": 3,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/release/INCIDENT-RUNBOOK.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/release/PLATFORM-LIMITATIONS.md": {
+      "score": 6,
+      "dependents": 0,
+      "imports": 3,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/release/SIGNING-KEY-CONTROLS.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/release/STORE-PRIVACY-DECLARATION.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/release/SUPPORT-RUNBOOK.md": {
+      "score": 10,
+      "dependents": 0,
+      "imports": 5,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/security/threat-model.md": {
+      "score": 21,
+      "dependents": 3,
+      "imports": 0,
+      "gitCommits": 2,
+      "routeUsage": 0
+    },
+    "docs/support/capability-matrix.md": {
+      "score": 30,
+      "dependents": 4,
+      "imports": 2,
+      "gitCommits": 2,
+      "routeUsage": 0
+    },
+    "docs/support/data-portability.md": {
+      "score": 13,
+      "dependents": 2,
+      "imports": 0,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "docs/support/device-verification-runbook.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/support/external-evidence.md": {
+      "score": 43,
+      "dependents": 7,
+      "imports": 1,
+      "gitCommits": 2,
+      "routeUsage": 0
+    },
+    "docs/support/platform-limitations.md": {
+      "score": 25,
+      "dependents": 3,
+      "imports": 2,
+      "gitCommits": 2,
+      "routeUsage": 0
+    },
+    "docs/trace/README.md": {
+      "score": 7,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/trace/report.md": {
+      "score": 10,
+      "dependents": 2,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "docs/user/accessibility.md": {
+      "score": 10,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "docs/user/recovery.md": {
+      "score": 18,
+      "dependents": 3,
+      "imports": 0,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "docs/user/shortcuts.md": {
+      "score": 8,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "ios/Flutter/ephemeral/flutter_lldb_helper.py": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "ios/ForgeWidgets/README.md": {
+      "score": 15,
+      "dependents": 1,
+      "imports": 2,
+      "gitCommits": 2,
+      "routeUsage": 0
+    },
+    "ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md": {
+      "score": 3,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "ios/ShareExtension/README.md": {
+      "score": 7,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/README.md": {
+      "score": 90,
+      "dependents": 17,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/_template/application/README.md": {
+      "score": 3,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/_template/domain/README.md": {
+      "score": 3,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/_template/infrastructure/README.md": {
+      "score": 3,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/_template/presentation/README.md": {
+      "score": 3,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/areas/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/backup/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/digital_wellbeing/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/fitness/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/focus/README.md": {
+      "score": 3,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/goals/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/habits/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/home/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/insights/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/learning/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/notes/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/notifications/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/planner/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/search/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/security/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/settings/README.md": {
+      "score": 8,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 2,
+      "routeUsage": 0
+    },
+    "lib/features/sync/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/tasks/README.md": {
+      "score": 5,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "lib/features/widgets/README.md": {
+      "score": 7,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "packaging/android/README.md": {
+      "score": 8,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "packaging/linux/README.md": {
+      "score": 11,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 2,
+      "routeUsage": 0
+    },
+    "packaging/windows/README.md": {
+      "score": 11,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 2,
+      "routeUsage": 0
+    },
+    "supabase/tests/README.md": {
+      "score": 14,
+      "dependents": 1,
+      "imports": 3,
+      "gitCommits": 1,
+      "routeUsage": 0
+    },
+    "tool/apply_supabase_migrations.py": {
+      "score": 20,
+      "dependents": 4,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/architecture_fitness.py": {
+      "score": 20,
+      "dependents": 4,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/check_rpc_signature.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/ci/README.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/ci/coverage_gate.py": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/ci/license_scan.py": {
+      "score": 12,
+      "dependents": 2,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/ci/secret_scan.py": {
+      "score": 15,
+      "dependents": 3,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/ci/verify_ci.py": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/expose_forge_schema.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/icon_audit.py": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/inspect_supabase_state.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/ios/add_app_extension_targets.py": {
+      "score": 10,
+      "dependents": 2,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/ios/verify_app_extension_targets.py": {
+      "score": 10,
+      "dependents": 2,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/maintenance/compatibility_deprecation.py": {
+      "score": 7,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/maintenance/maintenance_monitoring.py": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/maintenance/recurring_drills.py": {
+      "score": 10,
+      "dependents": 2,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/maintenance/scope_intake.py": {
+      "score": 12,
+      "dependents": 2,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/make_tray_ico.py": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/make_tray_icon.py": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/material_symbols/README.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/material_symbols/build_subset.py": {
+      "score": 10,
+      "dependents": 2,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/benchmark_profile/README.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/benchmark_profile/generator.py": {
+      "score": 25,
+      "dependents": 5,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/benchmark_profile/profile.py": {
+      "score": 17,
+      "dependents": 3,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/benchmark_profile/test_generator.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/benchmark_profile/test_profile.py": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/dependency_compatibility/README.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/fbc1_compatibility/README.md": {
+      "score": 7,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/key_vault_compatibility/README.md": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/linux_build_compatibility/README.md": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/linux_build_compatibility/bundle_manifest.py": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/scheduling_compatibility/README.md": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/sqlcipher_compatibility/README.md": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/sqlite_encryption_comparison/README.md": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/sqlite_encryption_comparison/comparison.py": {
+      "score": 20,
+      "dependents": 4,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/sqlite_encryption_comparison/test_comparison.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/sqlite_encryption_comparison/validate.py": {
+      "score": 7,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/supabase_conformance/README.md": {
+      "score": 14,
+      "dependents": 2,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/supabase_conformance/execute.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/supabase_conformance/generate_runtime.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/supabase_conformance/harness.py": {
+      "score": 25,
+      "dependents": 5,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/supabase_conformance/lock_images.py": {
+      "score": 12,
+      "dependents": 2,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/supabase_conformance/plan_runner.py": {
+      "score": 17,
+      "dependents": 3,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/supabase_conformance/run.py": {
+      "score": 6,
+      "dependents": 0,
+      "imports": 3,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/supabase_conformance/scripts/normalize_dump.py": {
+      "score": 10,
+      "dependents": 2,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/supabase_conformance/scripts/scan_secrets.py": {
+      "score": 15,
+      "dependents": 3,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/supabase_conformance/test_harness.py": {
+      "score": 10,
+      "dependents": 0,
+      "imports": 5,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/supabase_conformance/verify_release.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/ux_accessibility/probe.py": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/probes/ux_accessibility/test_probe.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/pub_dependency_manifest.py": {
+      "score": 25,
+      "dependents": 5,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/release/README.md": {
+      "score": 19,
+      "dependents": 1,
+      "imports": 7,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/release/accessibility_capability_matrix.py": {
+      "score": 10,
+      "dependents": 2,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/release/artifacts.py": {
+      "score": 45,
+      "dependents": 9,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/release/dod_gate.py": {
+      "score": 16,
+      "dependents": 2,
+      "imports": 3,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/release/evidence_registry.py": {
+      "score": 117,
+      "dependents": 23,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/release/packaging.py": {
+      "score": 17,
+      "dependents": 3,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/release/promotion.py": {
+      "score": 15,
+      "dependents": 1,
+      "imports": 5,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/release/release_governance.py": {
+      "score": 44,
+      "dependents": 8,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/release/reproducible_release.py": {
+      "score": 27,
+      "dependents": 5,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/release/staged_rollout.py": {
+      "score": 15,
+      "dependents": 3,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/release_suite.py": {
+      "score": 10,
+      "dependents": 2,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/repository_contract.py": {
+      "score": 30,
+      "dependents": 6,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/sync_server_lint.py": {
+      "score": 25,
+      "dependents": 5,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_accessibility_capability_matrix.py": {
+      "score": 7,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_architecture_fitness.py": {
+      "score": 7,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_ci_gates.py": {
+      "score": 8,
+      "dependents": 0,
+      "imports": 4,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_compatibility_deprecation.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_dod_gate.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_evidence_registry.py": {
+      "score": 4,
+      "dependents": 0,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_flutter_scaffold.py": {
+      "score": 0,
+      "dependents": 0,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_maintenance_monitoring.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_promotion.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_pub_dependency_manifest.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_recurring_drills.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_release_artifacts.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_release_governance.py": {
+      "score": 34,
+      "dependents": 6,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_release_packaging.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_release_reproducibility.py": {
+      "score": 9,
+      "dependents": 1,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_release_suite.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_repository_contract.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_scope_intake.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_security_conformance.py": {
+      "score": 9,
+      "dependents": 1,
+      "imports": 2,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_staged_rollout.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_sync_server_lint.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_toolchain_dependency_verify.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_trace_contract.py": {
+      "score": 7,
+      "dependents": 1,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/tests/test_wave0_gate.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/toolchain_dependency_verify.py": {
+      "score": 20,
+      "dependents": 4,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/trace_contract.py": {
+      "score": 50,
+      "dependents": 10,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/verify_rpc_as_authenticated.py": {
+      "score": 2,
+      "dependents": 0,
+      "imports": 1,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/wave0_gate.py": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    },
+    "tool/widgets/check_signer_vectors.py": {
+      "score": 5,
+      "dependents": 1,
+      "imports": 0,
+      "gitCommits": 0,
+      "routeUsage": 0
+    }
+  }
+}

@@ -181,14 +181,31 @@ abstract interface class RemoteBootstrapGateway {
 /// The outcome of verifying the staged generation's manifests before
 /// activation.
 final class ManifestVerification {
-  ManifestVerification.passed() : passed = true, firstFailure = null;
+  ManifestVerification.passed()
+    : passed = true,
+      firstFailure = null,
+      code = null;
 
-  ManifestVerification.failed(String reason)
+  /// [reason] is prose for a developer reading a log. [code] is the stable,
+  /// content-free token the sync surface may publish as a diagnostics code.
+  ///
+  /// The two are separate because a device that fails verification is exactly the
+  /// device nobody can attach a debugger to: the prose never leaves it, so
+  /// without a code an aborted bootstrap is indistinguishable from any other
+  /// bootstrap failure — which is how a permanently failing staged merge looked
+  /// like a generic fault that would repair itself. [code] defaults to
+  /// `unspecified` so an unmigrated call site is visible rather than silent.
+  ManifestVerification.failed(String reason, {String? code})
     : passed = false,
-      firstFailure = reason;
+      firstFailure = reason,
+      code = code ?? 'unspecified';
 
   final bool passed;
   final String? firstFailure;
+
+  /// Stable, content-free identifier for the check that failed, or null when the
+  /// verification passed.
+  final String? code;
 }
 
 /// Verifies both the remote and preserved-local manifests of a staged
@@ -208,6 +225,58 @@ abstract interface class SyncProfileLinkStore {
   Future<void> save(SyncProfileLink link);
 
   Future<void> delete(ProfileId localProfile);
+}
+
+/// Redaction-safe failure of final durable link persistence.
+final class SyncProfileLinkSaveException implements Exception {
+  const SyncProfileLinkSaveException();
+
+  @override
+  String toString() => 'SyncProfileLinkSaveException';
+}
+
+/// A broken invariant inside [StagedGeneration.activate], named by a stable,
+/// content-free [code].
+///
+/// Activation enforces several independent invariants — a rebased group must
+/// exist in the durable outbox, a bootstrap conflict must have a journal
+/// identity, its journal intent must be present and unambiguous, and it must
+/// have a durable outbox group. Every one of them used to be a bare
+/// `StateError`, so all of them reached the Account & Sync screen as the single
+/// code `sync.bootstrap.activate.StateError`. That is indistinguishable from any
+/// other activation fault, which is exactly why a permanently failing adoption
+/// could not be diagnosed from the device: the phase was known and the reason
+/// was not.
+///
+/// [code] is safe to publish and safe to screenshot: it names the invariant, not
+/// the data that tripped it.
+final class BootstrapActivationException implements Exception {
+  const BootstrapActivationException(this.code, {this.aggregateCount});
+
+  /// Stable invariant identifier, e.g. `rebased_group_missing`.
+  final String code;
+
+  /// An optional count of affected rows. A count is structural, never content.
+  final int? aggregateCount;
+
+  @override
+  String toString() =>
+      'BootstrapActivationException($code'
+      '${aggregateCount == null ? '' : ', n=$aggregateCount'})';
+}
+
+/// A link store that can commit final link state and prepared local activation
+/// in one local transaction.
+///
+/// The callback must use the same shared unit of work as the store. A failure
+/// before, during, or while committing either effect leaves both at their old
+/// durable state (R-SYNC-001, R-SYNC-008; NFR-SEC-002).
+abstract interface class AtomicSyncProfileLinkStore
+    implements SyncProfileLinkStore {
+  Future<T> saveWithLocalActivation<T>({
+    required SyncProfileLink link,
+    required Future<T> Function() activate,
+  });
 }
 
 /// Computes the local generation's replicated [ManifestDigest] for a link

@@ -99,7 +99,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Note moved to Trash'), findsOneWidget);
-    expect(find.widgetWithText(SnackBarAction, 'Undo'), findsOneWidget);
+    // Messages are top MaterialBanners now, so the action is a TextButton
+    // rather than a SnackBarAction.
+    expect(find.widgetWithText(TextButton, 'Undo'), findsOneWidget);
     expect(
       await h.scalar(
         'SELECT COUNT(*) FROM notes WHERE id = ? AND deleted_at_utc IS NOT NULL',

@@ -291,12 +291,20 @@ Future<bool> _runFailingCommand(
       case _FailureMode.collideExistingDomain:
         return h.bus
             .execute(command(profileId: h.profileId, id: commandId), (_) async {
-              // Same (profile_id, normalized_name) as an already-committed tag
-              // violates the partial unique index ux_tags_name.
+              // Reusing an already-committed tag's PRIMARY KEY makes the domain
+              // write fail.
+              //
+              // This used to collide on `(profile_id, normalized_name)` via
+              // `ux_tags_name`, but schema v16 relaxed that index to an ordinary
+              // one so a tag name two offline devices both chose can replicate
+              // (R-SYNC-004). The property under test is atomicity, and the
+              // collision is only the mechanism for producing a failing write, so
+              // it moves to the primary key — which is still unique, and is the
+              // constraint an idempotent applier upsert depends on.
               await insertTag(
                 h.db,
                 h.profileId.value,
-                id: failTagId,
+                id: 'tag-collide-src-$seed',
                 normalizedName: collidingTagName!,
               );
               return semanticWrite(entityId: entityId);

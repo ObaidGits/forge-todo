@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/features/notes/application/attachments/attachment_crypto.dart';
 import 'package:forge/features/notes/application/attachments/attachment_store.dart';
 import 'package:forge/features/notes/domain/attachments/attachment.dart';
+import 'package:forge/features/notes/domain/attachments/attachment_content_type.dart';
 import 'package:forge/features/notes/domain/attachments/attachment_quota.dart';
 import 'package:forge/features/notes/domain/attachments/attachment_rejection.dart';
 import 'package:forge/features/notes/infrastructure/staged_attachment_store.dart';
@@ -134,38 +135,37 @@ void main() {
   });
 
   group('magic and quota checks', () {
-    test('rejects content with no accepted magic signature', () async {
+    test('accepts content with no recognised magic signature', () async {
+      // Attachments used to be refused unless they were PNG/JPEG/GIF/WEBP/PDF, so
+      // a text file, spreadsheet, video or zip could not be attached at all. Any
+      // file is now accepted; only inline PREVIEW stays restricted, because
+      // rendering untrusted bytes is the risk, not storing them.
       h.fileSystem.registerRegularSource('/import/blob', unknownBytes);
-      await expectLater(
-        h.store.importAttachment(
-          request(source: '/import/blob', declaredMime: ''),
-        ),
-        throwsA(
-          isA<AttachmentRejected>().having(
-            (AttachmentRejected e) => e.reason,
-            'reason',
-            AttachmentRejectionReason.unsupportedType,
-          ),
-        ),
+
+      final Attachment saved = await h.store.importAttachment(
+        request(source: '/import/blob', declaredMime: ''),
       );
+
+      expect(saved.state, AttachmentState.published);
+      expect(saved.detectedMime, AttachmentTypePolicy.unknownMime);
     });
 
-    test(
-      'rejects a declared MIME that disagrees with the magic bytes',
-      () async {
-        h.fileSystem.registerRegularSource('/import/photo.png', validPngBytes);
-        await expectLater(
-          h.store.importAttachment(request(declaredMime: 'application/pdf')),
-          throwsA(
-            isA<AttachmentRejected>().having(
-              (AttachmentRejected e) => e.reason,
-              'reason',
-              AttachmentRejectionReason.declaredTypeMismatch,
-            ),
-          ),
-        );
-      },
-    );
+    test('a declared MIME that disagrees with the bytes does not refuse', () async {
+      // The Android failure: the picker reports application/octet-stream for files
+      // it has not indexed, and that disagreement used to veto the import — so a
+      // valid PNG failed with only "Forge couldn't import that attachment".
+      h.fileSystem.registerRegularSource('/import/photo.png', validPngBytes);
+
+      final Attachment saved = await h.store.importAttachment(
+        request(declaredMime: 'application/pdf'),
+      );
+
+      expect(
+        saved.detectedMime,
+        'image/png',
+        reason: 'the magic bytes decide, not the picker',
+      );
+    });
 
     test('enforces the per-file byte quota', () async {
       // Reuse the harness DB/ports with a tighter quota (no second database).

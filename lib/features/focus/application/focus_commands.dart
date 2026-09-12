@@ -2,6 +2,16 @@ import 'package:forge/features/focus/domain/focus_link.dart';
 import 'package:forge/features/focus/domain/focus_mode.dart';
 import 'package:forge/features/focus/domain/focus_preset.dart';
 
+/// The stable failure code returned when starting a session is rejected because
+/// one is already open (R-FOCUS-003, the one-open constraint).
+///
+/// Declared on the application boundary so the writer that raises it and the
+/// surfaces that must explain it agree on one spelling. It is *not* a sync
+/// conflict: it is a purely local uniqueness guard, and callers should surface it
+/// as "a session is already running" with a way to reach that session, never as
+/// generic "conflicting changes that need review".
+const String focusSessionAlreadyOpenCode = 'focus.session_already_open';
+
 /// Input to start a focus session (R-FOCUS-001, R-FOCUS-004).
 ///
 /// Either supply a [preset] (which resolves mode + planned duration) or supply

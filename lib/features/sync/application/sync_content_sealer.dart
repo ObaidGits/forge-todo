@@ -262,6 +262,9 @@ final class SyncContentSealer {
     // fields a patch touched (R-SYNC-004).
     changedFields: operation.changedFields,
     clientRevision: operation.clientRevision,
+    // Preserved through sealing: dropping it here would silently return the whole
+    // account to arrival-order conflict resolution the moment sealing is enabled.
+    editedAtUtcMicros: operation.editedAtUtcMicros,
   );
 
   /// base64url without padding, so an envelope stays URL- and JSON-safe.

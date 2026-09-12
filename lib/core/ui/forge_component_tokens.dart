@@ -801,6 +801,13 @@ abstract final class ForgeDialogTokens {
   /// Compact sheets honor the safe-area bottom inset (`UXR-TKN-008`).
   static const bool compactSheetUsesSafeAreaBottomInset = true;
 
+  /// Fixed viewport height for a dialog's scrollable candidate list.
+  ///
+  /// A picker's result list is given a stable height so the dialog does not
+  /// resize as results arrive — a box that grows and shrinks under the cursor
+  /// makes the list hard to aim at. Roughly five 48 dp rows plus separation.
+  static const double pickerListHeight = 240;
+
   /// Scrim color: [ColorScheme.scrim] pre-multiplied by the 32% opacity —
   /// equal to [ForgeSemanticColors.scrim].
   static Color scrim(ColorScheme colors) =>

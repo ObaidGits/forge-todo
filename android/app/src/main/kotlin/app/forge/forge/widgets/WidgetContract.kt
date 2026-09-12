@@ -16,6 +16,8 @@ object WidgetContract {
     const val METHOD_PUBLISH = "publish"
     const val METHOD_CLEAR = "clear"
     const val METHOD_PUBLISH_SECRET = "publishSecret"
+    const val METHOD_TAKE_STAGED_CAPTURE = "takeStagedCapture"
+    const val METHOD_SET_PENDING_ACTION = "setPendingAction"
 
     const val DEEP_LINK_SCHEME = "forge"
     const val DEEP_LINK_HOST = "widget"
@@ -38,6 +40,14 @@ object WidgetContract {
     fun snapshotStorageKey(surfaceWire: String): String =
         "forge.widget.snapshot.$surfaceWire"
 
+    /** Where a capture surface stages text for one intent (one-shot). */
+    fun stagedCaptureStorageKey(stagingKey: String): String =
+        "forge.widget.capture.$stagingKey"
+
+    /** The row of [surfaceWire] whose tap is currently in flight. */
+    fun pendingActionStorageKey(surfaceWire: String): String =
+        "forge.widget.pending.$surfaceWire"
+
     // Stable widget surfaces (mirror of WidgetSurface.wireName).
     const val SURFACE_TODAY_TASKS = "today_tasks"
     const val SURFACE_HABIT_CHECKLIST = "habit_checklist"
@@ -48,7 +58,11 @@ object WidgetContract {
     // Widget intent actions (mirror of WidgetIntentAction.wireName).
     const val ACTION_COMPLETE_TASK = "complete_task"
     const val ACTION_CHECK_IN_HABIT = "check_in_habit"
+    const val ACTION_START_FOCUS = "start_focus"
+    const val ACTION_TOGGLE_FOCUS = "toggle_focus"
+    const val ACTION_STOP_FOCUS = "stop_focus"
+    const val ACTION_APPEND_QUICK_NOTE = "append_quick_note"
 
     /** The snapshot schema version this container understands. */
-    const val SUPPORTED_SNAPSHOT_VERSION = 1
+    const val SUPPORTED_SNAPSHOT_VERSION = 2
 }

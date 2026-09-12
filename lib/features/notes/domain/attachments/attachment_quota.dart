@@ -16,7 +16,10 @@ final class AttachmentQuota {
   /// Planning defaults for V1 local attachments: 25 MiB per file, 1 GiB per
   /// profile, 10,000 files. These are configurable at the composition root.
   static const AttachmentQuota defaults = AttachmentQuota(
-    maxFileBytes: 25 * 1024 * 1024,
+    // 50 MiB per file, matching the Storage bucket's own ceiling set by
+    // migration 0011 — a local limit above the server's would accept a file that
+    // could never sync, which is a worse outcome than refusing it up front.
+    maxFileBytes: 50 * 1024 * 1024,
     maxProfileBytes: 1024 * 1024 * 1024,
     maxFileCount: 10000,
   );

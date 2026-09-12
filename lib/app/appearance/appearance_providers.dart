@@ -137,6 +137,13 @@ final class AppearanceController extends Notifier<AppearancePreferences> {
       _apply(state.withThemeChoice(choice));
 
   /// Applies and persists a new visual intensity (`G2`).
+  /// Shows or hides the note editor's formatting toolbar.
+  ///
+  /// Rides on appearance preferences so the choice follows the user to their other
+  /// devices; it is a UI-density preference, not a device capability.
+  Future<void> setAdvancedNoteFormatting(bool enabled) =>
+      _apply(state.copyWithAdvancedNoteFormatting(enabled));
+
   Future<void> selectIntensity(ForgeIntensity intensity) =>
       _apply(state.withIntensity(intensity));
 
@@ -176,3 +183,15 @@ final class ForgeIntensityHost extends ConsumerWidget {
     child: child,
   );
 }
+
+/// Whether the note editor shows its formatting toolbar.
+///
+/// A narrow read so the editor rebuilds when this flips without also rebuilding
+/// for a theme or intensity change.
+final Provider<bool> advancedNoteFormattingProvider = Provider<bool>(
+  (Ref ref) => ref.watch(
+    appearancePreferencesProvider.select(
+      (AppearancePreferences p) => p.advancedNoteFormatting,
+    ),
+  ),
+);

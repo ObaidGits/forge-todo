@@ -167,6 +167,7 @@ final class DeletionService {
   ) async {
     final TrashRepository trash = session.repositories
         .resolve<TrashRepository>();
+    final int epoch = await trash.currentEpoch(profile.value);
     final int now = clock.utcNow().microsecondsSinceEpoch;
     final List<ActivityDraft> activity = <ActivityDraft>[];
     final List<DirtyProjectionDraft> dirty = <DirtyProjectionDraft>[];
@@ -212,7 +213,7 @@ final class DeletionService {
       resultPayload: '{"affected":${activity.length}}',
       activity: activity,
       dirtyProjections: dirty,
-      outboxGroup: _groupOrNull(operations),
+      outboxGroup: _groupOrNull(operations, epoch),
     );
   }
 
@@ -223,6 +224,7 @@ final class DeletionService {
   ) async {
     final TrashRepository trash = session.repositories
         .resolve<TrashRepository>();
+    final int epoch = await trash.currentEpoch(profile.value);
     final List<ActivityDraft> activity = <ActivityDraft>[];
     final List<DirtyProjectionDraft> dirty = <DirtyProjectionDraft>[];
     final List<OutboxOperationDraft> operations = <OutboxOperationDraft>[];
@@ -269,7 +271,7 @@ final class DeletionService {
       resultPayload: '{"affected":${activity.length}}',
       activity: activity,
       dirtyProjections: dirty,
-      outboxGroup: _groupOrNull(operations),
+      outboxGroup: _groupOrNull(operations, epoch),
     );
   }
 
@@ -417,13 +419,16 @@ final class DeletionService {
     projectionKey: '${ref.entityType}:${ref.entityId}',
   );
 
-  OutboxGroupDraft? _groupOrNull(List<OutboxOperationDraft> operations) {
+  OutboxGroupDraft? _groupOrNull(
+    List<OutboxOperationDraft> operations,
+    int epoch,
+  ) {
     if (operations.isEmpty) {
       return null;
     }
     return OutboxGroupDraft(
       groupId: idGenerator.uuidV7(),
-      snapshotEpoch: snapshotEpoch,
+      snapshotEpoch: epoch,
       operations: operations,
     );
   }

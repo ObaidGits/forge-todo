@@ -6,6 +6,7 @@ import 'package:forge/app/navigation/forge_navigation_safety.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/ui/components/section.dart';
 import 'package:forge/core/ui/components/state_view.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/fitness/domain/body_measurement.dart';
@@ -13,6 +14,7 @@ import 'package:forge/features/fitness/domain/workout_session.dart';
 import 'package:forge/features/fitness/domain/workout_template.dart';
 import 'package:forge/features/fitness/presentation/fitness_providers.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
+import 'package:go_router/go_router.dart';
 
 /// The accessible, non-medical Fitness screen migrated to the Forge Foundry
 /// composed anatomy (`UXR-SCR-008`, `UXR-SCR-009`; R-FIT-001, R-FIT-002,
@@ -51,9 +53,12 @@ final class FitnessScreen extends ConsumerWidget {
       FitnessFeedback next,
     ) {
       if (next is FitnessFeedbackError) {
-        final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-        messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(SnackBar(content: Text(l10n.errorUnexpected)));
+        // Blocking: a failure must not auto-dismiss while being read.
+        showForgeMessage(
+          context,
+          l10n.errorUnexpected,
+          tier: ForgeMessageTier.blocking,
+        );
         ref.read(fitnessActionsProvider.notifier).dismiss();
       }
     });
@@ -267,6 +272,15 @@ final class _OverviewView extends ConsumerWidget {
           value: result.value,
           unit: result.unit,
           lifeAreaId: area,
+          // Midday UTC for the chosen day, so a date entered in any timezone
+          // lands on that calendar day rather than slipping either side of
+          // midnight.
+          measuredAtUtc: DateTime.utc(
+            result.measuredAt.year,
+            result.measuredAt.month,
+            result.measuredAt.day,
+            12,
+          ).millisecondsSinceEpoch,
         );
   }
 }
@@ -332,7 +346,14 @@ final class _TemplateTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _RowCard(title: template.title, subtitle: null);
+    return _RowCard(
+      title: template.title,
+      subtitle: null,
+      // Opens the plan. Previously the tile did nothing, which is what made a
+      // template look like it had no purpose.
+      onTap: () =>
+          unawaited(context.push('/fitness/template/\${template.id.value}')),
+    );
   }
 }
 
@@ -347,6 +368,10 @@ final class _SessionTile extends StatelessWidget {
     return _RowCard(
       title: session.title,
       subtitle: l10n.fitnessLoggedOn(_formatDate(session.startedAtUtc)),
+      // Opens the workout. The detail screen at /fitness/<id> existed and was
+      // routed, but nothing navigated to it — tapping a recent workout did
+      // nothing at all, so the sets a user had logged were unreadable.
+      onTap: () => unawaited(context.push('/fitness/${session.id.value}')),
     );
   }
 }
@@ -374,10 +399,14 @@ final class _MeasurementTile extends StatelessWidget {
 /// touch-target height. The text carries the meaning, never colour alone
 /// (NFR-A11Y-001, NFR-A11Y-003).
 final class _RowCard extends StatelessWidget {
-  const _RowCard({required this.title, required this.subtitle});
+  const _RowCard({required this.title, required this.subtitle, this.onTap});
 
   final String title;
   final String? subtitle;
+
+  /// Null leaves the row inert and hides the chevron, so a row only looks
+  /// tappable when it actually goes somewhere.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -396,6 +425,10 @@ final class _RowCard extends StatelessWidget {
           child: ListTile(
             title: Text(title),
             subtitle: subtitle == null ? null : Text(subtitle!),
+            onTap: onTap,
+            trailing: onTap == null
+                ? null
+                : const Icon(Icons.chevron_right, size: 20),
           ),
         ),
       ),
@@ -403,15 +436,23 @@ final class _RowCard extends StatelessWidget {
   }
 }
 
-/// The value + unit entered when recording a body-weight measurement.
+/// What the record-weight dialog collected: the value, its unit, and the day it
+/// was measured.
 final class _WeightResult {
-  const _WeightResult({required this.value, required this.unit});
+  const _WeightResult({
+    required this.value,
+    required this.unit,
+    required this.measuredAt,
+  });
+
   final num value;
   final String unit;
+
+  /// When the weigh-in happened. Carried explicitly so a day that was missed can
+  /// still be entered — catching up is the main reason a weight log survives.
+  final DateTime measuredAt;
 }
 
-/// A small stateful dialog owning its title controller so it is disposed only
-/// after the dialog route is fully gone.
 final class _TextPromptDialog extends StatefulWidget {
   const _TextPromptDialog({
     required this.title,
@@ -480,6 +521,7 @@ class _RecordWeightDialogState extends State<_RecordWeightDialog> {
   final TextEditingController _controller = TextEditingController();
   String _unit = FitnessScreen.weightUnits.first;
   bool _invalid = false;
+  DateTime _measuredAt = DateTime.now();
 
   @override
   void dispose() {
@@ -493,7 +535,9 @@ class _RecordWeightDialogState extends State<_RecordWeightDialog> {
       setState(() => _invalid = true);
       return;
     }
-    Navigator.of(context).pop(_WeightResult(value: value, unit: _unit));
+    Navigator.of(
+      context,
+    ).pop(_WeightResult(value: value, unit: _unit, measuredAt: _measuredAt));
   }
 
   @override
@@ -515,6 +559,29 @@ class _RecordWeightDialogState extends State<_RecordWeightDialog> {
               errorText: _invalid ? l10n.fitnessWeightInvalid : null,
             ),
             onSubmitted: (_) => _submit(),
+          ),
+          const SizedBox(height: ForgeSpacing.md),
+          // A future weigh-in cannot have happened, so tomorrow is not offerable.
+          // The lower bound is generous rather than judgemental about how far back
+          // someone may be backfilling.
+          ListTile(
+            key: const Key('fitness-weight-date'),
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.event_outlined),
+            title: Text(l10n.fitnessWeightDateLabel),
+            subtitle: Text(_formatDate(_measuredAt.millisecondsSinceEpoch)),
+            onTap: () async {
+              final DateTime now = DateTime.now();
+              final DateTime? picked = await showDatePicker(
+                context: context,
+                initialDate: _measuredAt,
+                firstDate: DateTime(now.year - 10),
+                lastDate: now,
+              );
+              if (picked != null) {
+                setState(() => _measuredAt = picked);
+              }
+            },
           ),
           const SizedBox(height: ForgeSpacing.md),
           DropdownButtonFormField<String>(

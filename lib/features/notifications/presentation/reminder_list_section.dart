@@ -4,11 +4,13 @@ import 'package:forge/app/infrastructure/database/command/command_write.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/result.dart';
 import 'package:forge/core/ui/components/section.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/notifications/application/reminder_command_service.dart';
 import 'package:forge/features/notifications/domain/reminder.dart';
 import 'package:forge/features/notifications/domain/reminder_diagnostics.dart';
+import 'package:forge/features/notifications/presentation/notification_permission_section.dart';
 import 'package:forge/features/notifications/presentation/reminder_editor_screen.dart';
 import 'package:forge/features/notifications/presentation/reminder_labels.dart';
 import 'package:forge/features/notifications/presentation/reminder_providers.dart';
@@ -136,6 +138,11 @@ final class ReminderListSection extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        // Above the list, not inside a row. A blocked permission stops EVERY
+        // reminder, so it is a property of the screen rather than of one item —
+        // and the per-row diagnostic it replaces only appeared after a reconcile
+        // had already failed, which is too late to be useful.
+        if (configured) const NotificationPermissionSection(),
         Section(state: sectionState, intents: intents, child: sectionChild),
         const SizedBox(height: ForgeSpacing.sm),
         FilledButton.icon(
@@ -292,14 +299,14 @@ class _ReminderRowState extends ConsumerState<_ReminderRow> {
         reconcileAfterCommitWidget(ref);
         ref.invalidate(ownerRemindersProvider(widget.owner));
         if (deleted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.l10n.reminderDeletedConfirm)),
-          );
+          showForgeMessage(context, context.l10n.reminderDeletedConfirm);
         }
       case Failed<CommittedCommandResult>():
         setState(() => _busy = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.reminderSaveFailed)),
+        showForgeMessage(
+          context,
+          context.l10n.reminderSaveFailed,
+          tier: ForgeMessageTier.blocking,
         );
     }
   }

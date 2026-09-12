@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/routing/canonical_route.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/notes/domain/note_entity_link.dart';
@@ -36,15 +37,17 @@ final class NoteLinkSection extends ConsumerWidget {
       _,
       NoteLinkFeedback next,
     ) {
-      final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
       switch (next) {
         case NoteLinkFeedbackLinked():
-          messenger.showSnackBar(SnackBar(content: Text(l10n.noteLinkAdded)));
+          showForgeMessage(context, l10n.noteLinkAdded);
         case NoteLinkFeedbackUnlinked():
-          messenger.showSnackBar(SnackBar(content: Text(l10n.noteLinkRemoved)));
+          showForgeMessage(context, l10n.noteLinkRemoved);
         case NoteLinkFeedbackError(failure: final failure):
-          messenger.showSnackBar(
-            SnackBar(content: Text(NoteLabels.linkFailure(l10n, failure.code))),
+          // Blocking: a failed link must not vanish before it is read.
+          showForgeMessage(
+            context,
+            NoteLabels.linkFailure(l10n, failure.code),
+            tier: ForgeMessageTier.blocking,
           );
         case NoteLinkFeedbackNone():
           break;
@@ -143,11 +146,21 @@ final class _LinkTile extends ConsumerWidget {
       link.targetType,
       link.targetId,
     );
+    // The subtitle used to be the raw target uuid, which told the user nothing
+    // about what the note was linked to and made every row look identical. The
+    // type is the meaningful label, so it leads; the id is not shown at all.
+    // Resolving each target's *title* here needs a by-id read the link read
+    // service does not expose yet, so the row states the type and navigates to
+    // the target rather than printing an identifier at the user.
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.link),
       title: Text(typeLabel),
-      subtitle: Text(link.targetId),
+      subtitle: Text(
+        route == null
+            ? l10n.noteLinkTargetUnavailable
+            : l10n.noteLinkOpenTarget(typeLabel),
+      ),
       onTap: route == null ? null : () => context.push(route),
       trailing: IconButton(
         icon: const Icon(Icons.link_off),

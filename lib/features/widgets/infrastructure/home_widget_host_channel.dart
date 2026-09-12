@@ -101,6 +101,61 @@ final class HomeWidgetHostChannel implements WidgetHostChannel {
     );
   }
 
+  @override
+  Future<String?> takeStagedCapture(String stagingKey) async {
+    final String key = WidgetPlatformContract.stagedCaptureStorageKey(
+      stagingKey,
+    );
+    final String? staged = await HomeWidget.getWidgetData<String>(
+      key,
+      appGroupId: _appGroupId,
+    );
+    if (staged == null) {
+      return null;
+    }
+    // Consume before returning. If the append fails the text is gone, which is
+    // the correct trade: a key that survives a failure is a key a retried
+    // broadcast appends twice, and the user can see immediately that nothing
+    // landed. Losing one line beats silently duplicating it.
+    await HomeWidget.saveWidgetData<String>(
+      key,
+      null,
+      deleteFile: false,
+      appGroupId: _appGroupId,
+    );
+    return staged;
+  }
+
+  @override
+  Future<void> setPendingAction(
+    WidgetSurface surface,
+    String? targetEntityId,
+  ) async {
+    await HomeWidget.saveWidgetData<String>(
+      WidgetPlatformContract.pendingActionStorageKey(surface),
+      targetEntityId,
+      deleteFile: false,
+      appGroupId: _appGroupId,
+    );
+    await _requestUpdate(surface.wireName);
+  }
+
+  /// Hands the OS a handle to [callback], the Dart entry point a widget action
+  /// broadcast wakes up.
+  ///
+  /// Without this registration the native receiver starts a Flutter engine and
+  /// then has no callback to invoke, so every widget action silently does
+  /// nothing — which is indistinguishable, from the home screen, from the widget
+  /// being broken. Registered on every launch because the saved handle is only
+  /// valid for the build that saved it.
+  ///
+  /// Kept here so `package:home_widget` stays imported in exactly one file.
+  Future<void> registerActionCallback(
+    Future<void> Function(Uri? uri) callback,
+  ) async {
+    await HomeWidget.registerInteractivityCallback(callback);
+  }
+
   /// Asks the OS to re-render the widgets for [surfaceWire] on both platforms.
   ///
   /// An unknown surface wire still requests the iOS reload: the wire name IS the

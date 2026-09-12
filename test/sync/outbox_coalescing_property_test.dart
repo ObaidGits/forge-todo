@@ -31,8 +31,16 @@ List<CoalescableMutation> _randomQueue(Random rng) {
   final List<CoalescableMutation> queue = <CoalescableMutation>[];
   for (int i = 0; i < opCount; i += 1) {
     final String entityId = 'e${rng.nextInt(entityCount)}';
-    final SyncOperationKind kind =
-        SyncOperationKind.values[rng.nextInt(SyncOperationKind.values.length)];
+    // The queue vocabulary is insert/patch/delete. A restore is stored as its
+    // patch shape and only becomes the explicit `restore` kind at the push
+    // boundary, after coalescing, so generating one here would exercise a state
+    // the outbox cannot hold (task 3.15; asserted by REJECTS-RESTORE below).
+    const List<SyncOperationKind> queueKinds = <SyncOperationKind>[
+      SyncOperationKind.insert,
+      SyncOperationKind.patch,
+      SyncOperationKind.delete,
+    ];
+    final SyncOperationKind kind = queueKinds[rng.nextInt(queueKinds.length)];
     final Map<String, Object?> payload = <String, Object?>{};
     if (kind != SyncOperationKind.delete) {
       final int fields = 1 + rng.nextInt(3);
@@ -245,6 +253,27 @@ void main() {
         expect(
           result.map((CoalescableMutation m) => m.entityId).toList(),
           <String>['e1', 'e2'],
+        );
+      },
+    );
+
+    testWithEvidence(
+      _evidence('REJECTS-RESTORE'),
+      'and a restore is refused as a queue kind rather than folded into a patch',
+      () {
+        // Folding a revival into a field patch would silently drop the revival,
+        // which clause 2.12 forbids. The outbox stores a restore as its patch
+        // shape and the explicit kind is derived at the push boundary, so the
+        // kind must never reach this queue (task 3.15).
+        expect(
+          () => CoalescableMutation(
+            operationId: 'op-restore',
+            sequence: 0,
+            entityType: 'task',
+            entityId: 'e1',
+            kind: SyncOperationKind.restore,
+          ),
+          throwsA(isA<ArgumentError>()),
         );
       },
     );

@@ -244,6 +244,13 @@ final class UriPolicy {
       if (segments[0] == 'goals' && segments[2] == 'roadmap') {
         return isOpaqueId(segments[1]);
       }
+      // A workout plan: /fitness/template/<id>. Every routed path must be
+      // allowlisted here or the router rejects it as an untrusted link before the
+      // screen is ever built — which is what made tapping a template show
+      // "This link cannot be opened".
+      if (segments[0] == 'fitness' && segments[1] == 'template') {
+        return isOpaqueId(segments[2]);
+      }
     }
     return segments.length == 4 &&
         segments[0] == 'learn' &&
@@ -321,8 +328,15 @@ final class UriPolicy {
     '/insights',
     '/dashboard',
     '/recovery',
+    '/backup-export',
     '/account-sync',
+    // Delete data & reset. Routed through the policy like every other shell
+    // destination, so omitting it here made the screen unreachable.
+    '/reset',
     '/search',
+    // The Widgets destination. Every route checked by `_route` must be listed
+    // here or it is rejected as untrusted before its screen ever builds.
+    '/widgets',
     '/settings',
     '/settings/general',
     '/settings/appearance',

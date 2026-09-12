@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/core/domain/result.dart';
 import 'package:forge/core/ui/forge_empty_state.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/areas/application/life_area_query_service.dart';
@@ -279,9 +280,7 @@ class _LifeAreaManagementScreenState
     if (message == null) {
       return;
     }
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showForgeMessage(context, message);
     ref.read(areaActionsProvider.notifier).dismiss();
   }
 

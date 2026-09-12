@@ -1,5 +1,9 @@
 import 'package:forge/core/application/unit_of_work.dart';
 import 'package:forge/core/domain/id.dart';
+import 'package:forge/features/fitness/domain/body_measurement.dart';
+import 'package:forge/features/fitness/domain/water_event.dart';
+import 'package:forge/features/fitness/domain/workout_session.dart';
+import 'package:forge/features/fitness/domain/workout_template.dart';
 import 'package:forge/features/fitness/infrastructure/fitness_replication_payload.dart';
 import 'package:forge/features/fitness/infrastructure/fitness_write_repository.dart';
 import 'package:forge/features/sync/application/remote_applier.dart';
@@ -55,10 +59,26 @@ final class WorkoutTemplateApplier implements RemoteApplier {
       );
       return;
     }
-    await _repo(tx).upsertTemplate(
-      FitnessReplicationPayload.templateFrom(change.payload),
-      profileId: profileId.value,
+    final WorkoutTemplate template = FitnessReplicationPayload.templateFrom(
+      change.payload,
     );
+    // `workout_templates` carries a composite FK onto `life_areas
+    // (profile_id, id)`. SQLite's OR IGNORE does not cover foreign keys, so a
+    // template that outran its area raised a bare SqliteException and rolled the
+    // whole page back — which aborts a first-device staged merge permanently,
+    // because the same row is replayed on every retry. Deferring lets the registry
+    // retry once a sibling installs the area, as the focus, notes, tasks, learning
+    // and planner appliers now all do.
+    if (!await _repo(
+      tx,
+    ).lifeAreaExists(profileId.value, template.lifeAreaId.value)) {
+      throw DeferredParentException(
+        entityType: entityType,
+        entityId: change.entityId,
+        parentDescription: 'life_area',
+      );
+    }
+    await _repo(tx).upsertTemplate(template, profileId: profileId.value);
   }
 }
 
@@ -106,10 +126,24 @@ final class WorkoutSessionApplier implements RemoteApplier {
       );
       return;
     }
-    await _repo(tx).upsertSession(
-      FitnessReplicationPayload.sessionFrom(change.payload),
-      profileId: profileId.value,
+    final WorkoutSession entity = FitnessReplicationPayload.sessionFrom(
+      change.payload,
     );
+    // Composite FK onto `life_areas (profile_id, id)`. SQLite's OR IGNORE does not
+    // cover foreign keys, so a row that outran its area raised a bare
+    // SqliteException and rolled the whole page back, which aborts a first-device
+    // staged merge permanently. Defer instead, as every other area-owning applier
+    // now does.
+    if (!await _repo(
+      tx,
+    ).lifeAreaExists(profileId.value, entity.lifeAreaId.value)) {
+      throw DeferredParentException(
+        entityType: entityType,
+        entityId: change.entityId,
+        parentDescription: 'life_area',
+      );
+    }
+    await _repo(tx).upsertSession(entity, profileId: profileId.value);
   }
 }
 
@@ -180,10 +214,24 @@ final class BodyMeasurementApplier implements RemoteApplier {
       );
       return;
     }
-    await _repo(tx).upsertMeasurement(
-      FitnessReplicationPayload.measurementFrom(change.payload),
-      profileId: profileId.value,
+    final BodyMeasurement entity = FitnessReplicationPayload.measurementFrom(
+      change.payload,
     );
+    // Composite FK onto `life_areas (profile_id, id)`. SQLite's OR IGNORE does not
+    // cover foreign keys, so a row that outran its area raised a bare
+    // SqliteException and rolled the whole page back, which aborts a first-device
+    // staged merge permanently. Defer instead, as every other area-owning applier
+    // now does.
+    if (!await _repo(
+      tx,
+    ).lifeAreaExists(profileId.value, entity.lifeAreaId.value)) {
+      throw DeferredParentException(
+        entityType: entityType,
+        entityId: change.entityId,
+        parentDescription: 'life_area',
+      );
+    }
+    await _repo(tx).upsertMeasurement(entity, profileId: profileId.value);
   }
 }
 
@@ -209,10 +257,24 @@ final class WaterEventApplier implements RemoteApplier {
       );
       return;
     }
-    await _repo(tx).upsertWaterEvent(
-      FitnessReplicationPayload.waterEventFrom(change.payload),
-      profileId: profileId.value,
+    final WaterEvent entity = FitnessReplicationPayload.waterEventFrom(
+      change.payload,
     );
+    // Composite FK onto `life_areas (profile_id, id)`. SQLite's OR IGNORE does not
+    // cover foreign keys, so a row that outran its area raised a bare
+    // SqliteException and rolled the whole page back, which aborts a first-device
+    // staged merge permanently. Defer instead, as every other area-owning applier
+    // now does.
+    if (!await _repo(
+      tx,
+    ).lifeAreaExists(profileId.value, entity.lifeAreaId.value)) {
+      throw DeferredParentException(
+        entityType: entityType,
+        entityId: change.entityId,
+        parentDescription: 'life_area',
+      );
+    }
+    await _repo(tx).upsertWaterEvent(entity, profileId: profileId.value);
   }
 }
 

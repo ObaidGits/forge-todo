@@ -85,8 +85,8 @@ abstract final class HabitMapper {
       frequency: rule.frequency.wire,
       scheduleKind: rule.scheduleKind.wire,
       interval: Value<int>(rule.interval),
-      weekdays: Value<String?>(_encodeInts(rule.weekdays)),
-      monthDays: Value<String?>(_encodeInts(rule.monthDays)),
+      weekdays: Value<String?>(encodeDayNumbers(rule.weekdays)),
+      monthDays: Value<String?>(encodeDayNumbers(rule.monthDays)),
       weekStart: Value<int>(rule.weekStart),
       timezoneId: rule.timezoneId,
       startDate: rule.start.iso,
@@ -129,7 +129,14 @@ abstract final class HabitMapper {
     return csv.split(',').map(int.parse).toSet();
   }
 
-  static String? _encodeInts(Set<int> values) {
+  /// The stored form of a weekday/month-day set: sorted, comma separated, null
+  /// when empty.
+  ///
+  /// Public because the replication producer must encode `weekdays`/`month_days`
+  /// byte-for-byte the way this mapper stores them; a second encoder that sorted
+  /// differently would make two devices disagree on a row they both consider
+  /// identical.
+  static String? encodeDayNumbers(Set<int> values) {
     if (values.isEmpty) {
       return null;
     }

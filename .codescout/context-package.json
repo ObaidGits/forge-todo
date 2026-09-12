@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.0.0",
+  "task": "Audit reported UX issues: task options and recurrence, widgets, notes editor/linking, exposed IDs, completed-task strike styling, insights comprehension, Forge reorder behavior. Identify frontend and backend surfaces.",
+  "detectedStack": [],
+  "selectedFiles": [
+    {
+      "path": "tool/release/evidence_registry.py",
+      "tags": [
+        "build",
+        "evidence",
+        "gate",
+        "generate",
+        "main",
+        "py",
+        "python",
+        "registry",
+        "release",
+        "summary",
+        "tool",
+        "validate"
+      ],
+      "importance": 117,
+      "role": "seed",
+      "hopDistance": 0,
+      "matchScore": 234
+    }
+  ],
+  "warnings": [
+    "tool/release/evidence_registry.py has fan-in > 10 (28 dependents)"
+  ],
+  "tokenBudget": {
+    "pointEstimate": 3642,
+    "range": {
+      "low": 2914,
+      "high": 4370
+    },
+    "reductionPercent": 99
+  }
+}

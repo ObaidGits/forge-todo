@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forge/app/infrastructure/database/command/command_write.dart';
+import 'package:forge/core/domain/result.dart';
 import 'package:forge/core/ui/components/state_view.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/focus/application/focus_session_read_contract.dart';
@@ -13,9 +18,17 @@ import 'package:forge/l10n/generated/app_localizations.dart';
 /// work time, optional planned length and linked entity, and the projected
 /// work/pause intervals — from the local generation, so the detail is available
 /// offline (R-GEN-001). Status is conveyed by both an icon and a text label,
-/// never colour alone (NFR-A11Y-003). Elapsed time is the durable accumulated
-/// anchor; this surface never ticks a live segment (R-FOCUS-002) and offers no
-/// corrections (it is read-only detail).
+/// never colour alone (NFR-A11Y-003). It offers no duration corrections.
+///
+/// Elapsed time is **derived** from the session's durable anchors
+/// ([FocusSessionDetail.elapsedSecAt]) and advances once per second while the
+/// session is running (R-FOCUS-002). It previously rendered
+/// `accumulatedDurationSec` alone, which stays zero until the first pause — so
+/// this screen, the one Today navigates to, showed "Running" beside a frozen
+/// `00:00`. Nothing here is persisted: the durable anchors are untouched.
+///
+/// A session that is still open can also be stopped from here, so opening the
+/// detail is not a dead end.
 final class FocusSessionScreen extends ConsumerWidget {
   const FocusSessionScreen({required this.sessionId, super.key});
 
@@ -73,17 +86,26 @@ final class _InertStateIntents implements StateViewIntents {
   void secondaryActionInvoked() {}
 }
 
-final class _Detail extends StatelessWidget {
+final class _Detail extends ConsumerWidget {
   const _Detail({required this.detail});
 
   final FocusSessionDetail detail;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = context.l10n;
     final ThemeData theme = Theme.of(context);
     final String statusLabel = _statusLabel(l10n, detail.statusWire);
-    final String elapsed = _formatDuration(detail.accumulatedDurationSec);
+    // A running session advances once per second from its durable wall anchor;
+    // any other status is a settled value that needs no ticker (R-FOCUS-002).
+    if (detail.isRunning) {
+      ref.watch<AsyncValue<int>>(focusTickerProvider);
+    }
+    final String elapsed = _formatDuration(
+      detail.elapsedSecAt(
+        ref.read(focusClockProvider).utcNow().microsecondsSinceEpoch,
+      ),
+    );
     final String? link = _linkLabel(l10n, detail.linkLabel);
 
     return FocusTraversalGroup(
@@ -167,6 +189,27 @@ final class _Detail extends StatelessWidget {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
+                // An open session can be stopped from the surface Today links
+                // to. Without this, a user who opened the detail had no way back
+                // out of a running timer except finding the Focus route.
+                if (detail.isRunning || detail.isPaused) ...<Widget>[
+                  const SizedBox(height: ForgeSpacing.md),
+                  Semantics(
+                    button: true,
+                    label: l10n.focusEnd,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey<String>('focus-session-end'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(
+                          ForgeSizes.minimumInteractiveDimension,
+                        ),
+                      ),
+                      onPressed: () => _endSession(context, ref),
+                      icon: const Icon(Icons.stop),
+                      label: Text(l10n.focusEnd),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: ForgeSpacing.lg),
                 Semantics(
                   header: true,
@@ -195,6 +238,25 @@ final class _Detail extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Ends the open session and refreshes this detail so the surface immediately
+  /// reflects the new terminal state (R-HOME-005).
+  void _endSession(BuildContext context, WidgetRef ref) {
+    unawaited(() async {
+      final Result<CommittedCommandResult> result = await ref
+          .read(focusControllerProvider.notifier)
+          .end();
+      if (!context.mounted) {
+        return;
+      }
+      if (result is Failed<CommittedCommandResult>) {
+        showForgeFailure(context, result.failure);
+        return;
+      }
+      ref.invalidate(focusSessionDetailProvider(detail.sessionId));
+      showForgeMessage(context, context.l10n.focusEnded);
+    }());
   }
 
   String _modeLabel(AppLocalizations l10n, FocusSessionDetail detail) {

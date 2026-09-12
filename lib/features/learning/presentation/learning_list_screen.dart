@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/ui/components/state_view.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/learning/domain/learning_resource_type.dart';
@@ -73,9 +74,12 @@ class _LearningListScreenState extends ConsumerState<LearningListScreen> {
       LearningFeedback next,
     ) {
       if (next is LearningFeedbackError) {
-        final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-        messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(SnackBar(content: Text(l10n.errorUnexpected)));
+        // Blocking: a failure must not auto-dismiss while being read.
+        showForgeMessage(
+          context,
+          l10n.errorUnexpected,
+          tier: ForgeMessageTier.blocking,
+        );
         ref.read(learningActionsProvider.notifier).dismiss();
       }
     });

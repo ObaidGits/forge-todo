@@ -34,6 +34,7 @@ final class RecoveryCenterScreen extends StatelessWidget {
   const RecoveryCenterScreen({
     required this.points,
     required this.onRestore,
+    this.onOpenFile,
     this.status = RecoveryCenterStatus.idle,
     this.busyPointId,
     super.key,
@@ -44,6 +45,12 @@ final class RecoveryCenterScreen extends StatelessWidget {
 
   /// Invoked when the user chooses to restore a point.
   final void Function(RecoveryPoint point) onRestore;
+
+  /// Restores from an archive the user picks from outside the app's own storage.
+  ///
+  /// Null when the platform has no document chooser, in which case the action is
+  /// not offered. The empty state used to promise this and had nothing behind it.
+  final VoidCallback? onOpenFile;
 
   final RecoveryCenterStatus status;
 
@@ -99,6 +106,23 @@ final class RecoveryCenterScreen extends StatelessWidget {
                           busy: busy && busyPointId == point.id,
                           onRestore: () => onRestore(point),
                         ),
+                      // The archive that matters after a reinstall is the one the user
+                      // kept elsewhere: app storage is deleted with the package, so the
+                      // scanned list is empty on a fresh install. This is the path to it.
+                      if (onOpenFile != null) ...<Widget>[
+                        const SizedBox(height: ForgeSpacing.sm),
+                        OutlinedButton.icon(
+                          key: const ValueKey<String>('recovery-open-file'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(
+                              ForgeSizes.minimumInteractiveDimension,
+                            ),
+                          ),
+                          onPressed: busy ? null : onOpenFile,
+                          icon: const Icon(Icons.folder_open_outlined),
+                          label: Text(l10n.recoveryCenterOpenFile),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -221,7 +245,6 @@ final class _RecoveryPointTile extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final String sourceLabel = switch (point.source) {
       RecoverySource.userBackup => l10n.recoveryCenterSourceUserBackup,
-      RecoverySource.safetyBackup => l10n.recoveryCenterSourceSafetyBackup,
     };
     return Card(
       margin: const EdgeInsets.only(bottom: ForgeSpacing.sm),
@@ -236,9 +259,7 @@ final class _RecoveryPointTile extends StatelessWidget {
               children: <Widget>[
                 ExcludeSemantics(
                   child: Icon(
-                    point.source == RecoverySource.safetyBackup
-                        ? Icons.shield_outlined
-                        : Icons.save_outlined,
+                    Icons.save_outlined,
                     size: 18,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

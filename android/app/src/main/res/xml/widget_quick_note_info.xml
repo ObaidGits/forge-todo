@@ -1,10 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Quick Note: small (capture only, no content). -->
+<!--
+  Quick Note: 3x2.
+
+  Was 2x1 / 40dp, from when the surface rendered nothing but its own title. It now
+  carries a capture bar of three 48dp buttons plus recent note titles, and a 40dp
+  widget cannot show a 48dp button - the launcher clipped it, so the buttons were
+  either invisible or unhittable.
+
+  updatePeriodMillis stays 0: this surface has no clock, and the app republishes
+  after every committed change, so a polled refresh would only cost battery.
+-->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="110dp"
-    android:minHeight="40dp"
-    android:targetCellWidth="2"
-    android:targetCellHeight="1"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="3"
+    android:targetCellHeight="2"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_forge"
     android:previewLayout="@layout/widget_forge"

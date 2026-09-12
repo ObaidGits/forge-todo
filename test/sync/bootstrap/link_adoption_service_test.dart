@@ -45,11 +45,14 @@ RemoteProfileSnapshot _remoteProfile({int epoch = 7, int watermark = 100}) =>
     );
 
 final class _Fixture {
-  _Fixture({RemoteProfileSnapshot? remoteProfile, LocalInventory? inventory})
-    : gateway = FakeRemoteBootstrapGateway(remoteProfile: remoteProfile),
-      linkStore = InMemorySyncProfileLinkStore(),
-      auth = FakeAuthSessionController(),
-      deleter = FakeRemoteProfileDeleter() {
+  _Fixture({
+    RemoteProfileSnapshot? remoteProfile,
+    LocalInventory? inventory,
+    InMemorySyncProfileLinkStore? durableLinkStore,
+  }) : gateway = FakeRemoteBootstrapGateway(remoteProfile: remoteProfile),
+       linkStore = durableLinkStore ?? InMemorySyncProfileLinkStore(),
+       auth = FakeAuthSessionController(),
+       deleter = FakeRemoteProfileDeleter() {
     final SyncBootstrapCoordinator coordinator = SyncBootstrapCoordinator(
       gate: CommandQuiescenceGate(),
       inventory: FakeLocalGenerationInventory(
@@ -192,6 +195,69 @@ void main() {
         expect(link!.localProfileId.value, 'profile-b');
         expect(link.remoteProfileId.value, 'profile-a');
         expect(fx.auth.linked, isTrue);
+      },
+    );
+
+    testWithEvidence(
+      _evidence(
+        'MERGE-FINAL-SAVE-FAULT-CANCELS-BEFORE-ACTIVATION',
+        requirements: <String>['R-SYNC-001', 'R-SYNC-008'],
+      ),
+      'a final durable-link save fault discards staging before activation',
+      () async {
+        final InMemorySyncProfileLinkStore linkStore =
+            InMemorySyncProfileLinkStore(failSaveAt: 2);
+        await linkStore.save(
+          SyncProfileLink(
+            localProfileId: ProfileId('profile-b'),
+            backend: _backend,
+            ownerUserId: _owner,
+            remoteProfileId: RemoteProfileId('profile-a'),
+            state: SyncLinkState.linkPreview,
+            accountFingerprint: _owner.value,
+          ),
+        );
+        final FakeRemoteBootstrapGateway gateway = FakeRemoteBootstrapGateway(
+          remoteProfile: _remoteProfile(),
+        );
+        final FakeStagedGenerationBuilder staged =
+            FakeStagedGenerationBuilder();
+        final FakeAuthSessionController auth = FakeAuthSessionController();
+        final LinkAdoptionService service = LinkAdoptionService(
+          coordinator: SyncBootstrapCoordinator(
+            gate: CommandQuiescenceGate(),
+            inventory: FakeLocalGenerationInventory(
+              LocalInventory(commitSeq: 1),
+            ),
+            stagedBuilder: staged,
+            rebaser: const JournalReplayRebaser(),
+            gateway: gateway,
+            verifier: FakeManifestVerifier(),
+          ),
+          gateway: gateway,
+          linkStore: linkStore,
+          localDigest: FakeLocalManifestDigestSource(_digest(3, 'local')),
+          auth: auth,
+        );
+        final StagedMergeHandle handle = await service.stageMerge(
+          owner: _owner,
+          localProfile: ProfileId('profile-b'),
+          backend: _backend,
+        );
+
+        await expectLater(
+          handle.confirm(),
+          throwsA(isA<SyncProfileLinkSaveException>()),
+        );
+
+        expect(staged.last.activated, isFalse);
+        expect(staged.last.discarded, isTrue);
+        expect(auth.linked, isFalse);
+        expect(linkStore.saveCalls, 2);
+        expect(
+          (await linkStore.read(ProfileId('profile-b')))?.state,
+          SyncLinkState.linkPreview,
+        );
       },
     );
 
@@ -352,6 +418,42 @@ void main() {
         expect(outcome, RemoteDeleteOutcome.reauthenticationRequired);
         expect(fx.auth.remoteDeleteReauthRequested, isTrue);
         expect(fx.deleter.deleted, isEmpty);
+      },
+    );
+
+    testWithEvidence(
+      _evidence(
+        'REMOTE-DELETE-SAVE-FAULT-PRECEDES-REMOTE-MUTATION',
+        requirements: <String>['R-SYNC-001', 'R-SYNC-008'],
+      ),
+      'a durable unlink save fault prevents remote deletion',
+      () async {
+        final InMemorySyncProfileLinkStore linkStore =
+            InMemorySyncProfileLinkStore(failSaveAt: 2);
+        final _Fixture fx = _Fixture(durableLinkStore: linkStore);
+        fx.auth.recentReauth = true;
+        fx.auth.bindLinked(true);
+        await fx.linkStore.save(
+          SyncProfileLink(
+            localProfileId: ProfileId('profile-b'),
+            backend: _backend,
+            ownerUserId: _owner,
+            remoteProfileId: RemoteProfileId('profile-a'),
+            state: SyncLinkState.linked,
+          ),
+        );
+
+        await expectLater(
+          fx.service.requestRemoteDelete(localProfile: ProfileId('profile-b')),
+          throwsA(isA<StateError>()),
+        );
+
+        expect(fx.deleter.deleted, isEmpty);
+        expect(fx.auth.linked, isFalse);
+        expect(
+          (await fx.linkStore.read(ProfileId('profile-b')))?.state,
+          SyncLinkState.linked,
+        );
       },
     );
 

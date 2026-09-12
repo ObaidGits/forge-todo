@@ -169,6 +169,10 @@ class _NoopRecurrenceIntents implements RecurrenceEditorIntents {
   @override
   void endModeChanged(RecurrenceEndMode mode) {}
   @override
+  void endDateChanged(String isoDate) {}
+  @override
+  void endCountChanged(int count) {}
+  @override
   void editScopeChosen(RecurrenceEditScope scope) {}
   @override
   void commitRequested() {}

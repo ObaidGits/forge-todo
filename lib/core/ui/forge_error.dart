@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:forge/core/domain/result.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
+import 'package:forge/l10n/generated/app_localizations.dart';
 
 final class ForgeErrorView extends StatelessWidget {
   const ForgeErrorView({
@@ -132,15 +133,36 @@ final class ForgeInlineError extends StatelessWidget {
   }
 }
 
+/// The user-facing message for [failure].
+///
+/// Resolution is **code first, kind second**. Dispatching on the kind alone made
+/// three unrelated, purely *local* guards all read "This item has conflicting
+/// changes that need review" — a sentence describing a sync conflict that had not
+/// happened, pointing at a review screen that does not exist:
+///
+///  * `focus.session_already_open` — the one-open-session rule (R-FOCUS-003)
+///  * `command.receipt_hash_mismatch` — the same command id replayed with
+///    different arguments (R-GEN-005 idempotency)
+///  * `purge.blocked` — a hard purge still referenced by other rows
+///
+/// Each now says what actually happened and what to do about it. Anything without
+/// a specific message falls back to its kind, so an unmapped code is still
+/// reported rather than swallowed.
 String localizedFailureMessage(BuildContext context, Failure failure) {
-  return switch (failure.kind) {
-    FailureKind.validation => context.l10n.errorValidation,
-    FailureKind.permission => context.l10n.errorPermission,
-    FailureKind.storage => context.l10n.errorStorage,
-    FailureKind.network => context.l10n.errorNetwork,
-    FailureKind.conflict => context.l10n.errorConflict,
-    FailureKind.unavailableCapability => context.l10n.errorCapability,
-    FailureKind.maintenanceLocked => context.l10n.errorMaintenance,
-    FailureKind.unexpected => context.l10n.errorUnexpected,
+  final AppLocalizations l10n = context.l10n;
+  return switch (failure.code) {
+    'focus.session_already_open' => l10n.focusAlreadyRunning,
+    'command.receipt_hash_mismatch' => l10n.errorCommandReplayMismatch,
+    'purge.blocked' => l10n.errorPurgeBlocked,
+    _ => switch (failure.kind) {
+      FailureKind.validation => l10n.errorValidation,
+      FailureKind.permission => l10n.errorPermission,
+      FailureKind.storage => l10n.errorStorage,
+      FailureKind.network => l10n.errorNetwork,
+      FailureKind.conflict => l10n.errorConflict,
+      FailureKind.unavailableCapability => l10n.errorCapability,
+      FailureKind.maintenanceLocked => l10n.errorMaintenance,
+      FailureKind.unexpected => l10n.errorUnexpected,
+    },
   };
 }

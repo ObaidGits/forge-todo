@@ -6,13 +6,17 @@ import 'package:forge/app/navigation/forge_scaffold.dart';
 import 'package:forge/app/routing/canonical_route.dart';
 import 'package:forge/app/routing/saved_filter_task_list_screen.dart';
 import 'package:forge/app/routing/uri_policy.dart';
+import 'package:forge/app/widgets/widgets_screen.dart';
 import 'package:forge/core/ui/forge_error.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/core/ui/reachability_slots.dart';
 import 'package:forge/features/areas/presentation/life_area_management_screen.dart';
+import 'package:forge/features/backup/presentation/backup_export_page.dart';
 import 'package:forge/features/backup/presentation/recovery_center_page.dart';
+import 'package:forge/features/backup/presentation/reset_page.dart';
 import 'package:forge/features/fitness/presentation/fitness_screen.dart';
+import 'package:forge/features/fitness/presentation/fitness_template_screen.dart';
 import 'package:forge/features/fitness/presentation/fitness_workout_screen.dart';
 import 'package:forge/features/focus/presentation/focus_screen.dart';
 import 'package:forge/features/focus/presentation/focus_session_screen.dart';
@@ -23,7 +27,7 @@ import 'package:forge/features/habits/presentation/habit_detail_screen.dart';
 import 'package:forge/features/habits/presentation/habit_list_screen.dart';
 import 'package:forge/features/home/presentation/today_screen.dart';
 import 'package:forge/features/insights/presentation/dashboard_screen.dart';
-import 'package:forge/features/insights/presentation/insights_screen.dart';
+import 'package:forge/features/insights/presentation/insights_recap_screen.dart';
 import 'package:forge/features/learning/presentation/learning_item_screen.dart';
 import 'package:forge/features/learning/presentation/learning_list_screen.dart';
 import 'package:forge/features/learning/presentation/learning_resource_screen.dart';
@@ -48,11 +52,23 @@ import 'package:forge/features/sync/presentation/account_sync_settings_tile.dart
 import 'package:forge/features/tasks/application/task_views.dart';
 import 'package:forge/features/tasks/presentation/task_detail_screen.dart';
 import 'package:forge/features/tasks/presentation/task_list_screen.dart';
+import 'package:forge/features/widgets/application/widget_link_dispatcher.dart';
 import 'package:go_router/go_router.dart';
+
+/// Resolves an inbound widget deep link to an in-app route, or null when the
+/// link cannot be used. Implementations may also start the link's command.
+typedef WidgetLinkRoute = String? Function(Uri uri);
 
 GoRouter createForgeRouter({
   String initialLocation = '/today',
   UriPolicy? uriPolicy,
+
+  /// Resolves an inbound widget deep link to the route it should open, and
+  /// starts any command it carries. Returns null when the link is unusable.
+  ///
+  /// Injected rather than read from a provider so the router stays constructible
+  /// in tests without a widget host.
+  WidgetLinkRoute? onWidgetLink,
   VoidCallback? onQuickCapture,
   VoidCallback? onRequestQuit,
   bool? showMenuBar,
@@ -68,13 +84,63 @@ GoRouter createForgeRouter({
     // the router. Setting overridePlatformDefaultLocation ensures the router
     // always starts at [initialLocation] regardless of how the OS launched the
     // app, while the app_links stream delivers the callback to the auth layer.
+    //
+    // This flag covers the **cold** start only. When the app is already running —
+    // which is the normal Google sign-in case, because Forge itself launched the
+    // browser — Android redelivers the callback as a new intent and Flutter pushes
+    // it through `didPushRouteInformation`. go_router then tries to match
+    // `forge://auth/callback` as a route, fails, and shows the invalid-link page
+    // over a sign-in that was actually succeeding. [onException] below is what
+    // closes that warm-start path.
     overridePlatformDefaultLocation: true,
+    // An unmatched location is either an OAuth callback that must return to the
+    // account surface, or a genuinely bad link that must be reported.
+    onException: (BuildContext context, GoRouterState state, GoRouter router) {
+      if (isForgeAuthCallbackLocation(state.uri)) {
+        // Returning without resolving the exception leaves go_router on its
+        // generated error page. Navigate explicitly while app_links completes
+        // the PKCE exchange independently (R-SYNC-001, R-SEC-005; tasks 2.3,
+        // 9.4). This URI is transport, never navigation.
+        router.go('/account-sync');
+        return;
+      }
+      // A widget tap arrives as `forge://widget/open?surface=…` (or the signed
+      // `/intent` form). go_router cannot match either as a route, so before
+      // this existed EVERY widget tap fell through to the invalid-link page.
+      // A widget-shaped link now always opens the app: a good one lands on its
+      // surface, an unusable one lands on Today rather than on an error the
+      // user cannot act on.
+      if (WidgetLinkDispatcher.isWidgetLink(state.uri)) {
+        router.go(onWidgetLink?.call(state.uri) ?? '/today');
+        return;
+      }
+      router.go(forgeInvalidLinkRoute);
+    },
     restorationScopeId: 'forgeRouter',
     routes: <RouteBase>[
       // The retained first-run/onboarding flow is a global, single focused step
       // flow — never multi-pane (design feature-composition matrix) — so it sits
       // outside the navigation ShellRoute rather than inside a shell tab
       // (`UXR-SCR-010`).
+      // The rejected-inbound-link surface. A real route rather than only the
+      // error builder, so [onException] can send a bad link here while ignoring
+      // an OAuth callback.
+      GoRoute(
+        path: forgeInvalidLinkRoute,
+        name: 'invalid-link',
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            MaterialPage<void>(
+              key: state.pageKey,
+              restorationId: 'route-invalid-link',
+              child: Scaffold(
+                body: ForgeErrorView(
+                  title: context.l10n.invalidLinkTitle,
+                  message: context.l10n.invalidLinkMessage,
+                  onReturnToday: () => context.go('/today'),
+                ),
+              ),
+            ),
+      ),
       GoRoute(
         path: '/onboarding',
         name: 'onboarding',
@@ -305,6 +371,17 @@ GoRouter createForgeRouter({
           // WorkoutSearchProjector / CanonicalEntityType.workout), so this
           // route renders that session's read-only detail: its exercises and
           // sets shown exactly as recorded, non-medical (R-FIT-004, R-FIT-005).
+          // A workout PLAN (template). Declared before the workout route so
+          // `/fitness/template/<id>` is not swallowed by `:workoutId`.
+          _route(
+            '/fitness/template/:templateId',
+            'fitnessTemplate',
+            policy,
+            content: (BuildContext context, GoRouterState state) =>
+                FitnessTemplateScreen(
+                  templateId: state.pathParameters['templateId'] ?? '',
+                ),
+          ),
           _route(
             '/fitness/:workoutId',
             'workout',
@@ -327,7 +404,7 @@ GoRouter createForgeRouter({
             'insights',
             policy,
             content: (BuildContext context, GoRouterState state) =>
-                const InsightsScreen(),
+                const InsightsRecapScreen(),
           ),
           // The Dashboard has no navigation-rail tab; it is reached from the
           // Settings hub and Today like Insights, so it highlights the Settings
@@ -351,6 +428,39 @@ GoRouter createForgeRouter({
             policy,
             content: (BuildContext context, GoRouterState state) =>
                 const RecoveryCenterPage(),
+          ),
+          // Backup export (R-BACKUP-001), the other half of the Recovery
+          // Center: it creates the archives that surface restores. Reached from
+          // the Settings hub, so it highlights the Settings destination. Export
+          // only reads the live store, so this route is non-destructive.
+          _route(
+            '/backup-export',
+            'backupExport',
+            policy,
+            content: (BuildContext context, GoRouterState state) =>
+                const BackupExportPage(),
+          ),
+          // Widgets (R-WIDGET-001..005). Its own destination rather than a
+          // paragraph inside Settings: widgets are the only surface a user reads
+          // without opening the app, and the previews here are the only way to
+          // tell a working widget from a broken one.
+          _route(
+            '/widgets',
+            'widgets',
+            policy,
+            content: (BuildContext context, GoRouterState state) =>
+                const WidgetsScreen(),
+          ),
+          // Delete data & reset (R-BACKUP-004). Deliberately a separate surface
+          // from backup export: every action here is irreversible, and mixing
+          // them with the create/restore flow invites a mis-tap on the one
+          // control that cannot be undone.
+          _route(
+            '/reset',
+            'reset',
+            policy,
+            content: (BuildContext context, GoRouterState state) =>
+                const ResetPage(),
           ),
           // Optional cloud sync (R-SYNC-001/005/007). Reached from the Settings
           // hub only when a backend is configured; otherwise the screen shows
@@ -397,14 +507,35 @@ GoRouter createForgeRouter({
         ],
       ),
     ],
-    errorBuilder: (BuildContext context, GoRouterState state) => Scaffold(
-      body: ForgeErrorView(
-        title: context.l10n.invalidLinkTitle,
-        message: context.l10n.invalidLinkMessage,
-        onReturnToday: () => context.go('/today'),
-      ),
-    ),
+    // No `errorBuilder`: go_router permits exactly one of `onException`,
+    // `errorBuilder`, or `errorPageBuilder`. `onException` is the one that can
+    // tell an OAuth callback apart from a bad link, and it renders the same
+    // invalid-link surface by navigating to [forgeInvalidLinkRoute].
   );
+}
+
+/// The route that reports a rejected inbound link.
+///
+/// [onException] navigates here instead of letting go_router fall through to
+/// [errorBuilder], so an OAuth callback and a genuinely bad link can be told
+/// apart — the callback must be ignored, this must be shown.
+const String forgeInvalidLinkRoute = '/invalid-link';
+
+/// Whether [uri] is Forge's OAuth callback rather than a navigable route.
+///
+/// Matched on scheme + host only, deliberately: the router's job here is to
+/// recognise "this is the auth transport, not navigation" and step aside. The
+/// strict checks that decide whether the callback is *acceptable* — exact path,
+/// no port, no fragment, a `code` or `error` parameter — belong to
+/// `AppLinksOAuthCallbackSource.accepts`, which is the security boundary. A
+/// malformed callback is dropped there rather than being routed here as a link.
+bool isForgeAuthCallbackLocation(Uri uri) {
+  if (uri.scheme == 'forge' && uri.host == 'auth') {
+    return true;
+  }
+  // A warm-start intent can arrive with the scheme and host already consumed,
+  // leaving only the path (`/callback`) as the pushed location.
+  return uri.scheme.isEmpty && uri.host.isEmpty && uri.path == '/callback';
 }
 
 /// Builds the reminders reachability slot a detail screen renders with its

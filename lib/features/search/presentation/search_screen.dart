@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/routing/canonical_route.dart';
 import 'package:forge/core/ui/components/section.dart';
 import 'package:forge/core/ui/components/state_view.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/search/application/search_filter_engine.dart';
@@ -302,13 +303,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     if (!context.mounted) {
       return;
     }
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(ok ? l10n.searchFilterSaved : l10n.searchFilterExists),
-        ),
-      );
+    // A name clash is something the user must act on, so it does not
+    // auto-dismiss; a successful save is a plain confirmation.
+    showForgeMessage(
+      context,
+      ok ? l10n.searchFilterSaved : l10n.searchFilterExists,
+      tier: ok ? ForgeMessageTier.transient : ForgeMessageTier.blocking,
+    );
   }
 }
 

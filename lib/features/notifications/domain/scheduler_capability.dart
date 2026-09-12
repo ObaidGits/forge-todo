@@ -34,7 +34,16 @@ final class SchedulerCapability {
     this.pendingQuota,
     this.evidenceId,
     this.inAppOnly = false,
+    this.requiresAppRunning = false,
   });
+
+  /// Whether delivery depends on Forge still running.
+  ///
+  /// True on a desktop host where the reminder is held by an in-process timer
+  /// because the platform exposes no OS scheduler: closing the app means missing
+  /// the reminder. Surfaced so the reminder screen can say so plainly instead of
+  /// implying parity with an OS-scheduled alarm the user cannot lose.
+  final bool requiresAppRunning;
 
   /// A fully-capable scheduler with granted permission, used as a test/default
   /// baseline.

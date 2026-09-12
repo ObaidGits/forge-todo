@@ -49,10 +49,12 @@ final class SyncScheduler {
     required JitterEntropy entropy,
     Duration debounceWindow = kDefaultDebounceWindow,
     SyncEnvironment environment = SyncEnvironment.unknown,
+    bool batteryConstrained = false,
   }) : _clock = clock,
        _backoff = backoff,
        _entropy = entropy,
        _environment = environment,
+       _batteryConstrained = batteryConstrained,
        _debounceWindow = _requirePositive(debounceWindow);
 
   static Duration _requirePositive(Duration debounceWindow) {
@@ -72,6 +74,7 @@ final class SyncScheduler {
   final Duration _debounceWindow;
 
   SyncEnvironment _environment;
+  bool _batteryConstrained;
 
   /// The earliest monotonic instant (microseconds since boot) at which the
   /// currently scheduled work wants to run, or null when nothing is scheduled.
@@ -81,8 +84,9 @@ final class SyncScheduler {
   SyncWorkKind _kind = SyncWorkKind.none;
 
   /// Whether the pending schedule may be deferred under a restricted
-  /// environment. Any non-deferrable trigger (manual, reconcile, recovery)
-  /// latches this to false until the next attempt runs.
+  /// environment. Any non-deferrable trigger (manual, foreground reconcile,
+  /// committed local work, or realtime pull) latches this to false until the
+  /// next attempt runs.
   bool _deferrable = true;
 
   /// Consecutive failure count driving the full-jitter backoff.
@@ -99,6 +103,9 @@ final class SyncScheduler {
 
   /// The current environment snapshot.
   SyncEnvironment get environment => _environment;
+
+  /// Whether low-power capability currently defers opportunistic work.
+  bool get batteryConstrained => _batteryConstrained;
 
   /// The number of consecutive failures currently held (0 when healthy).
   int get consecutiveFailures => _consecutiveFailures;
@@ -129,6 +136,13 @@ final class SyncScheduler {
     }
   }
 
+  /// Updates low-power policy. This is only a deferral gate for work already
+  /// classified as background/opportunistic; required foreground/manual work
+  /// remains runnable and queued work is never discarded.
+  void updateBatteryConstraint(bool constrained) {
+    _batteryConstrained = constrained;
+  }
+
   // --- Triggers ------------------------------------------------------------
 
   /// Records a sync request from [source] and (re)schedules work accordingly.
@@ -139,11 +153,10 @@ final class SyncScheduler {
 
     final SyncWorkKind requested = _workFor(source);
     _kind = mergeWorkKind(_kind, requested);
-    if (!source.isDeferrableUnderDataSaver &&
-        !source.isRealtimeHint &&
-        !source.isDebounced) {
-      // Manual, foreground reconcile, and recovery triggers must not be held
-      // back by the data-saver policy.
+    if (!source.isDeferrableUnderDataSaver) {
+      // Only background/opportunistic triggers may be delayed by data-saver or
+      // low-power policy. Foreground reconciliation, committed local work,
+      // realtime pull hints, and manual recovery remain required work.
       _deferrable = false;
     }
 
@@ -188,9 +201,10 @@ final class SyncScheduler {
     if (!_environment.isOnline) {
       return SyncWorkKind.none;
     }
-    if (_deferrable && !_environment.allowsBackgroundSync) {
-      // Respect data-saver: hold deferrable background/opportunistic work until
-      // the environment is unrestricted or a non-deferrable trigger arrives.
+    if (_deferrable &&
+        (!_environment.allowsBackgroundSync || _batteryConstrained)) {
+      // Hold only background/opportunistic work under data-saver or low-power
+      // policy. A later required trigger latches the merged work runnable.
       return SyncWorkKind.none;
     }
 

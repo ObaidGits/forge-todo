@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/features/notes/domain/attachments/attachment_content_type.dart';
-import 'package:forge/features/notes/domain/attachments/attachment_rejection.dart';
 
 /// Magic-byte content-type detection and the accepted-type policy for managed
 /// attachments (task 10.3).
@@ -30,11 +29,30 @@ void main() {
     });
 
     test('returns null for content with no recognised signature', () {
-      expect(policy.detect(<int>[0, 1, 2, 3, 4, 5, 6, 7]), isNull);
+      // Unrecognised bytes are now ACCEPTED as a generic file rather than
+      // refused: a text file, spreadsheet, video or zip must be attachable. Only
+      // inline PREVIEW stays restricted, because rendering untrusted bytes is the
+      // real risk — storing them is not.
+      final DetectedContentType? detected = policy.detect(<int>[
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+      ]);
+      expect(detected?.mime, AttachmentTypePolicy.unknownMime);
+      expect(detected?.safeForPreview, isFalse);
     });
 
     test('does not misread PNG when the header is truncated', () {
-      expect(policy.detect(<int>[0x89, 0x50]), isNull);
+      // A truncated PNG header must not be read AS a PNG; it falls back to the
+      // generic type, which is not previewable.
+      final DetectedContentType? partial = policy.detect(<int>[0x89, 0x50]);
+      expect(partial?.mime, AttachmentTypePolicy.unknownMime);
+      expect(partial?.safeForPreview, isFalse);
     });
   });
 
@@ -57,36 +75,44 @@ void main() {
       );
     });
 
-    test('rejects a declared MIME that lies about the content', () {
+    test('a declared MIME that lies is ignored, not fatal', () {
+      // The declared type used to VETO the import. Android routinely reports
+      // application/octet-stream for files it has not indexed, so a valid PNG was
+      // refused because the picker was vague — the user saw only "Forge couldn't
+      // import that attachment". The bytes decide; a disagreement is just the
+      // picker being unhelpful.
       expect(
-        () => policy.validate(
-          header: signatures['image/png']!,
-          declaredMime: 'application/pdf',
-        ),
-        throwsA(
-          isA<AttachmentRejected>().having(
-            (AttachmentRejected e) => e.reason,
-            'reason',
-            AttachmentRejectionReason.declaredTypeMismatch,
-          ),
-        ),
+        policy
+            .validate(
+              header: signatures['image/png']!,
+              declaredMime: 'application/pdf',
+            )
+            .mime,
+        'image/png',
       );
     });
 
-    test('rejects an unsupported content type', () {
+    test('a vague declared MIME does not refuse a recognisable file', () {
       expect(
-        () => policy.validate(
-          header: <int>[0x4d, 0x5a, 0x90, 0x00], // MZ (executable)
-          declaredMime: '',
-        ),
-        throwsA(
-          isA<AttachmentRejected>().having(
-            (AttachmentRejected e) => e.reason,
-            'reason',
-            AttachmentRejectionReason.unsupportedType,
-          ),
-        ),
+        policy
+            .validate(
+              header: signatures['image/png']!,
+              declaredMime: 'application/octet-stream',
+            )
+            .mime,
+        'image/png',
       );
+    });
+
+    test('an unsupported content type is stored, not refused', () {
+      // Any file may be attached. The picker's own label is recorded so the row
+      // does not read "unknown file", but it never widens what may be previewed.
+      final DetectedContentType detected = policy.validate(
+        header: const <int>[0, 1, 2, 3, 4, 5, 6, 7],
+        declaredMime: 'text/plain',
+      );
+      expect(detected.mime, 'text/plain');
+      expect(detected.safeForPreview, isFalse);
     });
   });
 
@@ -113,7 +139,9 @@ void main() {
         AttachmentTypePolicy.previewAllowlist.contains(mime),
       );
 
-      // A random 4-byte prefix that is not a known signature is never accepted.
+      // A random prefix that matches no signature is never IDENTIFIED as one of
+      // the known types, and is never previewable — but it is still accepted, so
+      // any file can be attached.
       final List<int> noise = <int>[
         // Force a first byte that no signature starts with.
         0x01,
@@ -121,7 +149,9 @@ void main() {
         random.nextInt(256),
         random.nextInt(256),
       ];
-      expect(policy.detect(noise), isNull);
+      final DetectedContentType? sniffed = policy.detect(noise);
+      expect(sniffed?.mime, AttachmentTypePolicy.unknownMime);
+      expect(sniffed?.safeForPreview, isFalse);
     }
   });
 }

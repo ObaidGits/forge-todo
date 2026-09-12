@@ -142,8 +142,13 @@ class _DesktopWidgetSettings extends ConsumerWidget {
           subtitle: const Text(
             'A small always-available sticky for today\u2019s tasks and quick notes.',
           ),
-          onChanged: (bool value) =>
-              unawaited(update(prefs.copyWith(enabled: value))),
+          // Showing the widget is the whole point of the switch. Previously this
+          // only wrote the preference, so the user turned it on and nothing
+          // happened — the widget appeared later, via the tray or the hotkey,
+          // which are the two places a first-time user does not look.
+          onChanged: (bool value) => unawaited(
+            _setWidgetEnabled(ref, prefs: prefs, update: update, value: value),
+          ),
         ),
         // The rest of the controls only matter when the widget is enabled.
         SwitchListTile(
@@ -345,5 +350,26 @@ class _AutostartTileState extends ConsumerState<_AutostartTile> {
             }
           : null,
     );
+  }
+}
+
+/// Persists the enabled flag and brings the window into line with it.
+///
+/// Enabling shows the sticky immediately; disabling returns to the full app so
+/// the user is never left looking at a widget they just turned off.
+Future<void> _setWidgetEnabled(
+  WidgetRef ref, {
+  required DesktopWidgetPreferences prefs,
+  required Future<void> Function(DesktopWidgetPreferences) update,
+  required bool value,
+}) async {
+  await update(prefs.copyWith(enabled: value));
+  final DesktopWidgetController controller = ref.read(
+    desktopWidgetControllerProvider.notifier,
+  );
+  if (value) {
+    await controller.enterWidgetMode();
+  } else if (ref.read(desktopWidgetControllerProvider).isWidgetMode) {
+    await controller.enterFullMode();
   }
 }

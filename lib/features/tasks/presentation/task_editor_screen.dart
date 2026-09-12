@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/infrastructure/database/command/command_write.dart';
 import 'package:forge/core/domain/clock.dart';
@@ -12,6 +13,7 @@ import 'package:forge/core/ui/components/recurrence_editor.dart' as rce;
 import 'package:forge/core/ui/components/save_sync_status.dart';
 import 'package:forge/core/ui/components/section.dart';
 import 'package:forge/core/ui/components/status_indicator.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/tasks/application/recurrence_commands.dart';
@@ -25,8 +27,11 @@ import 'package:forge/features/tasks/domain/recurrence/recurrence_rule.dart';
 import 'package:forge/features/tasks/domain/recurrence/recurrence_weekday.dart';
 import 'package:forge/features/tasks/domain/task_due.dart';
 import 'package:forge/features/tasks/domain/task_priority.dart';
+import 'package:forge/features/tasks/domain/task_relation.dart';
 import 'package:forge/features/tasks/presentation/task_labels.dart';
 import 'package:forge/features/tasks/presentation/task_providers.dart';
+import 'package:forge/features/tasks/presentation/task_relation_picker.dart';
+import 'package:forge/features/tasks/presentation/widgets/task_relation_row.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 
 /// Progressive-disclosure task editor migrated to the Forge Foundry composed
@@ -63,9 +68,19 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   late final TextEditingController _title;
   late final TextEditingController _scheduled;
   late final TextEditingController _estimate;
-  late final TextEditingController _tags;
-  late final TextEditingController _noteId;
-  late final TextEditingController _parentId;
+
+  /// The chosen linked-note id, or null for no link.
+  ///
+  /// Held as an id rather than a text controller because the user picks by title
+  /// and never types an identifier — so there is nothing to mistype and nothing to
+  /// silently discard at submit.
+  String? _noteRelationId;
+
+  /// The chosen parent-task id, or null for a top-level task.
+  String? _parentTaskId;
+
+  /// The tag ids selected from the offered vocabulary.
+  final Set<String> _selectedTagIds = <String>{};
 
   LifeAreaId? _areaId;
   String _priority = 'none';
@@ -97,9 +112,33 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   final Set<int> _recWeekdays = <int>{};
   int? _recMonthDay;
   rce.RecurrenceEndMode _recEndMode = rce.RecurrenceEndMode.never;
-  // The shared RecurrenceEditor exposes the end mode but not a count field, so
-  // "after N times" uses a fixed default horizon in Tranche A.
-  static const int _recEndCount = 10;
+
+  /// The inclusive end date for `RecurrenceEndMode.onDate`, or null when the user
+  /// has not chosen one yet.
+  ///
+  /// "On date" used to be offered with nowhere to record the date, and the rule
+  /// builder mapped it to `RecurrenceEnd.never` — so choosing it silently
+  /// produced an unbounded series.
+  String? _recEndDateIso;
+
+  /// The occurrence count for `RecurrenceEndMode.afterCount`. This was a fixed
+  /// hard-coded 10 with no way to change it.
+  int _recEndCount = _defaultRecEndCount;
+
+  static const int _defaultRecEndCount = 10;
+
+  /// One-tap estimate values, in minutes.
+  static const List<int> _estimatePresets = <int>[15, 30, 60, 90];
+
+  /// Applies a preset, or clears it when the same value is tapped again.
+  void _estimatePresetChosen(int minutes) {
+    _markDirty();
+    setState(() {
+      _estimate.text = int.tryParse(_estimate.text.trim()) == minutes
+          ? ''
+          : minutes.toString();
+    });
+  }
 
   @override
   void initState() {
@@ -110,9 +149,9 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     _estimate = TextEditingController(
       text: initial?.estimateMinutes?.toString() ?? '',
     );
-    _tags = TextEditingController(text: initial?.tagIds.join(', ') ?? '');
-    _noteId = TextEditingController(text: initial?.noteId ?? '');
-    _parentId = TextEditingController(text: initial?.parentTaskId ?? '');
+    _selectedTagIds.addAll(initial?.tagIds ?? const <String>[]);
+    _noteRelationId = initial?.noteId;
+    _parentTaskId = initial?.parentTaskId;
     _priority = initial?.priorityWire ?? 'none';
     _areaId = initial == null ? null : LifeAreaId(initial.lifeAreaId);
     if (initial != null) {
@@ -149,9 +188,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     _title.dispose();
     _scheduled.dispose();
     _estimate.dispose();
-    _tags.dispose();
-    _noteId.dispose();
-    _parentId.dispose();
+
     super.dispose();
   }
 
@@ -223,7 +260,8 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = context.l10n;
-    final List<TaskAreaOption> areas = ref.watch(tasksAreaOptionsProvider);
+    final List<TaskAreaOption> areas =
+        ref.watch(tasksAreaOptionsProvider).value ?? const <TaskAreaOption>[];
     _areaId ??= ref.watch(tasksDefaultAreaProvider);
 
     return Scaffold(
@@ -422,9 +460,9 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
       weekdays: _recWeekdays,
       monthDay: _recMonthDay,
       endMode: _recEndMode,
-      endLabel: _recEndMode == rce.RecurrenceEndMode.afterCount
-          ? l10n.recurrenceEndCount
-          : null,
+      endDateIso: _recEndDateIso,
+      endCount: _recEndCount,
+      endLabel: null,
       timezoneLabel: l10n.recurrenceTimezone(clock.timezoneId()),
       previewOccurrences: preview,
       summary: _recurrenceSummary(l10n),
@@ -442,6 +480,9 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         endNeverLabel: l10n.recurrenceEndNever,
         endOnDateLabel: l10n.recurrenceEditorEndOnDate,
         endAfterLabel: l10n.recurrenceEditorEndAfter,
+        endDateLabel: l10n.recurrenceEditorEndDateLabel,
+        endDatePickLabel: l10n.recurrenceEditorEndDatePick,
+        endCountLabel: l10n.recurrenceEditorEndCountLabel,
         decreaseTooltip: l10n.recurrenceEditorDecrease,
         increaseTooltip: l10n.recurrenceEditorIncrease,
         nextOccurrencesLabel: l10n.recurrenceEditorNextOccurrences,
@@ -507,32 +548,182 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
               setState(() => _priority = value ?? 'none'),
         ),
         const SizedBox(height: ForgeSpacing.sm),
-        TextFormField(
-          controller: _tags,
-          decoration: InputDecoration(labelText: l10n.taskEditorTags),
-        ),
+        _tagSelector(context, l10n),
         const SizedBox(height: ForgeSpacing.sm),
         TextFormField(
           controller: _estimate,
           keyboardType: TextInputType.number,
+          // Digits only at the keyboard level, so most bad input cannot be typed
+          // at all; the validator covers paste and zero/negative values.
+          inputFormatters: <TextInputFormatter>[
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(5),
+          ],
           decoration: InputDecoration(labelText: l10n.taskEditorEstimate),
+          validator: (String? value) => _validateEstimate(l10n, value),
+        ),
+        const SizedBox(height: ForgeSpacing.xs),
+        // Common durations as one tap each. Typing a number is still available;
+        // these just remove the arithmetic for the four values people actually
+        // use, and make the unit unambiguous.
+        Wrap(
+          spacing: ForgeSpacing.xs,
+          children: <Widget>[
+            for (final int minutes in _estimatePresets)
+              ChoiceChip(
+                key: ValueKey<String>('task-estimate-preset-$minutes'),
+                label: Text(l10n.taskEditorEstimatePreset(minutes)),
+                selected: int.tryParse(_estimate.text.trim()) == minutes,
+                onSelected: (_) => _estimatePresetChosen(minutes),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Tags as selectable chips over the real tag vocabulary.
+  ///
+  /// Replaces a "Tags (comma separated)" text field whose typed values were
+  /// persisted directly as tag *ids*. Because a tag id is a uuid, no name a user
+  /// typed ever matched one, and the attach ran as `INSERT OR IGNORE`, so the tag
+  /// silently disappeared on save. Selecting from the vocabulary means the id
+  /// stored is an id that exists.
+  Widget _tagSelector(BuildContext context, AppLocalizations l10n) {
+    final List<TaskTagOption> options =
+        ref.watch(tasksTagOptionsProvider).value ?? const <TaskTagOption>[];
+    if (options.isEmpty) {
+      // No vocabulary wired or no tags exist yet: say so instead of showing a
+      // control that cannot store anything.
+      return Text(
+        l10n.taskEditorTagsUnavailable,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          l10n.taskEditorTags,
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
+        const SizedBox(height: ForgeSpacing.xs),
+        Wrap(
+          spacing: ForgeSpacing.xs,
+          runSpacing: ForgeSpacing.xs,
+          children: <Widget>[
+            for (final TaskTagOption option in options)
+              FilterChip(
+                key: ValueKey<String>('task-tag-${option.id}'),
+                label: Text(option.name),
+                selected: _selectedTagIds.contains(option.id),
+                onSelected: (bool selected) {
+                  _markDirty();
+                  setState(() {
+                    if (selected) {
+                      _selectedTagIds.add(option.id);
+                    } else {
+                      _selectedTagIds.remove(option.id);
+                    }
+                  });
+                },
+              ),
+          ],
         ),
       ],
     );
   }
 
   Widget _relationsContent(AppLocalizations l10n) {
-    return TextFormField(
-      controller: _parentId,
-      decoration: InputDecoration(labelText: l10n.taskEditorParentId),
+    // Reparenting an existing task is not offered: `UpdateTaskInput` carries no
+    // parentTaskId, and doing it properly has to honour area inheritance for
+    // subtasks, the subtree-depth limit and cycle prevention — checks that belong
+    // in the command, not the form. Stating that is honest; a control that
+    // accepted the change and dropped it was not.
+    if (widget.isEditing) {
+      return TaskRelationRow(
+        label: l10n.taskEditorParentLabel,
+        kind: TaskRelationKind.parentTask,
+        id: _parentTaskId,
+        helperText: l10n.taskEditorParentFixed,
+        onPick: null,
+        onClear: null,
+      );
+    }
+    return TaskRelationRow(
+      label: l10n.taskEditorParentLabel,
+      kind: TaskRelationKind.parentTask,
+      id: _parentTaskId,
+      onPick: () => _pickRelation(TaskRelationKind.parentTask),
+      onClear: _parentTaskId == null
+          ? null
+          : () => setState(() {
+              _markDirty();
+              _parentTaskId = null;
+            }),
     );
   }
 
   Widget _notesContent(AppLocalizations l10n) {
-    return TextFormField(
-      controller: _noteId,
-      decoration: InputDecoration(labelText: l10n.taskEditorNoteId),
+    return TaskRelationRow(
+      label: l10n.taskEditorNoteLabel,
+      kind: TaskRelationKind.linkedNote,
+      id: _noteRelationId,
+      onPick: () => _pickRelation(TaskRelationKind.linkedNote),
+      onClear: _noteRelationId == null
+          ? null
+          : () => setState(() {
+              _markDirty();
+              _noteRelationId = null;
+            }),
     );
+  }
+
+  /// Opens the title-based picker and stores the chosen id.
+  ///
+  /// The user searches by name; the identifier is carried internally and never
+  /// rendered, so there is nothing to mistype and nothing to validate.
+  Future<void> _pickRelation(TaskRelationKind kind) async {
+    final TaskRelationCandidate? chosen = await showTaskRelationPicker(
+      context,
+      kind: kind,
+      // A task can never be its own parent.
+      excludeId: kind == TaskRelationKind.parentTask
+          ? widget.initial?.id
+          : null,
+    );
+    if (chosen == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _markDirty();
+      if (kind == TaskRelationKind.parentTask) {
+        _parentTaskId = chosen.id;
+      } else {
+        _noteRelationId = chosen.id;
+      }
+    });
+  }
+
+  /// Reports a non-numeric or out-of-range estimate.
+  ///
+  /// The field had no validator and used `int.tryParse`, so "abc" or "-5" became
+  /// null and the estimate silently vanished.
+  String? _validateEstimate(AppLocalizations l10n, String? value) {
+    final String trimmed = (value ?? '').trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    final int? minutes = int.tryParse(trimmed);
+    if (minutes == null) {
+      return l10n.taskEditorEstimateInvalid;
+    }
+    if (minutes <= 0) {
+      return l10n.taskEditorEstimatePositive;
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------------------
@@ -750,6 +941,16 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     setState(() => _recEndMode = mode);
   }
 
+  void _recEndDateChanged(String isoDate) {
+    _markDirty();
+    setState(() => _recEndDateIso = isoDate);
+  }
+
+  void _recEndCountChanged(int count) {
+    _markDirty();
+    setState(() => _recEndCount = count < 1 ? 1 : count);
+  }
+
   String _recurrenceSummary(AppLocalizations l10n) {
     String base = switch (_recFrequency) {
       rce.RecurrenceFrequency.daily => l10n.recurrenceSummaryDaily(
@@ -775,6 +976,15 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     }
     if (_recEndMode == rce.RecurrenceEndMode.afterCount) {
       base = '$base${l10n.recurrenceSummaryEndCount(_recEndCount)}';
+    }
+    // The summary states the real bound. When "On date" is selected but no date
+    // has been chosen yet it says so, rather than reading as an unbounded series
+    // and quietly saving as one.
+    if (_recEndMode == rce.RecurrenceEndMode.onDate) {
+      final String? iso = _recEndDateIso;
+      base = iso == null || iso.isEmpty
+          ? '$base${l10n.recurrenceSummaryEndDateMissing}'
+          : '$base${l10n.recurrenceSummaryEndDate(iso)}';
     }
     return base;
   }
@@ -836,7 +1046,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
           due: due,
           scheduledDate: Opt<String?>(_trimOrNull(_scheduled.text)),
           estimateMinutes: Opt<int?>(_intOrNull(_estimate.text)),
-          noteId: Opt<NoteId?>(_noteOrNull(_noteId.text)),
+          noteId: Opt<NoteId?>(_noteIdOrNull()),
           lifeAreaId: _areaId,
         ),
       );
@@ -857,8 +1067,8 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
           due: due,
           scheduledDate: _trimOrNull(_scheduled.text),
           estimateMinutes: _intOrNull(_estimate.text),
-          noteId: _noteOrNull(_noteId.text),
-          parentTaskId: _parentOrNull(_parentId.text),
+          noteId: _noteIdOrNull(),
+          parentTaskId: _parentIdOrNull(),
           tagIds: _tagList(),
         ),
       );
@@ -947,7 +1157,15 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         rce.RecurrenceEndMode.afterCount => RecurrenceEnd.count(
           _recEndCount < 1 ? 1 : _recEndCount,
         ),
-        rce.RecurrenceEndMode.onDate => RecurrenceEnd.never,
+        // Honours the chosen date instead of discarding it. Until a date has been
+        // picked the series is genuinely unbounded, and the summary/preview say
+        // so, so the state is never misrepresented.
+        rce.RecurrenceEndMode.onDate => switch (_recEndDateIso) {
+          final String iso when iso.isNotEmpty => RecurrenceEnd.until(
+            LocalDate.parse(iso),
+          ),
+          _ => RecurrenceEnd.never,
+        },
       };
       return RecurrenceRule(
         frequency: freq,
@@ -968,17 +1186,17 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     }
   }
 
-  void _showError(AppLocalizations l10n, String code) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(TaskLabels.failure(l10n, code))));
-  }
+  /// Blocking tier: a save failure retains every entered value, so the message
+  /// stays until dismissed rather than vanishing while the user re-reads the form.
+  void _showError(AppLocalizations l10n, String code) => showForgeMessage(
+    context,
+    TaskLabels.failure(l10n, code),
+    tier: ForgeMessageTier.blocking,
+  );
 
-  List<String> _tagList() => _tags.text
-      .split(',')
-      .map((String t) => t.trim())
-      .where((String t) => t.isNotEmpty)
-      .toList(growable: false);
+  /// The selected tag ids, in a stable order. Every value is an id taken from the
+  /// offered vocabulary, so it always resolves to an existing tag row.
+  List<String> _tagList() => _selectedTagIds.toList(growable: false)..sort();
 
   static RecurrenceFrequency _toDomainFrequency(rce.RecurrenceFrequency f) =>
       switch (f) {
@@ -1016,28 +1234,21 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
 
   static int? _intOrNull(String value) => int.tryParse(value.trim());
 
-  static NoteId? _noteOrNull(String value) {
-    final String trimmed = value.trim();
-    if (trimmed.isEmpty) {
-      return null;
-    }
-    try {
-      return NoteId(trimmed);
-    } on FormatException {
-      return null;
-    }
+  /// The chosen linked note, or null.
+  ///
+  /// The value came from the picker, so it is a real id by construction. The
+  /// previous helpers parsed user-typed text inside
+  /// `catch (FormatException) { return null; }`, which is exactly how a mistyped
+  /// id turned into a successful save with no relation and no message.
+  NoteId? _noteIdOrNull() {
+    final String? id = _noteRelationId;
+    return id == null || id.isEmpty ? null : NoteId(id);
   }
 
-  static TaskId? _parentOrNull(String value) {
-    final String trimmed = value.trim();
-    if (trimmed.isEmpty) {
-      return null;
-    }
-    try {
-      return TaskId(trimmed);
-    } on FormatException {
-      return null;
-    }
+  /// The chosen parent task, or null for a top-level task.
+  TaskId? _parentIdOrNull() {
+    final String? id = _parentTaskId;
+    return id == null || id.isEmpty ? null : TaskId(id);
   }
 
   static String _todayIso(Clock clock) {
@@ -1113,6 +1324,12 @@ final class _RecurrenceIntentsAdapter implements rce.RecurrenceEditorIntents {
   @override
   void endModeChanged(rce.RecurrenceEndMode mode) =>
       _state._recEndModeChanged(mode);
+
+  @override
+  void endDateChanged(String isoDate) => _state._recEndDateChanged(isoDate);
+
+  @override
+  void endCountChanged(int count) => _state._recEndCountChanged(count);
 
   @override
   void editScopeChosen(rce.RecurrenceEditScope scope) {

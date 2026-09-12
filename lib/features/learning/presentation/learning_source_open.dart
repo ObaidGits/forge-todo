@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/routing/uri_policy.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/learning/presentation/learning_providers.dart';
@@ -48,14 +49,13 @@ final class LearningSourceOpenButton extends ConsumerWidget {
 
   Future<void> _open(BuildContext context, WidgetRef ref, String raw) async {
     final AppLocalizations l10n = context.l10n;
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final UriPolicy policy = ref.read(learningUriPolicyProvider);
 
     final Uri uri;
     try {
       uri = Uri.parse(raw);
     } on FormatException {
-      _message(messenger, l10n.learnOpenSourceBlocked);
+      _blocked(context, l10n.learnOpenSourceBlocked);
       return;
     }
 
@@ -66,7 +66,7 @@ final class LearningSourceOpenButton extends ConsumerWidget {
       userInitiated: true,
     );
     if (!decision.allowed || decision.canonicalUri == null) {
-      _message(messenger, l10n.learnOpenSourceBlocked);
+      _blocked(context, l10n.learnOpenSourceBlocked);
       return;
     }
 
@@ -83,8 +83,11 @@ final class LearningSourceOpenButton extends ConsumerWidget {
       learningLinkLauncherProvider,
     );
     final bool opened = await launcher(decision.canonicalUri!);
-    if (!opened) {
-      _message(messenger, l10n.learnOpenSourceFailed);
+    // The launcher is awaited, so the context may have been torn down while the
+    // OS handled the intent. Previously a pre-captured messenger hid this; now
+    // the guard is explicit.
+    if (!opened && context.mounted) {
+      _blocked(context, l10n.learnOpenSourceFailed);
     }
   }
 
@@ -113,9 +116,9 @@ final class LearningSourceOpenButton extends ConsumerWidget {
     return ok ?? false;
   }
 
-  void _message(ScaffoldMessengerState messenger, String text) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+  /// A blocked or failed source open. Blocking tier: the user needs to read why
+  /// the link did not open, so it must not disappear on a timer.
+  void _blocked(BuildContext context, String text) {
+    showForgeMessage(context, text, tier: ForgeMessageTier.blocking);
   }
 }

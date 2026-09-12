@@ -193,9 +193,15 @@ final class TasksWidgetHarness {
           tasksPurgePreviewServiceProvider.overrideWithValue(preview),
           tasksClockProvider.overrideWithValue(clock),
           tasksCommandIdFactoryProvider.overrideWithValue(nextCommandId),
-          tasksAreaOptionsProvider.overrideWithValue(<TaskAreaOption>[
-            TaskAreaOption(id: lifeAreaId, name: 'Career'),
-          ]),
+          // The area list is loaded through a seam now, so the harness supplies
+          // the loader rather than a pre-resolved list. The default-area provider
+          // is overridden separately, exactly as the composition root does.
+          tasksAreaOptionsLoaderProvider.overrideWithValue(
+            () async => <TaskAreaOption>[
+              TaskAreaOption(id: lifeAreaId, name: 'Career'),
+            ],
+          ),
+          tasksDefaultAreaProvider.overrideWithValue(lifeAreaId),
         ],
         child: MaterialApp.router(
           localizationsDelegates: AppLocalizations.localizationsDelegates,

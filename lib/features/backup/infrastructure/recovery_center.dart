@@ -102,6 +102,17 @@ final class RecoveryCenterService implements RecoveryCenter {
       );
     }
     final List<int> archive = await File(path).readAsBytes();
+    return restoreArchive(archive: archive, passphrase: passphrase);
+  }
+
+  /// Restores from caller-supplied bytes, so an archive kept outside the app's own
+  /// storage (the only kind that survives an uninstall) is restorable through the
+  /// same verified, atomically-activated path.
+  @override
+  Future<RecoveryRestoreOutcome> restoreArchive({
+    required List<int> archive,
+    required List<int> passphrase,
+  }) async {
     try {
       final RestoreResult result = await stagedRestore.restore(
         archive: archive,

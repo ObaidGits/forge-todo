@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:forge/app/infrastructure/database/deletion/deletion_repositories.dart';
+import 'package:forge/app/infrastructure/database/repositories/attachment_replication_repository.dart';
 import 'package:forge/app/infrastructure/database/repositories/cross_cutting_repositories.dart';
+import 'package:forge/app/infrastructure/database/repositories/entity_link_write_repository.dart';
+import 'package:forge/app/infrastructure/database/repositories/portable_settings_write_repository.dart';
 import 'package:forge/app/infrastructure/database/repositories/sync_write_repositories.dart';
 import 'package:forge/app/infrastructure/database/schema/forge_schema.dart';
 import 'package:forge/app/infrastructure/database/transaction/transaction_guard.dart';
@@ -119,6 +122,22 @@ final class DriftUnitOfWork implements UnitOfWork {
         PurgeGuardRepository(db, s),
     FileJournalRepository: (ForgeSchemaDatabase db, TransactionScope s) =>
         FileJournalRepository(db, s),
+    // `entity_links` is shared, not feature-owned: notes, roadmap topics, and
+    // later features all write it. It therefore belongs in the app defaults
+    // beside the other cross-feature tables rather than in one feature's set.
+    EntityLinkWriteRepository: (ForgeSchemaDatabase db, TransactionScope s) =>
+        EntityLinkWriteRepository(db, s),
+    // `settings` is shared the same way `entity_links` is: appearance, saved
+    // filters, the Today layout, notification preferences and fitness toggles all
+    // keep rows in it, so no single feature can own the replication path.
+    PortableSettingsWriteRepository:
+        (ForgeSchemaDatabase db, TransactionScope s) =>
+            PortableSettingsWriteRepository(db, s),
+    // `attachments` replication is reached only from the pull transaction; the
+    // notes feature keeps its own staged-publish local write path.
+    AttachmentReplicationRepository:
+        (ForgeSchemaDatabase db, TransactionScope s) =>
+            AttachmentReplicationRepository(db, s),
   };
 
   @override

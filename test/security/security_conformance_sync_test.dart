@@ -157,7 +157,11 @@ void main() {
             SyncOperation(
               operationId: 'op-0',
               index: 0,
-              entityType: 'attachment',
+              // `note_draft` rather than `attachment`: attachment metadata now
+              // replicates (its BYTES travel separately), so it no longer proves
+              // anything here. The property under test is that the manifest
+              // refuses a local-only type, not which type that is.
+              entityType: 'note_draft',
               entityId: 'a1',
               kind: SyncOperationKind.insert,
               payload: const <String, Object?>{'wrapped_dek': 'secret'},

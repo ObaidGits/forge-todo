@@ -87,6 +87,23 @@ void main() {
     expect(uri.queryParameters, isNot(contains('code_verifier')));
   });
 
+  test('always asks Google for the account chooser', () {
+    // Without `prompt` Google reuses the browser's existing session and returns
+    // it without asking, so a user with two accounts could never sign in as the
+    // second one — the browser flow completed as the first account every time,
+    // even straight after signing out of Forge.
+    final SupabaseGoogleAuthorizationLauncher launcher =
+        SupabaseGoogleAuthorizationLauncher(
+          baseUrl: Uri.parse('https://project.supabase.co'),
+          launch: (Uri _) async => true,
+        );
+
+    expect(
+      launcher.authorizationUri(_request()).queryParameters['prompt'],
+      'select_account',
+    );
+  });
+
   test('launches only the constructed external authorization URI', () async {
     Uri? opened;
     final SupabaseGoogleAuthorizationLauncher launcher =

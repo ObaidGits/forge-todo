@@ -7,6 +7,7 @@ import 'package:forge/core/domain/result.dart';
 import 'package:forge/core/ui/components/forge_milestone.dart';
 import 'package:forge/core/ui/components/state_view.dart';
 import 'package:forge/core/ui/forge_component_tokens.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/core/ui/motifs/forge_ember.dart';
@@ -477,8 +478,74 @@ final class _FocusControls extends ConsumerWidget {
             label: Text(l10n.focusEnd),
           ),
         ),
+        const SizedBox(height: ForgeSpacing.sm),
+        // Discarding is the "this was not real work" escape hatch: it closes the
+        // session as cancelled so it is never counted as a completed block. It is
+        // deliberately the least prominent control here and asks for confirmation
+        // first, because unlike End it throws the tracked time away.
+        Semantics(
+          button: true,
+          label: l10n.focusDiscard,
+          child: TextButton.icon(
+            key: const ValueKey<String>('focus-discard'),
+            style: TextButton.styleFrom(
+              minimumSize: const Size.fromHeight(
+                ForgeSizes.minimumInteractiveDimension,
+              ),
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => _confirmDiscard(context, controller),
+            icon: const Icon(Icons.delete_outline),
+            label: Text(l10n.focusDiscard),
+          ),
+        ),
       ],
     );
+  }
+
+  /// Confirms before discarding, then runs the previously unreachable
+  /// `cancel()` command (R-FOCUS-003). Cancel is the default action, so an
+  /// accidental dismissal keeps the session.
+  void _confirmDiscard(BuildContext context, FocusController controller) {
+    final AppLocalizations l10n = context.l10n;
+    unawaited(() async {
+      final bool confirmed =
+          await showDialog<bool>(
+            context: context,
+            builder: (BuildContext dialogContext) => AlertDialog(
+              title: Text(l10n.focusDiscardTitle),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(l10n.focusDiscardConsequence),
+                  const SizedBox(height: ForgeSpacing.sm),
+                  Text(l10n.focusDiscardBackupImplication),
+                ],
+              ),
+              actions: <Widget>[
+                TextButton(
+                  autofocus: true,
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: Text(l10n.dialogCancel),
+                ),
+                TextButton(
+                  key: const ValueKey<String>('focus-discard-confirm'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(dialogContext).colorScheme.error,
+                  ),
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: Text(l10n.focusDiscard),
+                ),
+              ],
+            ),
+          ) ??
+          false;
+      if (!confirmed || !context.mounted) {
+        return;
+      }
+      _run(context, controller.cancel, successMessage: l10n.focusDiscarded);
+    }());
   }
 }
 
@@ -593,6 +660,7 @@ void _run(
   BuildContext context,
   Future<Result<CommittedCommandResult>> Function() action, {
   void Function(BuildContext context)? onCommitted,
+  String? successMessage,
 }) {
   unawaited(() async {
     final Result<CommittedCommandResult> result = await action();
@@ -600,27 +668,17 @@ void _run(
       return;
     }
     if (result is Failed<CommittedCommandResult>) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_failureText(context, result.failure))),
-      );
+      final Failure failure = result.failure;
+      // The shared failure mapper now resolves `focus.session_already_open` to
+      // its own message, so no special case is needed here.
+      showForgeFailure(context, failure);
       return;
+    }
+    if (successMessage != null) {
+      showForgeMessage(context, successMessage);
     }
     onCommitted?.call(context);
   }());
-}
-
-String _failureText(BuildContext context, Failure failure) {
-  final AppLocalizations l10n = context.l10n;
-  return switch (failure.kind) {
-    FailureKind.unavailableCapability => l10n.errorCapability,
-    FailureKind.validation => l10n.errorValidation,
-    FailureKind.conflict => l10n.errorConflict,
-    FailureKind.permission => l10n.errorPermission,
-    FailureKind.storage => l10n.errorStorage,
-    FailureKind.network => l10n.errorNetwork,
-    FailureKind.maintenanceLocked => l10n.errorMaintenance,
-    FailureKind.unexpected => l10n.errorUnexpected,
-  };
 }
 
 String? _linkLabel(AppLocalizations l10n, String? wire) {

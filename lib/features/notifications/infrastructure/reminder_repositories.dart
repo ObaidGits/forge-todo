@@ -175,4 +175,81 @@ final class ReminderWriteRepository {
         .get();
     return rows.single.data['e'] as int;
   }
+
+  // ---- replication writers -----------------------------------------------
+
+  /// Upserts a replicated reminder row (last-writer-wins).
+  ///
+  /// `delivery_status` is device-local: the OS scheduler sets it locally. An
+  /// incoming change always resets it to `'pending'` so the local scheduler
+  /// re-evaluates whether to place the reminder.
+  Future<void> upsertReplicated({
+    required String profileId,
+    required String id,
+    required String ownerType,
+    required String ownerId,
+    required String category,
+    required String triggerKind,
+    required String? absoluteLocal,
+    required int? offsetMinutes,
+    required String timezoneId,
+    required String dstPolicy,
+    required bool enabled,
+    required int revision,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'INSERT INTO reminders '
+      '(id, profile_id, owner_type, owner_id, category, trigger_kind, '
+      'absolute_local, offset_minutes, timezone_id, dst_policy, enabled, '
+      'delivery_status, revision, created_at_utc, updated_at_utc) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      'owner_type = excluded.owner_type, '
+      'owner_id = excluded.owner_id, '
+      'category = excluded.category, '
+      'trigger_kind = excluded.trigger_kind, '
+      'absolute_local = excluded.absolute_local, '
+      'offset_minutes = excluded.offset_minutes, '
+      'timezone_id = excluded.timezone_id, '
+      'dst_policy = excluded.dst_policy, '
+      'enabled = excluded.enabled, '
+      'delivery_status = excluded.delivery_status, '
+      'revision = excluded.revision, '
+      'updated_at_utc = excluded.updated_at_utc, '
+      'deleted_at_utc = NULL',
+      <Object?>[
+        id,
+        profileId,
+        ownerType,
+        ownerId,
+        category,
+        triggerKind,
+        absoluteLocal,
+        offsetMinutes,
+        timezoneId,
+        dstPolicy,
+        enabled ? 1 : 0,
+        'pending',
+        revision,
+        nowUtc,
+        nowUtc,
+      ],
+    );
+  }
+
+  /// Soft-deletes a replicated reminder. Idempotent.
+  Future<void> tombstoneReplicated({
+    required String profileId,
+    required String id,
+    required int deletedAtUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'UPDATE reminders SET deleted_at_utc = ?, updated_at_utc = ? '
+      'WHERE profile_id = ? AND id = ?',
+      <Object?>[deletedAtUtc, deletedAtUtc, profileId, id],
+    );
+  }
 }

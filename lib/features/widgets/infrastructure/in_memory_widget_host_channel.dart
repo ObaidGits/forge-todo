@@ -30,6 +30,24 @@ final class InMemoryWidgetHostChannel implements WidgetHostChannel {
     _encodedBySurface.remove(surface.wireName);
   }
 
+  /// Text staged by a native capture surface, keyed by staging key.
+  final Map<String, String> stagedCaptures = <String, String>{};
+
+  /// The in-flight row per surface, mirroring what the container would hold.
+  final Map<String, String?> pendingActions = <String, String?>{};
+
+  @override
+  Future<String?> takeStagedCapture(String stagingKey) async =>
+      stagedCaptures.remove(stagingKey);
+
+  @override
+  Future<void> setPendingAction(
+    WidgetSurface surface,
+    String? targetEntityId,
+  ) async {
+    pendingActions[surface.wireName] = targetEntityId;
+  }
+
   /// The raw bytes the container currently holds for [surface], or null.
   String? rawFor(WidgetSurface surface) => _encodedBySurface[surface.wireName];
 

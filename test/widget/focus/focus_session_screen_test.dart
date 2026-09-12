@@ -37,6 +37,7 @@ void main() {
           accumulatedDurationSec: 1500,
           plannedDurationSec: 1500,
           startedAtUtc: 0,
+          wallAnchorUtc: 0,
           intervals: <FocusIntervalView>[
             FocusIntervalView(
               kindWire: 'work',

@@ -50,8 +50,13 @@ void main() {
           focusCommandServiceProvider.overrideWithValue(fake),
           focusDefaultAreaProvider.overrideWithValue(LifeAreaId('area1')),
           focusClockProvider.overrideWithValue(_FixedClock()),
+          // The correction is produced by a controller now (it runs the resume
+          // reconciler on launch/resume), so the test supplies a controller
+          // seeded with the ambiguous outcome rather than a bare value.
           if (correction != null)
-            focusTimeCorrectionProvider.overrideWithValue(correction),
+            focusTimeCorrectionProvider.overrideWith(
+              () => _SeededTimeCorrection(correction),
+            ),
         ],
         child: app(),
       );
@@ -117,6 +122,8 @@ void main() {
         statusWire: 'running',
         modeWire: 'count_up',
         accumulatedDurationSec: 65,
+        wallAnchorUtc: 1718452800000000,
+        startedAtUtc: 1718452800000000,
       ),
     );
     await tester.pumpWidget(wiredHost(fake));
@@ -147,6 +154,8 @@ void main() {
         statusWire: 'running',
         modeWire: 'count_up',
         accumulatedDurationSec: 0,
+        wallAnchorUtc: 1718452800000000,
+        startedAtUtc: 1718452800000000,
       ),
     );
     await tester.pumpWidget(wiredHost(fake));
@@ -167,6 +176,8 @@ void main() {
         statusWire: 'running',
         modeWire: 'count_up',
         accumulatedDurationSec: 65,
+        wallAnchorUtc: 1718452800000000,
+        startedAtUtc: 1718452800000000,
       ),
     );
     await tester.pumpWidget(wiredHost(fake));
@@ -199,6 +210,8 @@ void main() {
           statusWire: 'running',
           modeWire: 'count_up',
           accumulatedDurationSec: 0,
+          wallAnchorUtc: 1718452800000000,
+          startedAtUtc: 1718452800000000,
         ),
       );
       await tester.pumpWidget(wiredHost(fake));
@@ -224,6 +237,8 @@ void main() {
           statusWire: 'running',
           modeWire: 'count_up',
           accumulatedDurationSec: 0,
+          wallAnchorUtc: 1718452800000000,
+          startedAtUtc: 1718452800000000,
         ),
       );
       await tester.pumpWidget(
@@ -261,6 +276,8 @@ void main() {
         statusWire: 'running',
         modeWire: 'count_up',
         accumulatedDurationSec: 0,
+        wallAnchorUtc: 1718452800000000,
+        startedAtUtc: 1718452800000000,
       ),
     );
     await tester.pumpWidget(
@@ -286,6 +303,8 @@ void main() {
         statusWire: 'running',
         modeWire: 'count_up',
         accumulatedDurationSec: 65,
+        wallAnchorUtc: 1718452800000000,
+        startedAtUtc: 1718452800000000,
       ),
     );
     await tester.pumpWidget(wiredHost(fake));
@@ -318,6 +337,8 @@ void main() {
         statusWire: 'running',
         modeWire: 'interval',
         accumulatedDurationSec: 1500,
+        wallAnchorUtc: 1718452800000000,
+        startedAtUtc: 1718452800000000,
         plannedDurationSec: 1500,
       ),
     );
@@ -347,6 +368,8 @@ void main() {
         statusWire: 'running',
         modeWire: 'interval',
         accumulatedDurationSec: 120,
+        wallAnchorUtc: 1718452800000000,
+        startedAtUtc: 1718452800000000,
         plannedDurationSec: 1500,
       ),
     );
@@ -369,6 +392,8 @@ void main() {
         statusWire: 'running',
         modeWire: 'interval',
         accumulatedDurationSec: 0,
+        wallAnchorUtc: 1718452800000000,
+        startedAtUtc: 1718452800000000,
         plannedDurationSec: 1500,
       ),
     );
@@ -411,6 +436,8 @@ final class _FakeFocus implements FocusCommandService, FocusTodayContract {
     statusWire: statusWire,
     modeWire: _snapshot!.modeWire,
     accumulatedDurationSec: _snapshot!.accumulatedDurationSec,
+    wallAnchorUtc: _snapshot!.wallAnchorUtc,
+    startedAtUtc: _snapshot!.startedAtUtc,
     plannedDurationSec: _snapshot!.plannedDurationSec,
     linkLabel: _snapshot!.linkLabel,
   );
@@ -429,6 +456,8 @@ final class _FakeFocus implements FocusCommandService, FocusTodayContract {
       statusWire: 'running',
       modeWire: mode.wire,
       accumulatedDurationSec: 0,
+      wallAnchorUtc: 1718452800000000,
+      startedAtUtc: 1718452800000000,
       plannedDurationSec: mode == FocusMode.interval
           ? (input.preset?.plannedDurationSec ?? input.plannedDurationSec)
           : null,
@@ -497,4 +526,20 @@ final class _FixedClock implements Clock {
 
   @override
   String timezoneId() => 'UTC';
+}
+
+/// A [FocusTimeCorrectionController] pre-seeded with an ambiguous outcome, so the
+/// notice can be asserted without running the real resume reconciler.
+final class _SeededTimeCorrection extends FocusTimeCorrectionController {
+  _SeededTimeCorrection(this._seed);
+
+  final FocusTimeCorrection _seed;
+
+  @override
+  FocusTimeCorrection? build() => _seed;
+
+  @override
+  Future<void> reconcile() async {
+    // The seeded state is the subject under test; re-resolving would clear it.
+  }
 }

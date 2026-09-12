@@ -1,16 +1,16 @@
 import 'dart:async';
 import 'dart:io' as io;
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:forge/app/appearance/appearance_providers.dart';
 import 'package:forge/app/bootstrap.dart';
 import 'package:forge/app/capture/capture_undo_providers.dart';
+import 'package:forge/app/composition/account_identity_seams.dart';
 import 'package:forge/app/composition_root.dart';
-// Desktop "sticky widget" shell (Linux + Windows). Imported unconditionally
-// (the plugin Dart APIs compile on every platform), but every use is guarded by
-// [_isDesktopPlatform] so Android/iOS builds and behavior are unaffected.
 import 'package:forge/app/desktop/autostart_controller.dart';
 import 'package:forge/app/desktop/close_behavior.dart';
 import 'package:forge/app/desktop/desktop_bindings.dart';
@@ -21,16 +21,28 @@ import 'package:forge/app/desktop/desktop_window_manager.dart';
 import 'package:forge/app/desktop/presentation/desktop_companion_tabs.dart';
 import 'package:forge/app/desktop/presentation/desktop_widget_host.dart';
 import 'package:forge/app/desktop/window_state.dart';
+import 'package:forge/app/developer/developer_options_providers.dart';
+import 'package:forge/app/infrastructure/database/command/after_commit_dispatcher.dart';
+import 'package:forge/app/infrastructure/database/command/command_write.dart';
 import 'package:forge/app/infrastructure/database/recovery_mode.dart';
 import 'package:forge/app/infrastructure/security/local_auth_biometric_authenticator.dart';
 import 'package:forge/app/routing/canonical_route.dart';
+import 'package:forge/app/widgets/widget_preferences_providers.dart';
 import 'package:forge/config/app_config.dart';
+import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/security/app_lock.dart';
 import 'package:forge/core/ui/forge_theme.dart';
+import 'package:forge/features/areas/application/life_area_query_service.dart';
 import 'package:forge/features/areas/presentation/area_providers.dart';
+import 'package:forge/features/backup/application/automatic_backup_scheduler.dart';
+import 'package:forge/features/backup/infrastructure/platform_document_transfer.dart';
 import 'package:forge/features/backup/presentation/backup_providers.dart';
 import 'package:forge/features/fitness/presentation/fitness_providers.dart';
+import 'package:forge/features/focus/application/focus_today_contract.dart';
 import 'package:forge/features/focus/presentation/focus_providers.dart';
+import 'package:forge/features/focus/presentation/focus_resume_binder.dart';
+import 'package:forge/features/goals/domain/goal.dart';
+import 'package:forge/features/goals/domain/goal_repository.dart';
 import 'package:forge/features/goals/presentation/goal_providers.dart';
 import 'package:forge/features/habits/presentation/habit_providers.dart';
 import 'package:forge/features/home/infrastructure/global_shortcut_capture_port.dart';
@@ -40,35 +52,62 @@ import 'package:forge/features/home/presentation/inbound_capture_providers.dart'
 import 'package:forge/features/insights/presentation/dashboard_providers.dart';
 import 'package:forge/features/insights/presentation/insights_providers.dart';
 import 'package:forge/features/learning/presentation/learning_providers.dart';
+import 'package:forge/features/notes/application/attachments/attachment_transfer_driver.dart';
+import 'package:forge/features/notes/domain/note.dart';
 import 'package:forge/features/notes/domain/note_entity_link.dart';
+import 'package:forge/features/notes/domain/note_repository.dart';
+import 'package:forge/features/notes/infrastructure/attachment_repository.dart';
+import 'package:forge/features/notes/infrastructure/repository_note_quick_capture_service.dart';
+import 'package:forge/features/notes/infrastructure/repository_note_recent_read_service.dart';
+import 'package:forge/features/notes/presentation/attachment_providers.dart';
 import 'package:forge/features/notes/presentation/note_link_providers.dart';
 import 'package:forge/features/notes/presentation/note_providers.dart';
 import 'package:forge/features/notifications/domain/reminder_reconciliation.dart';
+import 'package:forge/features/notifications/domain/scheduler_capability.dart';
 import 'package:forge/features/notifications/presentation/reminder_providers.dart';
+import 'package:forge/features/onboarding/domain/onboarding_view_state.dart';
+import 'package:forge/features/onboarding/presentation/onboarding_providers.dart';
 import 'package:forge/features/planner/presentation/planner_providers.dart';
 import 'package:forge/features/redesign/presentation/presentation_performance_host.dart';
+import 'package:forge/features/search/application/search_filter_options.dart';
 import 'package:forge/features/search/domain/search_document.dart';
 import 'package:forge/features/search/presentation/search_providers.dart';
 import 'package:forge/features/security/presentation/app_lock_providers.dart';
 import 'package:forge/features/security/presentation/pin_entry_screen.dart';
 import 'package:forge/features/security/presentation/pin_providers.dart';
 import 'package:forge/features/security/presentation/recovery_mode_screen.dart';
+import 'package:forge/features/sync/application/sync_runtime_host.dart';
+import 'package:forge/features/sync/domain/sync_trigger.dart';
+import 'package:forge/features/sync/infrastructure/supabase_sync_service.dart';
 import 'package:forge/features/sync/presentation/content_sealing_providers.dart';
 import 'package:forge/features/sync/presentation/sync_providers.dart';
+import 'package:forge/features/tasks/application/task_detail.dart';
+import 'package:forge/features/tasks/application/task_query_service.dart';
+import 'package:forge/features/tasks/application/task_views.dart';
+import 'package:forge/features/tasks/domain/task_relation.dart';
 import 'package:forge/features/tasks/presentation/task_providers.dart';
+import 'package:forge/features/tasks/presentation/task_relation_picker.dart';
 import 'package:forge/features/widgets/application/forge_widget_bridge.dart';
 import 'package:forge/features/widgets/application/widget_bridge.dart';
 import 'package:forge/features/widgets/application/widget_intent_verifier.dart';
+import 'package:forge/features/widgets/application/widget_link_dispatcher.dart';
+import 'package:forge/features/widgets/application/widget_preferences_store.dart';
 import 'package:forge/features/widgets/application/widget_publisher.dart';
 import 'package:forge/features/widgets/application/widget_snapshot_builder.dart';
+import 'package:forge/features/widgets/domain/widget_intent.dart';
+import 'package:forge/features/widgets/domain/widget_platform_contract.dart';
+import 'package:forge/features/widgets/domain/widget_surface.dart';
+import 'package:forge/features/widgets/infrastructure/focus_widget_command_handler.dart';
 import 'package:forge/features/widgets/infrastructure/habit_widget_command_handler.dart';
 import 'package:forge/features/widgets/infrastructure/home_widget_host_channel.dart';
 import 'package:forge/features/widgets/infrastructure/in_memory_widget_snapshot_store.dart';
 import 'package:forge/features/widgets/infrastructure/keyed_hash_widget_intent_signer.dart';
+import 'package:forge/features/widgets/infrastructure/quick_note_widget_command_handler.dart';
 import 'package:forge/features/widgets/infrastructure/task_widget_command_handler.dart';
 import 'package:forge/features/widgets/presentation/widget_providers.dart';
 import 'package:forge/forge_app.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// True on the desktop targets that run the sticky-widget + desktop
 /// integration shell: Windows and Linux (supported), plus macOS as a
@@ -119,6 +158,93 @@ Future<void> main() async {
   }
   final AppConfig config = AppConfig.fromEnvironment();
   runApp(ForgeBootstrap(config: config));
+}
+
+/// Applies a widget tap in a **headless** isolate, with no UI and no app launch
+/// (R-WIDGET-003).
+///
+/// ## Why this function exists
+///
+/// Widget actions used to be delivered to `MainActivity` as a deep link, so the
+/// only way to tick a task from the home screen was to watch Forge cold-start,
+/// route somewhere, and sit there. The native side now broadcasts the signed link
+/// instead, and the OS starts a Flutter engine that runs exactly this function.
+/// Nothing is drawn; the process does one write and exits.
+///
+/// ## Trust is unchanged
+///
+/// The link arriving here is untrusted. It is parsed, then re-verified in full by
+/// [ForgeWidgetBridge] — signature, profile binding, freshness — before any
+/// command runs, exactly as it was when it arrived through the activity. A forged
+/// or replayed tap resolves to nothing. Being headless removes a UI, not a check.
+///
+/// ## When it cannot run
+///
+/// The encrypted database is guarded by a file-based writer lock, so if the app
+/// itself is alive and holding it, this isolate cannot open the store. That is the
+/// lock doing its job, not a bug: two writers would be worse. The tap is dropped
+/// and the in-flight marker cleared, so the row stops claiming to be working —
+/// the user's next tap, or the app's own resume publish, puts things right.
+///
+/// `@pragma('vm:entry-point')` is required: nothing in Dart references this
+/// function, so the AOT compiler would otherwise remove it and the callback
+/// handle the native side saved would point at nothing.
+@pragma('vm:entry-point')
+Future<void> forgeWidgetBackgroundCallback(Uri? uri) async {
+  if (uri == null || !WidgetLinkDispatcher.isWidgetLink(uri)) {
+    return;
+  }
+  BootstrapResult? result;
+  _MobileIntegration? integration;
+  try {
+    result = await bootstrapForge(config: AppConfig.fromEnvironment());
+    if (result is! BootstrapReady) {
+      return;
+    }
+    final BootstrapReady ready = result;
+    integration = _MobileIntegration.build(ready);
+    final WidgetLinkResolution resolution = WidgetLinkDispatcher(
+      bridge: integration.widgetBridge,
+    ).resolve(uri);
+    final WidgetIntent? intent = resolution.intent;
+    if (intent != null) {
+      await integration.widgetBridge.execute(intent);
+    }
+    // Republish regardless of the outcome. A rejected or stale tap still needs
+    // the widget to show what is actually true now, and the fresh snapshot is
+    // what clears the in-flight marker honestly.
+    await integration.widgetPublisher.publishAll(ready.profileId);
+  } on Object catch (error) {
+    debugPrint('[forge.widget] background action skipped: $error');
+  } finally {
+    await _clearWidgetPending(integration, uri);
+    integration?.dispose();
+    if (result is BootstrapReady) {
+      await result.runtime.dispose();
+    }
+  }
+}
+
+/// Clears the in-flight marker for the surface [uri] named.
+///
+/// Runs on every path, including failure: a marker left set renders a spinner
+/// forever on a row nothing is working on, which is the one state worse than no
+/// feedback at all.
+Future<void> _clearWidgetPending(
+  _MobileIntegration? integration,
+  Uri uri,
+) async {
+  final WidgetSurface? surface = WidgetSurface.fromWire(
+    uri.queryParameters[WidgetPlatformContract.paramSurface],
+  );
+  if (integration == null || surface == null) {
+    return;
+  }
+  try {
+    await integration.widgetChannel.setPendingAction(surface, null);
+  } on Object {
+    // Best effort; the next publish overwrites the container anyway.
+  }
 }
 
 /// Owns the asynchronous production bootstrap: it opens the encrypted database,
@@ -223,10 +349,24 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
   /// global hotkey, autostart). Null on mobile so those builds are unaffected.
   _DesktopIntegration? _desktop;
 
+  bool _syncForegroundActive = true;
+
+  /// Drives automatic backup (R-BACKUP-001, R-BACKUP-003). Lives here rather than
+  /// in the composition root so that a test which bootstraps the app does not
+  /// inherit a live timer — bootstrap builds the policy, production starts it.
+  TimerAutomaticBackupDriver? _backupDriver;
+
+  /// Moves attachment bytes after a sync pass. Started here for the same reason as
+  /// the backup driver: bootstrap builds the policy, production starts the timer.
+  AttachmentTransferDriver? _attachmentTransfers;
+  VoidCallback? _attachmentSyncListener;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _startAutomaticBackup();
+    _startAttachmentTransfers();
     // Compose the mobile platform adapters behind their existing ports. Guarded
     // by platform so desktop/Linux is entirely unaffected; a missing capability
     // degrades gracefully and never blocks the local-first app.
@@ -239,6 +379,11 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
     if (_isDesktopPlatform) {
       _desktop = _DesktopIntegration.build();
     }
+    // Bootstrap already restored any linked session. Launch therefore reaches
+    // only an exchange-capable host and maps to one push-and-pull reconcile.
+    final SyncRuntimeHost? runtimeHost = widget.ready.syncService?.runtimeHost;
+    runtimeHost?.setForegroundActive(true);
+    runtimeHost?.trigger(SyncTriggerSource.appLaunch);
     // Launch trigger: reconcile once the first frame is scheduled so bootstrap
     // completion never waits on the OS scheduler (R-NOTIFY-004).
     _triggerReconcile(ReconciliationTrigger.launch);
@@ -246,6 +391,9 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    unawaited(_stopAttachmentTransfers());
+    _backupDriver?.dispose();
+    _backupDriver = null;
     widget.ready.syncService?.dispose();
     _mobile?.dispose();
     _desktop?.dispose();
@@ -255,12 +403,30 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final SyncRuntimeHost? runtimeHost = widget.ready.syncService?.runtimeHost;
     if (state == AppLifecycleState.resumed) {
+      if (!_syncForegroundActive) {
+        _syncForegroundActive = true;
+        runtimeHost?.setForegroundActive(true);
+        runtimeHost?.trigger(SyncTriggerSource.appResume);
+      }
       // Resume trigger: the horizon may have shifted (time passed, timezone or
       // permission changed) while backgrounded (R-NOTIFY-004).
       _triggerReconcile(ReconciliationTrigger.resume);
       // Refresh the home-screen widget surfaces from the latest local state.
       _mobile?.onResume();
+      // A resume is the cheapest moment to notice a backup has come due: the app
+      // is foreground, the user is present, and the interval/change rules decide
+      // whether anything actually runs.
+      _tickAutomaticBackup();
+      return;
+    }
+    if (_syncForegroundActive) {
+      _syncForegroundActive = false;
+      // Background execution stays best-effort. Fixed connectivity/fallback
+      // cadence is disabled before one capability-dependent flush request.
+      runtimeHost?.setForegroundActive(false);
+      runtimeHost?.trigger(SyncTriggerSource.appBackground);
     }
   }
 
@@ -268,6 +434,10 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
+
+  /// Android hosts the Storage Access Framework document bridge.
+  static bool get _isAndroidPlatform =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   /// Fire-and-forget reconciliation. Errors are swallowed here because the
   /// service already maps OS/transport failures to diagnostics on reminder
@@ -280,10 +450,121 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
     );
   }
 
+  /// Starts the automatic-backup timer and asks the policy once immediately.
+  ///
+  /// The immediate ask matters: a device that was off for a week would otherwise
+  /// wait out a full tick interval before its first backup, which is exactly the
+  /// window in which a user is most likely to be recovering from something.
+  void _startAutomaticBackup() {
+    final AutomaticBackupScheduler? scheduler =
+        widget.ready.automaticBackupScheduler;
+    if (scheduler == null) {
+      return;
+    }
+    final TimerAutomaticBackupDriver driver = TimerAutomaticBackupDriver(
+      scheduler: scheduler,
+    );
+    _backupDriver = driver;
+    driver.start();
+    _tickAutomaticBackup();
+  }
+
+  /// Starts attachment byte transfers and links them to sync's outcome.
+  ///
+  /// Sync carries an attachment's METADATA; the file itself moves separately, so a
+  /// row can land here before its bytes exist. This is what closes that gap — with
+  /// it unstarted, a second device shows an attachment with no file behind it.
+  ///
+  /// The listener reads sync's own "last success" instant and the driver triggers
+  /// only when it advances, so a status emission that reports no new progress
+  /// costs nothing.
+  void _startAttachmentTransfers() {
+    final AttachmentTransferDriver? driver = widget.ready.attachmentTransfers;
+    if (driver == null) {
+      return;
+    }
+    _attachmentTransfers = driver;
+    driver.start();
+    final SupabaseSyncService? sync = widget.ready.syncService;
+    if (sync == null) {
+      return;
+    }
+    void onStatus() =>
+        driver.onSyncSucceeded(sync.status.value.lastSuccessAtUtcMicros);
+    sync.status.addListener(onStatus);
+    _attachmentSyncListener = onStatus;
+  }
+
+  Future<void> _stopAttachmentTransfers() async {
+    final VoidCallback? listener = _attachmentSyncListener;
+    if (listener != null) {
+      widget.ready.syncService?.status.removeListener(listener);
+      _attachmentSyncListener = null;
+    }
+    await _attachmentTransfers?.dispose();
+    _attachmentTransfers = null;
+  }
+
+  /// Asks the backup policy whether anything is due. Fire-and-forget: a declined
+  /// or failed tick must never surface as an error on a screen the user did not
+  /// ask about, and the previous backups are untouched either way.
+  void _tickAutomaticBackup() {
+    final AutomaticBackupScheduler? scheduler =
+        widget.ready.automaticBackupScheduler;
+    if (scheduler == null) {
+      return;
+    }
+    unawaited(scheduler.backupIfDue());
+  }
+
   /// The route the app opens on: the retained first-run/onboarding flow on a
-  /// genuine first launch, otherwise the usable zero-config Today.
-  String get _initialLocation =>
-      widget.ready.wasSeeded ? '/onboarding' : '/today';
+  /// genuine first launch, otherwise the surface a widget tap asked for, else
+  /// the usable zero-config Today.
+  ///
+  /// A COLD start from a widget tap arrives as the platform's initial route
+  /// (`forge://widget/open?surface=…`), not through the router's exception path,
+  /// and `overridePlatformDefaultLocation` deliberately discards it. Reading it
+  /// here is what makes a tap work when Forge was not already running — the more
+  /// common case in real use, since the point of a widget is to not open the app.
+  String get _initialLocation {
+    if (widget.ready.wasSeeded) {
+      return '/onboarding';
+    }
+    return _coldStartWidgetRoute() ?? '/today';
+  }
+
+  /// The surface route named by the platform's initial route, when a widget tap
+  /// launched the app. Never throws on a malformed route.
+  String? _coldStartWidgetRoute() {
+    final String initial =
+        WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+    if (initial.isEmpty || initial == '/') {
+      return null;
+    }
+    final Uri? uri = Uri.tryParse(initial);
+    if (uri == null || !WidgetLinkDispatcher.isWidgetLink(uri)) {
+      return null;
+    }
+    return _widgetLinkDispatcher.resolve(uri).route;
+  }
+
+  /// Resolves widget taps that arrive while Forge is already running, and starts
+  /// the signed command a check-off tap carries.
+  ///
+  /// Navigation happens immediately and the command settles behind it: the
+  /// bridge re-verifies signature, profile binding and freshness, so a forged
+  /// link opens a screen and writes nothing.
+  String? _resolveWidgetLink(Uri uri) {
+    final WidgetLinkResolution resolution = _widgetLinkDispatcher.resolve(uri);
+    final WidgetIntent? intent = resolution.intent;
+    if (intent != null) {
+      unawaited(_widgetLinkDispatcher.execute(intent));
+    }
+    return resolution.route;
+  }
+
+  WidgetLinkDispatcher get _widgetLinkDispatcher =>
+      WidgetLinkDispatcher(bridge: _mobile?.widgetBridge);
 
   @override
   Widget build(BuildContext context) {
@@ -293,6 +574,14 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
       overrides: [
         databaseRuntimeFactoryProvider.overrideWithValue(ready.runtimeFactory),
         activeProfileProvider.overrideWithValue(ready.profileId),
+
+        // Account chrome identity: the reactive display-name read behind the
+        // app-bar account chip. Reactive because a sync pull can project a new
+        // display name onto the local profile with no interaction on this
+        // device.
+        profileIdentityReaderProvider.overrideWithValue(ready.profileIdentity),
+        avatarImageCacheProvider.overrideWithValue(ready.avatarImageCache),
+
         quickCaptureAreaProvider.overrideWithValue(ready.quickCaptureAreaId),
         homeClockProvider.overrideWithValue(ready.clock),
         homeLayoutStoreProvider.overrideWithValue(ready.layoutStore),
@@ -304,6 +593,12 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
         appearanceProfileProvider.overrideWithValue(ready.profileId),
         appearancePreferencesStoreProvider.overrideWithValue(
           ready.appearanceStore,
+        ),
+        // Developer options: off by default, so every surface stays
+        // plain-language until the user turns it on in Settings.
+        developerOptionsProfileProvider.overrideWithValue(ready.profileId),
+        developerOptionsStoreProvider.overrideWithValue(
+          ready.developerOptionsStore,
         ),
         taskQueryServiceProvider.overrideWithValue(ready.taskQuery),
         taskCommandServiceProvider.overrideWithValue(ready.taskCommands),
@@ -322,6 +617,9 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
         focusSessionReadProvider.overrideWithValue(ready.focusSessionRead),
         focusCommandServiceProvider.overrideWithValue(ready.focusCommands),
         focusClockProvider.overrideWithValue(ready.clock),
+        focusResumeReconcilerProvider.overrideWithValue(
+          ready.focusResumeReconciler,
+        ),
         focusDefaultAreaProvider.overrideWithValue(ready.quickCaptureAreaId),
 
         // Tasks tab (R-TASK-*): list, detail, recurrence, trash + purge.
@@ -399,6 +697,43 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
         ),
         savedFiltersStoreProvider.overrideWithValue(ready.savedFilters),
 
+        // The task editor's tag vocabulary, resolved through the search
+        // feature's filter-options application contract (which already returns
+        // only live, non-archived tags). The editor stores the ids it is given
+        // here, so a selected tag always resolves to a real row — the previous
+        // free-text field persisted typed names as ids and they were dropped by
+        // the `INSERT OR IGNORE` attach.
+        // The task editor's Life Area options, read through the areas feature's
+        // application contract. Without this the editor hid the field entirely,
+        // so a task's Life Area could be set on creation but never changed.
+        // Archived areas are excluded: offering one would let a task be filed
+        // into an area the rest of the app treats as retired.
+        tasksAreaOptionsLoaderProvider.overrideWithValue(() async {
+          final List<LifeAreaSummary> areas = await ready.areaQuery.list(
+            ready.profileId,
+            includeArchived: false,
+          );
+          return <TaskAreaOption>[
+            for (final LifeAreaSummary area in areas)
+              TaskAreaOption(id: area.id, name: area.name),
+          ];
+        }),
+        // The task editor's relation pickers. Candidates are searched by title
+        // and an empty query lists recent items, so the picker is useful the
+        // moment it opens; the id travels internally and is never rendered.
+        taskRelationSearchProvider.overrideWithValue(
+          _taskRelationSearch(ready),
+        ),
+        taskRelationTitleProvider.overrideWithValue(_taskRelationTitle(ready)),
+        tasksTagOptionsLoaderProvider.overrideWithValue(() async {
+          final List<SearchFilterOption> tags = await ready.searchFilterOptions
+              .tags(ready.profileId);
+          return <TaskTagOption>[
+            for (final SearchFilterOption tag in tags)
+              TaskTagOption(id: tag.id, name: tag.label),
+          ];
+        }),
+
         // Life Areas tab (R-GEN-002): query + command services.
         areasProfileProvider.overrideWithValue(ready.profileId),
         lifeAreaQueryServiceProvider.overrideWithValue(ready.areaQuery),
@@ -442,6 +777,25 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
           ready.notificationSettingsStore,
         ),
         reminderServiceProvider.overrideWithValue(ready.reminderService),
+        // The first-run reminders step. Its provider defaulted to `unsupported`
+        // and was never overridden, so the onboarding permission step existed,
+        // rendered, and always reported that reminders were unavailable — the OS
+        // prompt was never reached. This is the up-front ask.
+        onboardingReminderPermissionProvider.overrideWithValue(() async {
+          final PermissionStatus status = await ready.reminderService.transport
+              .requestPermission();
+          return switch (status) {
+            PermissionStatus.granted => OnboardingPermissionOutcome.granted,
+            PermissionStatus.denied || PermissionStatus.permanentlyDenied =>
+              OnboardingPermissionOutcome.denied,
+            // Not yet determined after an explicit request means the platform
+            // never presented a prompt, which is a capability fact rather than a
+            // refusal — reported as unsupported so the step offers the honest
+            // alternative instead of blaming the user.
+            PermissionStatus.notDetermined =>
+              OnboardingPermissionOutcome.unsupported,
+          };
+        }),
         remindersClockProvider.overrideWithValue(ready.clock),
         // Windows and Linux cannot place a reminder with the OS, so due
         // reminders are shown in Forge's in-app list; Android/iOS/macOS keep OS
@@ -455,6 +809,67 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
         // non-destructive staged generation restore.
         if (ready.recoveryCenter != null)
           recoveryCenterProvider.overrideWithValue(ready.recoveryCenter),
+
+        // Backup export (R-BACKUP-001): the other half of the Recovery Center.
+        // Without it the restore surface lists archives the app gives no way to
+        // create.
+        if (ready.backupExport != null)
+          backupExportServiceProvider.overrideWithValue(ready.backupExport),
+
+        // The document bridge that lets an archive leave — and come back to —
+        // storage the app does not own. Android hosts the Storage Access
+        // Framework plugin; every other platform keeps the unsupported default
+        // and simply does not offer the affordance. On desktop the export
+        // directory is already a normal, user-reachable folder, so nothing is
+        // lost there.
+        if (_isAndroidPlatform)
+          documentTransferProvider.overrideWithValue(
+            const PlatformDocumentTransfer(),
+          ),
+
+        // Managed attachments (R-NOTE-006). Until this override existed the
+        // provider stayed null and `noteAttachmentsConfiguredProvider` hid the
+        // attachment UI entirely — the feature was built, tested and unreachable.
+        // Delete data & reset (R-BACKUP-004). Without these the surface renders
+        // but every action is inert, which is the honest default: a reset needs a
+        // durable record, and a backup deletion needs the service that owns the
+        // escrow.
+        if (ready.automaticBackup != null)
+          automaticBackupServiceProvider.overrideWithValue(
+            ready.automaticBackup,
+          ),
+        if (ready.backupFolder != null)
+          backupFolderGrantProvider.overrideWithValue(ready.backupFolder!),
+        if (ready.pendingResets != null)
+          pendingResetStoreProvider.overrideWithValue(ready.pendingResets),
+        resetCloudAvailableProvider.overrideWithValue(
+          ready.syncService != null,
+        ),
+        if (ready.attachmentStore != null)
+          noteAttachmentStoreProvider.overrideWithValue(ready.attachmentStore),
+        // The two platform capabilities the notes feature deliberately does not
+        // own: choosing a file, and handing one to the OS. Without these the
+        // attachment UI appears and every button silently does nothing.
+        noteAttachmentPickerProvider.overrideWithValue(_pickAttachmentSource),
+        noteAttachmentOpenerProvider.overrideWithValue(
+          _openAttachmentExternally,
+        ),
+        if (ready.attachmentReads != null) ...<Override>[
+          noteAttachmentReaderProvider.overrideWithValue(
+            (ProfileId profileId, NoteId noteId) =>
+                ready.attachmentReads!.publishedForNote(
+                  profileId: profileId.value,
+                  noteId: noteId.value,
+                ),
+          ),
+          noteAttachmentUsageProvider.overrideWithValue((
+            ProfileId profileId,
+          ) async {
+            final AttachmentTotals totals = await ready.attachmentReads!
+                .publishedTotals(profileId.value);
+            return AttachmentUsage(bytes: totals.bytes, count: totals.count);
+          }),
+        ],
 
         // Optional cloud sync (R-SYNC-001/005/007): the "Account & sync"
         // surface and its Settings tile appear only when a backend is
@@ -488,6 +903,16 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
           widgetBridgeProvider.overrideWithValue(_mobile!.widgetBridge),
         if (_mobile != null)
           widgetPublisherProvider.overrideWithValue(_mobile!.widgetPublisher),
+        if (_mobile != null)
+          // Lets the Widgets screen republish every surface on demand, and tells
+          // it the bridge is genuinely wired.
+          widgetProfileProvider.overrideWithValue(widget.ready.profileId),
+        if (_mobile != null)
+          widgetSnapshotStoreProvider.overrideWithValue(_mobile!.snapshotStore),
+        if (_mobile != null)
+          widgetPreferencesStoreProvider.overrideWithValue(
+            _mobile!.preferencesStore,
+          ),
 
         // macOS preview biometric app-lock (R-SEC-003, design.md §17): offer
         // the `local_auth` Touch ID / device-credential capability on the macOS
@@ -535,25 +960,96 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
       // Calm/Forge value (combined with the OS reduce-motion setting, which is
       // always respected) without knowing where the preference is stored.
       child: ForgeIntensityHost(
-        child: PresentationPerformanceHost(
-          child: AppLockGateHost(
-            child: _desktop == null
-                ? ForgeApp(config: config, initialLocation: _initialLocation)
-                : DesktopShellBinder(
-                    shell: _desktop!.shell,
-                    capturePort: _desktop!.capturePort,
-                    child: DesktopWidgetHost(
-                      fullApp: ForgeApp(
+        // Reconciles a running focus session's elapsed time against a fresh
+        // clock reading on launch and on every resume (R-FOCUS-002). Mounted
+        // above the app on every platform, so a reboot or clock change is
+        // explained rather than silently trusted.
+        child: FocusResumeBinder(
+          child: PresentationPerformanceHost(
+            child: _SyncRuntimeLockBinder(
+              runtimeHost: widget.ready.syncService?.runtimeHost,
+              child: AppLockGateHost(
+                child: _desktop == null
+                    ? ForgeApp(
                         config: config,
                         initialLocation: _initialLocation,
+                        onWidgetLink: _resolveWidgetLink,
+                      )
+                    : DesktopShellBinder(
+                        shell: _desktop!.shell,
+                        capturePort: _desktop!.capturePort,
+                        child: DesktopWidgetHost(
+                          fullApp: ForgeApp(
+                            config: config,
+                            initialLocation: _initialLocation,
+                            onWidgetLink: _resolveWidgetLink,
+                          ),
+                          roadmapTab: const DesktopRoadmapTab(),
+                          focusTab: const DesktopFocusTab(),
+                        ),
                       ),
-                      roadmapTab: const DesktopRoadmapTab(),
-                      focusTab: const DesktopFocusTab(),
-                    ),
-                  ),
+              ),
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Mirrors the reactive PIN/key lock into the sync runtime without giving
+/// presentation any timer or transport ownership. Riverpod owns this listener;
+/// [SyncRuntimeHost] owns and settles all generation-scoped subscriptions.
+final class _SyncRuntimeLockBinder extends ConsumerStatefulWidget {
+  const _SyncRuntimeLockBinder({
+    required this.runtimeHost,
+    required this.child,
+  });
+
+  final SyncRuntimeHost? runtimeHost;
+  final Widget child;
+
+  @override
+  ConsumerState<_SyncRuntimeLockBinder> createState() =>
+      _SyncRuntimeLockBinderState();
+}
+
+final class _SyncRuntimeLockBinderState
+    extends ConsumerState<_SyncRuntimeLockBinder> {
+  @override
+  void initState() {
+    super.initState();
+    _apply(ref.read(pinLockControllerProvider));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<PinLockState>(pinLockControllerProvider, (
+      PinLockState? previous,
+      PinLockState next,
+    ) {
+      _apply(next);
+    });
+    return widget.child;
+  }
+
+  void _apply(PinLockState state) {
+    final SyncRuntimeHost? runtimeHost = widget.runtimeHost;
+    if (runtimeHost == null) {
+      return;
+    }
+    final bool unlocked = switch (state.phase) {
+      PinLockPhase.locked ||
+      PinLockPhase.retryLimited ||
+      PinLockPhase.recovery => false,
+      PinLockPhase.unavailable ||
+      PinLockPhase.notConfigured ||
+      PinLockPhase.unlocked => true,
+    };
+    unawaited(
+      runtimeHost
+          .setUnlocked(unlocked)
+          .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
     );
   }
 }
@@ -572,6 +1068,8 @@ final class _MobileIntegration {
     required this.biometric,
     required this.sharePort,
     required this.widgetChannel,
+    required this.snapshotStore,
+    required this.preferencesStore,
     required this.widgetBridge,
     required this.widgetPublisher,
     required this.widgetSecret,
@@ -594,6 +1092,11 @@ final class _MobileIntegration {
     // (3) Home-screen widget bridge over `home_widget`, behind the
     //     WidgetHostChannel / WidgetBridge ports.
     final HomeWidgetHostChannel widgetChannel = const HomeWidgetHostChannel();
+    // Retained so the Widgets screen can preview the snapshot each surface last
+    // published. Previewing a mock would have hidden the very bug that shipped:
+    // three surfaces whose snapshot was never written at all.
+    final InMemoryWidgetSnapshotStore snapshotStore =
+        InMemoryWidgetSnapshotStore();
     // A deterministic, local-only bridge secret shared with the native signer.
     final String widgetSecret = 'forge-widget-secret-${ready.profileId.value}';
     final KeyedHashWidgetIntentSigner signer = KeyedHashWidgetIntentSigner(
@@ -608,19 +1111,45 @@ final class _MobileIntegration {
       handlers: <WidgetCommandHandler>[
         TaskWidgetCommandHandler(ready.taskCommands),
         HabitWidgetCommandHandler(ready.habitCommands, ready.clock),
+        // Focus is operable from the widget itself: start, pause/resume, stop.
+        FocusWidgetCommandHandler(
+          commands: ready.focusCommands,
+          today: ready.focusContract,
+          defaultLifeAreaId: ready.quickCaptureAreaId,
+        ),
+        // Home-screen capture appends to the single "Quick Note" note. The text
+        // is staged in the private container, never carried in the intent.
+        QuickNoteWidgetCommandHandler(
+          capture: RepositoryNoteQuickCaptureService(
+            notes: ready.noteRepository,
+            commands: ready.noteCommands,
+            defaultLifeAreaId: ready.quickCaptureAreaId,
+          ),
+          channel: widgetChannel,
+        ),
       ],
       channel: widgetChannel,
-      snapshots: InMemoryWidgetSnapshotStore(),
+      snapshots: snapshotStore,
     );
+    // Every surface gets a real projection. Before this, only Today's tasks and
+    // an empty habits shell were ever published, so the Quick Note, Focus and
+    // Roadmap widgets could never show anything at all.
     final WidgetPublisher widgetPublisher = WidgetPublisher(
       bridge: widgetBridge,
       builder: WidgetSnapshotBuilder(clock: ready.clock),
       clock: ready.clock,
       taskQuery: ready.taskQuery,
       lock: lockGate,
+      habits: ready.habitQuery,
+      notes: RepositoryNoteRecentReadService(notes: ready.noteRepository),
+      goals: ready.goalProgressRead,
+      focus: (ProfileId profileId) =>
+          _focusReadingFor(ready, profileId: profileId),
     );
 
     return _MobileIntegration._(
+      snapshotStore: snapshotStore,
+      preferencesStore: ready.widgetPreferencesStore,
       ready: ready,
       lockGate: lockGate,
       biometric: biometric,
@@ -637,6 +1166,12 @@ final class _MobileIntegration {
   final LocalAuthBiometricAuthenticator biometric;
   final ShareIntentCapturePort sharePort;
   final HomeWidgetHostChannel widgetChannel;
+
+  /// The last-published snapshot per surface, read by the Widgets screen.
+  final InMemoryWidgetSnapshotStore snapshotStore;
+
+  /// Durable per-surface row limits.
+  final WidgetPreferencesStore preferencesStore;
   final ForgeWidgetBridge widgetBridge;
   final WidgetPublisher widgetPublisher;
   final String widgetSecret;
@@ -649,16 +1184,54 @@ final class _MobileIntegration {
       '[forge.mobile] mobile adapters initialized: '
       'home_widget bridge, local_auth biometric, share-intent capture',
     );
+    // Hand the OS a handle to the headless entry point. Without this a widget
+    // action broadcast has nowhere to go: the native receiver starts an engine
+    // and then cannot find a callback, so every tap silently does nothing.
+    unawaited(
+      widgetChannel
+          .registerActionCallback(forgeWidgetBackgroundCallback)
+          .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
+    );
     unawaited(
       widgetChannel
           .publishSecret(widgetSecret)
           .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
     );
+    bindAfterCommitRefresh();
     _publishWidgets();
   }
 
   /// Resume-time refresh of the widget surfaces.
   void onResume() => _publishWidgets();
+
+  /// Coalesces the republish that follows a committed change.
+  ///
+  /// One command can emit several projection hints, and a burst (completing three
+  /// tasks, an import) emits many. Publishing per hint would rebuild five
+  /// snapshots per hint and hammer the launcher with update broadcasts, so hints
+  /// inside one short window collapse into a single publish.
+  Timer? _publishDebounce;
+
+  /// Attaches the after-commit republish. Called once, from the composition root.
+  ///
+  /// Without this the widget only ever caught up on launch or resume: a task
+  /// completed in the app stayed on the home screen until Forge was backgrounded
+  /// and reopened, which reads exactly like a broken widget.
+  void bindAfterCommitRefresh() {
+    ready.afterCommit.register(
+      CallbackAfterCommitHandler(
+        kinds: const <String>{'projection', kSyncOutboxCommittedHintKind},
+        callback: (AfterCommitHint _) {
+          _publishDebounce?.cancel();
+          _publishDebounce = Timer(
+            const Duration(milliseconds: 400),
+            _publishWidgets,
+          );
+          return Future<void>.value();
+        },
+      ),
+    );
+  }
 
   void _publishWidgets() {
     unawaited(
@@ -669,6 +1242,7 @@ final class _MobileIntegration {
   }
 
   void dispose() {
+    _publishDebounce?.cancel();
     unawaited(sharePort.dispose());
   }
 }
@@ -826,8 +1400,14 @@ NoteLinkTargetSearch _noteLinkTargetSearch(BootstrapReady ready) {
       // Roadmaps are not indexed by a search projector; no candidates.
       _ => null,
     };
-    if (searchType == null || query.isEmpty) {
+    if (searchType == null) {
       return const <NoteLinkTargetCandidate>[];
+    }
+    if (query.isEmpty) {
+      // Recents, not nothing. The picker used to render a bare prompt inside a
+      // fixed 220 dp box on open, which gave the user no candidate to act on and
+      // no way to tell whether the feature was broken or simply had no data.
+      return _noteLinkRecents(ready, request.targetType);
     }
     final SearchResults results = await ready.searchService.search(
       ready.profileId,
@@ -846,4 +1426,291 @@ NoteLinkTargetSearch _noteLinkTargetSearch(BootstrapReady ready) {
           ),
     ];
   };
+}
+
+/// Builds the task-editor relation candidate search (R-TASK-003, R-NOTE-002).
+///
+/// Two behaviours, both deliberate:
+///
+///  * A non-empty query searches the unified index by title, so the user finds a
+///    target by the name they know it by rather than by an identifier.
+///  * An **empty** query lists recent items. A picker that opens onto a blank box
+///    gives the user nothing to act on and no way to tell whether the feature is
+///    broken, has no data, or is waiting for input.
+///
+/// Both paths are profile-scoped, so a cross-profile target can never surface
+/// (R-GEN-002); the writing transaction rejects a stale id regardless.
+TaskRelationSearch _taskRelationSearch(BootstrapReady ready) {
+  return (TaskRelationQuery request) async {
+    final String query = request.query.trim();
+    if (query.isEmpty) {
+      return _taskRelationRecents(ready, request.kind);
+    }
+    final String searchType = switch (request.kind) {
+      TaskRelationKind.parentTask => CanonicalEntityType.task,
+      TaskRelationKind.linkedNote => CanonicalEntityType.note,
+    };
+    final SearchResults results = await ready.searchService.search(
+      ready.profileId,
+      query,
+      types: <String>{searchType},
+      prefix: true,
+      limit: 20,
+    );
+    return <TaskRelationCandidate>[
+      for (final SearchResultGroup group in results.groups)
+        for (final SearchHit hit in group.hits)
+          TaskRelationCandidate(id: hit.entityId, title: hit.title),
+    ];
+  };
+}
+
+/// The most recently relevant candidates of [kind], used as the picker's opening
+/// state. Read straight from the owning feature's read model, so no new index or
+/// projection is introduced.
+Future<List<TaskRelationCandidate>> _taskRelationRecents(
+  BootstrapReady ready,
+  TaskRelationKind kind,
+) async {
+  const int limit = 10;
+  switch (kind) {
+    case TaskRelationKind.parentTask:
+      // Live tasks a subtask would plausibly hang under: today's set first, and
+      // the inbox behind it when today is sparse.
+      final List<TaskSummary> today = await ready.taskQuery.list(
+        profileId: ready.profileId,
+        view: TaskListView.inbox,
+      );
+      return <TaskRelationCandidate>[
+        for (final TaskSummary task in today.take(limit))
+          TaskRelationCandidate(id: task.id, title: task.title),
+      ];
+    case TaskRelationKind.linkedNote:
+      // `NoteViewKind.all` is documented as pinned first, then by recency —
+      // exactly the ordering a "recent notes" list wants.
+      // `view` takes no limit, so the window is applied here; the read is
+      // already ordered pinned-then-recency.
+      final List<Note> notes = await ready.noteRepository.view(
+        ready.profileId,
+        NoteViewKind.all,
+      );
+      return <TaskRelationCandidate>[
+        for (final Note note in notes.take(limit))
+          TaskRelationCandidate(id: note.id.value, title: note.title),
+      ];
+  }
+}
+
+/// Resolves a relation target's display title from its id, so an already-set
+/// relation is shown by name. Returns null when the target no longer exists, in
+/// which case the row says the item is unavailable rather than printing the id.
+TaskRelationTitle _taskRelationTitle(BootstrapReady ready) {
+  return (TaskRelationKind kind, String id) async {
+    try {
+      switch (kind) {
+        case TaskRelationKind.parentTask:
+          final TaskDetail? detail = await ready.taskQuery.detail(
+            profileId: ready.profileId,
+            taskId: TaskId(id),
+          );
+          return detail?.title;
+        case TaskRelationKind.linkedNote:
+          final Note? note = await ready.noteRepository.findById(
+            ready.profileId,
+            NoteId(id),
+          );
+          return note?.title;
+      }
+    } on FormatException {
+      // A stored value that is not a well-formed id cannot name anything.
+      return null;
+    }
+  };
+}
+
+/// The recent link candidates of [targetType] shown when the note link picker
+/// opens with an empty query (R-NOTE-002).
+///
+/// Read from each owning feature's existing read model, so no new index or
+/// projection is introduced. Types without a cheap recency read return empty and
+/// the picker falls back to its prompt — honest, and still better than the old
+/// behaviour where *every* type showed nothing.
+Future<List<NoteLinkTargetCandidate>> _noteLinkRecents(
+  BootstrapReady ready,
+  String targetType,
+) async {
+  const int limit = 8;
+  List<NoteLinkTargetCandidate> wrap(Iterable<(String, String)> rows) =>
+      <NoteLinkTargetCandidate>[
+        for (final (String id, String title) in rows.take(limit))
+          NoteLinkTargetCandidate(
+            targetType: targetType,
+            targetId: id,
+            title: title,
+          ),
+      ];
+
+  switch (targetType) {
+    case NoteEntityTargetType.task:
+      // Inbox first: an unscheduled task is the one most likely to want a note.
+      final List<TaskSummary> tasks = await ready.taskQuery.list(
+        profileId: ready.profileId,
+        view: TaskListView.inbox,
+      );
+      return wrap(tasks.map((TaskSummary t) => (t.id, t.title)));
+    case NoteEntityTargetType.goal:
+      final List<Goal> goals = await ready.goalRepository.view(
+        ready.profileId,
+        GoalViewKind.active,
+      );
+      return wrap(goals.map((Goal g) => (g.id.value, g.title)));
+    default:
+      // habit / workout / course have no recency read on the ready surface; the
+      // picker shows its prompt and as-you-type search still works.
+      return const <NoteLinkTargetCandidate>[];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Attachment platform seams (R-NOTE-006, R-SEC-005).
+//
+// Choosing a file and handing one to the operating system are the two moments the
+// attachment feature touches something it does not control, so both live here with
+// the other platform glue rather than inside the feature. The feature only calls
+// the seams the composition root fills.
+//
+// They return a PATH, not bytes: the store then opens it and validates the opened
+// DESCRIPTOR rather than re-checking the path. That ordering is the TOCTOU defence
+// — a path can be swapped between the check and the read, a held descriptor cannot
+// — and returning bytes here would move that decision out of the pipeline that
+// enforces it.
+// ---------------------------------------------------------------------------
+
+/// Opens the platform file chooser, or returns null when the user cancels.
+///
+/// ## Why this may copy the file
+///
+/// The import pipeline needs a real filesystem path: it opens the file, validates
+/// the OPENED descriptor, and reads it under TOCTOU discipline. On Android,
+/// `file_selector` is backed by the Storage Access Framework and `XFile.path` is
+/// frequently a `content://` URI or a SAF document path — **not** a filesystem
+/// path. `FileSystemEntity.type()` then reports "not a file", the pipeline rejects
+/// the import as `notRegularFile`, and the user is told only
+/// "Forge couldn't import that attachment".
+///
+/// So the path is verified before it is trusted, and when it is not a readable
+/// regular file the bytes are materialised into Forge's own temp directory and
+/// that path is handed on instead. The copy is skipped entirely on desktop, where
+/// the picker does return a real path — a 50 MB file is not duplicated for
+/// nothing.
+Future<AttachmentPick?> _pickAttachmentSource() async {
+  final XFile? file = await openFile();
+  if (file == null) {
+    return null;
+  }
+  final String? usablePath = await _materialiseForImport(file);
+  if (usablePath == null) {
+    // Nothing readable came back. Treated as a cancel rather than an error: there
+    // is no file, and the user did nothing wrong.
+    return null;
+  }
+  return AttachmentPick(
+    sourcePath: usablePath,
+    // Display only. Never used as a filesystem path — the store mints its own
+    // opaque path token.
+    displayName: file.name.isEmpty ? _basenameOf(usablePath) : file.name,
+    // Advertised, not trusted: publication re-detects the type from the file's
+    // magic bytes. A vague or wrong value here no longer refuses the import.
+    declaredMime: file.mimeType ?? '',
+  );
+}
+
+/// Returns a path the import pipeline can open, copying only when it must.
+Future<String?> _materialiseForImport(XFile file) async {
+  final String path = file.path;
+  if (path.isNotEmpty) {
+    try {
+      // The fast path: a genuine regular file needs no copy.
+      if (await io.FileSystemEntity.isFile(path)) {
+        return path;
+      }
+    } on io.IOException {
+      // Fall through and copy; an unreadable path is exactly the case this
+      // fallback exists for.
+    }
+  }
+  try {
+    final Uint8List bytes = await file.readAsBytes();
+    if (bytes.isEmpty) {
+      return null;
+    }
+    // Forge's own temp directory, and a name that cannot collide, so two imports
+    // in the same second do not overwrite each other mid-read.
+    final io.Directory temp = await io.Directory.systemTemp.createTemp(
+      'forge-import-',
+    );
+    final io.File staged = io.File(
+      '${temp.path}${io.Platform.pathSeparator}source.bin',
+    );
+    await staged.writeAsBytes(bytes, flush: true);
+    return staged.path;
+  } on Object {
+    // A picker that can neither give a path nor bytes has given us nothing.
+    return null;
+  }
+}
+
+/// Hands an already-decrypted temp file to the OS default handler.
+///
+/// The caller disposes the file immediately afterwards — the least-lived grant.
+/// False means no handler is registered, which is not an error worth a dialog.
+Future<bool> _openAttachmentExternally(String path) async {
+  try {
+    return await launchUrl(io.File(path).uri);
+  } on Object {
+    // A missing handler or a channel failure. Reported as "not accepted" rather
+    // than thrown, because an exception here would crash a preview screen.
+    return false;
+  }
+}
+
+String _basenameOf(String path) {
+  final int slash = path.lastIndexOf(io.Platform.pathSeparator);
+  return slash < 0 ? path : path.substring(slash + 1);
+}
+
+/// Reduces the open focus session to the countdown a widget can render.
+///
+/// An interval session counts DOWN to its planned length; a count-up session has
+/// no target, so it reports elapsed time instead. Both are derived from the
+/// durable wall anchor rather than a ticking value, so a snapshot published
+/// before a reboot still renders the truth (R-FOCUS-002).
+Future<WidgetFocusReading?> _focusReadingFor(
+  BootstrapReady ready, {
+  required ProfileId profileId,
+}) async {
+  final FocusTodaySnapshot? session = await ready.focusContract.activeSession(
+    profileId,
+  );
+  if (session == null) {
+    return null;
+  }
+  final int nowMicros = ready.clock.utcNow().toUtc().microsecondsSinceEpoch;
+  final bool running = session.statusWire == 'running';
+  int elapsed = session.accumulatedDurationSec;
+  if (running) {
+    final int deltaSec = (nowMicros - session.wallAnchorUtc) ~/ 1000000;
+    elapsed += deltaSec < 0 ? 0 : deltaSec;
+  }
+  final int? planned = session.plannedDurationSec;
+  final int remaining = planned == null
+      ? elapsed
+      : (planned - elapsed).clamp(0, planned);
+  return WidgetFocusReading(
+    label: session.linkLabel ?? 'Focus session',
+    remainingSeconds: remaining,
+    isRunning: running,
+    // An interval session runs down to zero; an open-ended one counts up.
+    countsDown: planned != null,
+  );
 }

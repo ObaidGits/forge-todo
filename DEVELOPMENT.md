@@ -212,6 +212,19 @@ The local API exposes the `forge` schema (see `supabase/config.toml` →
 `supabase/tests/`. Reset re-applies migrations and reseeds, giving a clean local
 backend to point a dev build at (`FORGE_SUPABASE_URL=http://127.0.0.1:54321`).
 
+The sync end-to-end gate runs the real client stack against that local backend.
+It is selector-gated — `flutter test test/` skips it and stays hermetic, and a
+selected run fails rather than skips when the backend is missing. Selector,
+setup, assertions, and cleanup:
+[docs/support/local-supabase-sync-gate.md](docs/support/local-supabase-sync-gate.md).
+
+What each sync gate class has actually proved — hermetic automation, the selected
+local backend, the isolated hosted project, and the physical Android-plus-Linux
+journey — is reported per finding, with its evidence status and artifact, in
+[docs/support/sync-hardening-evidence-report.md](docs/support/sync-hardening-evidence-report.md).
+The two external gate classes are **Blocked** on this host, and the report's
+tracked validator refuses readiness wording until both have executed and passed.
+
 ## More
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — system overview and layering.

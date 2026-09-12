@@ -26,7 +26,19 @@ enum ConflictPolicyKind {
 
   /// Rule 8: a delete concurrent with an update. The tombstone wins visible
   /// state; the concurrent update survives here (in trash/conflict).
-  tombstoneUpdatePreserved;
+  tombstoneUpdatePreserved,
+
+  /// A remote row whose strict parent is absent from the **entire** remote
+  /// history, preserved rather than applied.
+  ///
+  /// Only a staged bootstrap can reach this conclusion, because only a bootstrap
+  /// holds the complete history: an ordinary pull page sees a window, so a
+  /// missing parent there is deferred and the page is retried. When the parent is
+  /// missing from all of history it is never arriving — the producing device
+  /// never got it accepted — and applying the child would violate a foreign key.
+  /// Failing instead made adoption impossible forever, and dropping the row would
+  /// lose data, so the row is preserved here and recoverable.
+  unresolvedParentPreserved;
 
   /// The wire/column spelling.
   String get wire => switch (this) {
@@ -34,6 +46,8 @@ enum ConflictPolicyKind {
       'same_field_later_server_wins',
     ConflictPolicyKind.noteConflictCopy => 'note_conflict_copy',
     ConflictPolicyKind.tombstoneUpdatePreserved => 'tombstone_update_preserved',
+    ConflictPolicyKind.unresolvedParentPreserved =>
+      'unresolved_parent_preserved',
   };
 
   /// Parses a column/wire spelling, rejecting unknown values so a corrupt or
@@ -43,6 +57,8 @@ enum ConflictPolicyKind {
       ConflictPolicyKind.sameFieldLaterServerWins,
     'note_conflict_copy' => ConflictPolicyKind.noteConflictCopy,
     'tombstone_update_preserved' => ConflictPolicyKind.tombstoneUpdatePreserved,
+    'unresolved_parent_preserved' =>
+      ConflictPolicyKind.unresolvedParentPreserved,
     _ => throw ArgumentError.value(value, 'value', 'Unknown conflict policy'),
   };
 }
@@ -61,6 +77,27 @@ enum ConflictStatus {
     _ => throw ArgumentError.value(value, 'value', 'Unknown conflict status'),
   };
 }
+
+/// The resolution token recorded when Forge settles a conflict itself, with no
+/// user decision (R-SYNC-004).
+///
+/// Every same-field policy in this file is already **deterministic**: the value
+/// the server accepted later wins, a non-overlapping note merges, and a
+/// tombstone beats a concurrent update. The visible state was therefore never in
+/// doubt — the only thing that turned a settled outcome into a chore was storing
+/// the artifact as `open`, which made the Account & Sync screen report "N
+/// conflicts need attention" and refuse to call the account converged.
+///
+/// Asking is the wrong default. The person editing the same task on a laptop and
+/// a phone has no way to answer "which of these two do you want?" better than
+/// the rule already did, and a prompt they cannot act on is indistinguishable
+/// from a fault. Industry-standard tools settle it and keep history; so does
+/// this.
+///
+/// The losing value is still preserved on the artifact — this marks a conflict
+/// *settled*, never discarded — so it stays recoverable for its full retention
+/// window and remains visible under developer options.
+const String kAutoResolvedByPolicy = 'auto_resolved_by_policy';
 
 /// One durable conflict artifact. It is uniquely identified by its
 /// [remoteArtifactId]; the same artifact pulled twice is the same record.
@@ -167,6 +204,16 @@ final class ConflictArtifact {
       resolvedAtUtc: resolvedAtUtc,
     );
   }
+
+  /// Returns a copy settled by Forge's own deterministic policy, preserving
+  /// every snapshot.
+  ///
+  /// Use this at the moment an artifact is created from an outcome the protocol
+  /// already decided, so the user is never asked to choose between two values on
+  /// their behalf. Idempotent, and safe on an already-auto-settled artifact.
+  ConflictArtifact autoResolved(int nowUtc) => isResolved
+      ? this
+      : resolve(resolution: kAutoResolvedByPolicy, resolvedAtUtc: nowUtc);
 
   @override
   bool operator ==(Object other) =>

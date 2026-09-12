@@ -86,9 +86,9 @@ void main() {
           final DetectedContentType? detected = _policy.detect(header);
           expect(detected, isNotNull, reason: 'seed=$seed mime=$mime');
           expect(
-            AttachmentTypePolicy.acceptedMimes.contains(detected!.mime),
+            AttachmentTypePolicy.recognisedMimes.contains(detected!.mime),
             isTrue,
-            reason: 'seed=$seed detected non-accepted ${detected.mime}',
+            reason: 'seed=$seed detected non-recognised ${detected.mime}',
           );
           expect(detected.mime, mime, reason: 'seed=$seed detected wrong type');
           // safeForPreview ⇔ membership in the preview allowlist.
@@ -98,32 +98,35 @@ void main() {
             reason: 'seed=$seed preview flag inconsistent with allowlist',
           );
 
-          // A correct declaration round-trips; an incorrect one is rejected.
+          // The declaration never overrides the bytes, in either direction: a
+          // correct one round-trips, and a WRONG one is ignored rather than
+          // refusing the file. Vetoing on mismatch blocked valid imports whenever
+          // the OS reported application/octet-stream, and gained nothing — the
+          // declaration is the untrusted input here.
           expect(
             _policy.validate(header: header, declaredMime: mime).mime,
             mime,
-            reason: 'seed=$seed correct declaration rejected',
+            reason: 'seed=$seed correct declaration not honoured',
           );
           final String wrong = mimes.firstWhere((String m) => m != mime);
           expect(
-            () => _policy.validate(header: header, declaredMime: wrong),
-            throwsA(
-              isA<AttachmentRejected>().having(
-                (AttachmentRejected e) => e.reason,
-                'reason',
-                AttachmentRejectionReason.declaredTypeMismatch,
-              ),
-            ),
-            reason: 'seed=$seed mismatched declaration not rejected',
+            _policy.validate(header: header, declaredMime: wrong).mime,
+            mime,
+            reason: 'seed=$seed declaration overrode the detected bytes',
           );
         }
       },
     );
 
     testWithEvidence(
-      _typeEvidence('GARBAGE-REJECTED'),
-      'random and too-short headers are rejected, never silently accepted',
+      _typeEvidence('GARBAGE-STORED-NOT-PREVIEWED'),
+      'random and too-short headers are stored generically, never previewable',
       () {
+        // Attachments used to be REFUSED unless they matched one of five
+        // signatures, so a text file, spreadsheet, video or zip could not be
+        // attached at all. Any file is now accepted; the security property that
+        // actually matters is preserved instead — unidentified bytes are never
+        // marked safe to render inline.
         for (int seed = 0; seed < 500; seed += 1) {
           final Random rng = Random(seed);
           final int len = rng.nextInt(16);
@@ -131,25 +134,26 @@ void main() {
             for (int i = 0; i < len; i += 1) rng.nextInt(256),
           ];
           final DetectedContentType? detected = _policy.detect(header);
-          // If a random header happens to match a real signature, it must be
-          // an accepted type; otherwise it must be rejected (null / throw).
-          if (detected == null) {
+
+          expect(detected, isNotNull, reason: 'seed=$seed nothing returned');
+          if (AttachmentTypePolicy.recognisedMimes.contains(detected!.mime)) {
+            // A random header that happens to match a real signature keeps that
+            // type, and its preview flag must follow the allowlist.
             expect(
-              () => _policy.validate(header: header, declaredMime: ''),
-              throwsA(
-                isA<AttachmentRejected>().having(
-                  (AttachmentRejected e) => e.reason,
-                  'reason',
-                  AttachmentRejectionReason.unsupportedType,
-                ),
-              ),
-              reason: 'seed=$seed unsupported header not rejected',
+              detected.safeForPreview,
+              AttachmentTypePolicy.previewAllowlist.contains(detected.mime),
+              reason: 'seed=$seed preview flag inconsistent',
             );
           } else {
             expect(
-              AttachmentTypePolicy.acceptedMimes.contains(detected.mime),
-              isTrue,
-              reason: 'seed=$seed accepted a non-allowlisted type',
+              detected.mime,
+              AttachmentTypePolicy.unknownMime,
+              reason: 'seed=$seed unidentified bytes must be generic',
+            );
+            expect(
+              detected.safeForPreview,
+              isFalse,
+              reason: 'seed=$seed unidentified bytes must never be previewable',
             );
           }
         }

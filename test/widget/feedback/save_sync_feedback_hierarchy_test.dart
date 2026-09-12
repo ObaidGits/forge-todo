@@ -198,6 +198,8 @@ void main() {
           statusWire: 'running',
           modeWire: 'count_up',
           accumulatedDurationSec: 65,
+          wallAnchorUtc: 1718452800000000,
+          startedAtUtc: 1718452800000000,
         ),
       );
       await tester.pumpWidget(
@@ -337,6 +339,8 @@ final class _FakeFocus implements FocusCommandService, FocusTodayContract {
       statusWire: 'running',
       modeWire: mode.wire,
       accumulatedDurationSec: 0,
+      wallAnchorUtc: 1718452800000000,
+      startedAtUtc: 1718452800000000,
     );
     return _ok(commandId);
   }

@@ -102,6 +102,15 @@ final class _HangingHostChannel implements WidgetHostChannel {
 
   @override
   Future<void> clear(WidgetSurface surface) async {}
+
+  @override
+  Future<String?> takeStagedCapture(String stagingKey) async => null;
+
+  @override
+  Future<void> setPendingAction(
+    WidgetSurface surface,
+    String? targetEntityId,
+  ) async {}
 }
 
 EvidenceMetadata _evidence(String suffix, List<String> requirements) =>

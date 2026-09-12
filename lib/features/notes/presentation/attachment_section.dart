@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/routing/uri_policy.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/ui/components/section.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/notes/application/attachments/attachment_store.dart';
@@ -252,7 +253,7 @@ class _AttachmentSectionState extends ConsumerState<AttachmentSection> {
       );
       ref.invalidate(noteAttachmentListProvider(widget.noteId));
       if (mounted) {
-        _showMessage(l10n.attachmentDeleted);
+        showForgeMessage(context, l10n.attachmentDeleted);
       }
     } on Object {
       if (mounted) {
@@ -381,11 +382,13 @@ class _AttachmentSectionState extends ConsumerState<AttachmentSection> {
     return ok ?? false;
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
-  }
+  /// An unavailable / blocked / failed attachment outcome.
+  ///
+  /// Blocking tier: every caller reports something that did not happen, so the
+  /// message carries a close affordance and does not vanish on a timer. Plain
+  /// confirmations call [showForgeMessage] directly.
+  void _showMessage(String message) =>
+      showForgeMessage(context, message, tier: ForgeMessageTier.blocking);
 }
 
 /// A [SectionIntents] for the attachment section: the heading action imports a

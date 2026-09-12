@@ -5,6 +5,7 @@ import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/local_date.dart';
 import 'package:forge/core/domain/local_date_time.dart';
 import 'package:forge/core/domain/result.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/notifications/application/reminder_command_service.dart';
@@ -401,9 +402,7 @@ class _ReminderEditorScreenState extends ConsumerState<ReminderEditorScreen> {
         if (!mounted) {
           return;
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.reminderCreatedConfirm)),
-        );
+        showForgeMessage(context, context.l10n.reminderCreatedConfirm);
         Navigator.of(context).pop(true);
       case Failed<CommittedCommandResult>(failure: final Failure failure):
         setState(() {

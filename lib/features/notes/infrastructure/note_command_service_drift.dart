@@ -14,6 +14,7 @@ import 'package:forge/features/notes/domain/note_rank.dart';
 import 'package:forge/features/notes/infrastructure/note_canonical_request.dart';
 import 'package:forge/features/notes/infrastructure/note_draft_repository.dart';
 import 'package:forge/features/notes/infrastructure/note_entity_link_repository.dart';
+import 'package:forge/features/notes/infrastructure/note_remote_appliers.dart';
 import 'package:forge/features/notes/infrastructure/note_search_projector.dart';
 import 'package:forge/features/notes/infrastructure/note_write_repository.dart';
 import 'package:forge/features/search/application/search_contracts.dart';
@@ -52,6 +53,9 @@ final class DriftNoteCommandService implements NoteCommandService {
   final IdGenerator idGenerator;
 
   static const int _payloadVersion = 1;
+
+  /// The replicated entity type owned by [NoteLinkApplier].
+  static const String _linkEntity = 'note_link';
 
   int get _now => clock.utcNow().microsecondsSinceEpoch;
 
@@ -255,11 +259,20 @@ final class DriftNoteCommandService implements NoteCommandService {
         nowUtc: now,
       );
     }
-    await _maintainLinks(repo, profileId, noteId, input.body, now);
+    final List<OutboxOperationDraft> linkOps = await _maintainLinks(
+      repo,
+      profileId,
+      noteId,
+      input.body,
+      now,
+    );
     // The new note is now a live title match: re-resolve inbound links that
     // referenced this title (binding a previously missing reference, or making
     // a formerly single match ambiguous) — same commit as the write.
-    await repo.reResolveByNormalizedTarget(profileId.value, normalizedTitle);
+    final List<NoteLink> repaired = await repo.reResolveByNormalizedTarget(
+      profileId.value,
+      normalizedTitle,
+    );
 
     final int epoch = await repo.currentEpoch(profileId.value);
     return SemanticWrite(
@@ -268,6 +281,8 @@ final class DriftNoteCommandService implements NoteCommandService {
       resultPayload: '{"id":"$noteId"}',
       activity: <ActivityDraft>[_activity('created', noteId)],
       dirtyProjections: _dirty(noteId),
+      // Parent-before-child: the note row must exist on the receiving device
+      // before any link whose composite FK points at it.
       outboxGroup: _group(<OutboxOperationDraft>[
         OutboxOperationDraft(
           operationId: idGenerator.uuidV7(),
@@ -276,6 +291,11 @@ final class DriftNoteCommandService implements NoteCommandService {
           opKind: 'insert',
           payload: _notePayload(note),
         ),
+        ...linkOps,
+        // Re-resolution runs after this note's own links were written and may
+        // have rewritten one of them, so its ops go last: within a group the
+        // later op is the one the receiver settles on.
+        ..._repairOps(repaired),
       ], epoch),
     );
   }
@@ -317,22 +337,34 @@ final class DriftNoteCommandService implements NoteCommandService {
     await repo.update(updated, normalizedTitle: newNormalizedTitle);
 
     // The body may have changed the outgoing links; refresh them in-commit.
+    List<OutboxOperationDraft> linkOps = const <OutboxOperationDraft>[];
     if (input.body != null) {
-      await _maintainLinks(repo, profileId, noteId.value, newBody, now);
+      linkOps = await _maintainLinks(
+        repo,
+        profileId,
+        noteId.value,
+        newBody,
+        now,
+      );
     }
 
     // A rename repairs inbound link resolution deterministically: links that
     // referenced the OLD title no longer match (drop to unresolved), and links
     // that referenced the NEW title now bind (or become ambiguous). Both sets
     // are recomputed in the same commit as the write (R-NOTE-003).
+    final List<NoteLink> repaired = <NoteLink>[];
     if (newNormalizedTitle != oldNormalizedTitle) {
-      await repo.reResolveByNormalizedTarget(
-        profileId.value,
-        oldNormalizedTitle,
+      repaired.addAll(
+        await repo.reResolveByNormalizedTarget(
+          profileId.value,
+          oldNormalizedTitle,
+        ),
       );
-      await repo.reResolveByNormalizedTarget(
-        profileId.value,
-        newNormalizedTitle,
+      repaired.addAll(
+        await repo.reResolveByNormalizedTarget(
+          profileId.value,
+          newNormalizedTitle,
+        ),
       );
     }
 
@@ -357,6 +389,8 @@ final class DriftNoteCommandService implements NoteCommandService {
           baseRowVersion: current.revision,
           payload: _notePayload(updated),
         ),
+        ...linkOps,
+        ..._repairOps(repaired),
       ], await repo.currentEpoch(profileId.value)),
     );
   }
@@ -431,7 +465,13 @@ final class DriftNoteCommandService implements NoteCommandService {
 
   /// Parses `[[wiki-links]]` from [body], resolves each by single normalized
   /// title match, and replaces the note's outgoing link set (R-NOTE-003/004).
-  Future<void> _maintainLinks(
+  ///
+  /// Returns the replication ops for the resulting set, deletes first. The order
+  /// is load-bearing: every rewrite mints fresh ids, so the replacement link
+  /// occupies the same `(source_note_id, source_start)` position as the row it
+  /// replaced and an insert applied ahead of the delete would violate
+  /// `ux_note_links_position` on the receiving device.
+  Future<List<OutboxOperationDraft>> _maintainLinks(
     NoteWriteRepository repo,
     ProfileId profileId,
     String noteId,
@@ -473,12 +513,16 @@ final class DriftNoteCommandService implements NoteCommandService {
         ),
       );
     }
-    await repo.replaceLinks(
+    final List<String> removed = await repo.replaceLinks(
       profileId: profileId.value,
       sourceNoteId: noteId,
       links: links,
       nowUtc: nowUtc,
     );
+    return <OutboxOperationDraft>[
+      for (final String removedId in removed) _linkDeleteOp(removedId),
+      for (final NoteLink link in links) _linkOp(link),
+    ];
   }
 
   Future<SemanticWrite> _resolveLinkBody(
@@ -518,6 +562,25 @@ final class DriftNoteCommandService implements NoteCommandService {
       activity: <ActivityDraft>[
         _activity('link_resolved', link.sourceNoteId.value),
       ],
+      // Without this op the explicit choice never leaves the device: the other
+      // one keeps prompting for the same ambiguous link the user already
+      // resolved here.
+      outboxGroup: _group(<OutboxOperationDraft>[
+        _linkOp(
+          NoteLink(
+            id: link.id,
+            profileId: link.profileId,
+            sourceNoteId: link.sourceNoteId,
+            targetTitle: link.targetTitle,
+            normalizedTarget: link.normalizedTarget,
+            label: link.label,
+            sourceStart: link.sourceStart,
+            sourceEnd: link.sourceEnd,
+            targetNoteId: chosenNoteId,
+            resolution: WikiLinkResolution.resolved,
+          ),
+        ),
+      ], await repo.currentEpoch(profileId.value)),
     );
   }
 
@@ -673,6 +736,48 @@ final class DriftNoteCommandService implements NoteCommandService {
       operations: operations,
     );
   }
+
+  List<OutboxOperationDraft> _repairOps(List<NoteLink> repaired) =>
+      <OutboxOperationDraft>[
+        for (final NoteLink link in repaired) _linkOp(link),
+      ];
+
+  /// The replication op for one wiki-link row.
+  ///
+  /// An upsert: the whole row is sent, because a link row is both created and
+  /// rewritten in place (explicit ambiguity resolution, inbound re-resolution)
+  /// and the receiving side must land it either way.
+  ///
+  /// The wire kind is `insert`, not `patch`, because the server rejects a patch
+  /// naming an entity it does not have (`23503 patch references unknown entity`)
+  /// and accepts an insert onto an existing row as the same per-field
+  /// reconciliation a patch performs. As a patch, the FIRST replication of every
+  /// link was rejected group-atomically — taking the note edit that produced it
+  /// down with it — so no device ever learned about the link (task 3.15,
+  /// R-SYNC-003).
+  ///
+  /// The payload is built by [NoteLinkReplicationPayload.encode], which lives
+  /// beside the applier's decoder so the two field-name vocabularies cannot
+  /// drift apart silently.
+  OutboxOperationDraft _linkOp(NoteLink link) => OutboxOperationDraft(
+    operationId: idGenerator.uuidV7(),
+    entityType: _linkEntity,
+    entityId: link.id,
+    opKind: 'insert',
+    payload: NoteCanonicalRequest.encode(
+      NoteLinkReplicationPayload.encode(link),
+    ),
+  );
+
+  /// The replication op retiring a link row the note body no longer contains.
+  /// A link is derived text, not a user document, so this is a hard delete.
+  OutboxOperationDraft _linkDeleteOp(String linkId) => OutboxOperationDraft(
+    operationId: idGenerator.uuidV7(),
+    entityType: _linkEntity,
+    entityId: linkId,
+    opKind: 'delete',
+    payload: NoteCanonicalRequest.encode(<String, Object?>{'id': linkId}),
+  );
 
   String _hash(String title, String body) =>
       NoteCanonicalRequest.stableHash('$title\n$body');

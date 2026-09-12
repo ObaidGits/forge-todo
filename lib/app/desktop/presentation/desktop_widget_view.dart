@@ -80,35 +80,28 @@ class _DesktopWidgetViewState extends ConsumerState<DesktopWidgetView> {
 
     return Material(
       color: theme.colorScheme.surface,
-      child: Column(
+      // The grip is stacked over the content so it occupies the bottom-right
+      // corner without taking a row of height from the widget's actual purpose.
+      child: Stack(
         children: <Widget>[
-          _WidgetHeader(
+          _WidgetBody(
             state: widgetState,
+            prefs: prefs,
+            visibleTabs: visibleTabs,
+            activeTab: activeTab,
+            addFocusNode: _addFocusNode,
+            roadmapTab: widget.roadmapTab,
+            focusTab: widget.focusTab,
             onDragStart: () => unawaited(controller.startDragging()),
           ),
-          if (prefs.alwaysOnTop && !widgetState.alwaysOnTopHonored)
-            const _WaylandPinNotice(),
-          if (visibleTabs.length > 1)
-            _TabBar(
-              tabs: visibleTabs,
-              active: activeTab,
-              onSelect: controller.selectTab,
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: _ResizeGrip(
+              enabled: !prefs.lockPosition,
+              onResizeStart: () => unawaited(controller.startResizing()),
+              onResizeEnd: () => unawaited(controller.rememberWidgetSize()),
             ),
-          Expanded(
-            child: switch (activeTab) {
-              WidgetTab.today => _TodayTab(addFocusNode: _addFocusNode),
-              WidgetTab.notes => _NotesTab(addFocusNode: _addFocusNode),
-              WidgetTab.roadmap =>
-                widget.roadmapTab ??
-                    _EmptyHint(
-                      text: context.l10n.desktopWidgetRoadmapUnavailable,
-                    ),
-              WidgetTab.focus =>
-                widget.focusTab ??
-                    _EmptyHint(
-                      text: context.l10n.desktopWidgetFocusUnavailable,
-                    ),
-            },
           ),
         ],
       ),
@@ -129,6 +122,113 @@ class _DesktopWidgetViewState extends ConsumerState<DesktopWidgetView> {
       return tab;
     }
     return visible.first;
+  }
+}
+
+/// The widget's stacked content: header, optional notices, tabs, active tab.
+///
+/// Extracted from the view's `build` so the resize grip can sit above it in a
+/// Stack without the whole column being re-indented.
+class _WidgetBody extends ConsumerWidget {
+  const _WidgetBody({
+    required this.state,
+    required this.prefs,
+    required this.visibleTabs,
+    required this.activeTab,
+    required this.addFocusNode,
+    required this.onDragStart,
+    this.roadmapTab,
+    this.focusTab,
+  });
+
+  final DesktopWidgetState state;
+  final DesktopWidgetPreferences prefs;
+  final List<WidgetTab> visibleTabs;
+  final WidgetTab activeTab;
+  final FocusNode addFocusNode;
+  final VoidCallback onDragStart;
+  final Widget? roadmapTab;
+  final Widget? focusTab;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final DesktopWidgetController controller = ref.read(
+      desktopWidgetControllerProvider.notifier,
+    );
+    return Column(
+      children: <Widget>[
+        _WidgetHeader(state: state, onDragStart: onDragStart),
+        if (prefs.alwaysOnTop && !state.alwaysOnTopHonored)
+          const _WaylandPinNotice(),
+        if (visibleTabs.length > 1)
+          _TabBar(
+            tabs: visibleTabs,
+            active: activeTab,
+            onSelect: controller.selectTab,
+          ),
+        Expanded(
+          child: switch (activeTab) {
+            WidgetTab.today => _TodayTab(addFocusNode: addFocusNode),
+            WidgetTab.notes => _NotesTab(addFocusNode: addFocusNode),
+            WidgetTab.roadmap =>
+              roadmapTab ??
+                  _EmptyHint(
+                    text: context.l10n.desktopWidgetRoadmapUnavailable,
+                  ),
+            WidgetTab.focus =>
+              focusTab ??
+                  _EmptyHint(text: context.l10n.desktopWidgetFocusUnavailable),
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// The bottom-right corner grip that resizes the frameless widget window.
+///
+/// A frameless window has no OS resize border, so without a drawn grip the
+/// window is resizable in name only — `setResizable(true)` succeeds and the user
+/// still has nothing to drag. That is why dragging the widget's edge did nothing.
+class _ResizeGrip extends StatelessWidget {
+  const _ResizeGrip({
+    required this.enabled,
+    required this.onResizeStart,
+    required this.onResizeEnd,
+  });
+
+  /// False when the position is locked. A locked widget that could still be
+  /// resized would move its own corner, which reads as the lock not working.
+  final bool enabled;
+  final VoidCallback onResizeStart;
+  final VoidCallback onResizeEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!enabled) {
+      return const SizedBox.shrink();
+    }
+    final ThemeData theme = Theme.of(context);
+    return Semantics(
+      label: 'Resize widget',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeDownRight,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onPanStart: (_) => onResizeStart(),
+          onPanEnd: (_) => onResizeEnd(),
+          onPanCancel: onResizeEnd,
+          child: Padding(
+            padding: const EdgeInsets.all(ForgeSpacing.xxs),
+            child: Icon(
+              Icons.open_in_full,
+              size: 12,
+              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -443,6 +543,13 @@ class _TaskRow extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   decoration: completed ? TextDecoration.lineThrough : null,
+                  // Even leading keeps the strike on the text's optical centre
+                  // instead of riding up towards the ascenders, which is what
+                  // the role's 14/20 line height does under default
+                  // proportional leading.
+                  leadingDistribution: completed
+                      ? TextLeadingDistribution.even
+                      : null,
                   color: completed
                       ? theme.colorScheme.onSurfaceVariant
                       : task.isOverdue

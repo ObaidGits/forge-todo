@@ -19,7 +19,7 @@ import '../schema/schema_test_database.dart';
 ///
 /// * the **schema `onCreate` path** over the real Drift `ForgeSchemaDatabase`
 ///   (design §12, data-model §5) — every declared table and the FTS5 index are
-///   created, the recorded schema version is the current v14, and referential
+///   created, the recorded schema version is the current v19, and referential
 ///   integrity is enforced from the first read; and
 /// * the **runtime bootstrap** over the real [ForgeDatabaseRuntimeFactory] —
 ///   a fresh install with no pointer provisions exactly one generation,
@@ -58,14 +58,14 @@ void main() {
 
     testWithEvidence(
       _evidence('SCHEMA'),
-      'every declared table plus the FTS5 index is created at current v14',
+      'every declared table plus the FTS5 index is created at current v19',
       () async {
         // Drift records the current schema version via PRAGMA user_version.
-        expect(db.schemaVersion, 14);
+        expect(db.schemaVersion, 19);
         final List<QueryRow> userVersion = await db
             .customSelect('PRAGMA user_version')
             .get();
-        expect(userVersion.single.data.values.first, 14);
+        expect(userVersion.single.data.values.first, 19);
 
         final Set<String> present = await _sqliteTableNames(db);
         // Every Drift-declared table exists in the freshly created store.
@@ -145,7 +145,7 @@ void main() {
       idGenerator: FakeIdGenerator.sequential(),
       initialGeneration: DatabaseGeneration(
         id: GenerationId('generation-0001'),
-        schemaVersion: 14,
+        schemaVersion: 19,
       ),
       processId: 909,
     );
@@ -165,13 +165,13 @@ void main() {
         expect(runtime.state, DatabaseRuntimeState.ready);
         expect(runtime.unitOfWork, isNotNull);
         expect(runtime.activeGeneration.id.value, 'generation-0001');
-        expect(runtime.activeGeneration.schemaVersion, 14);
+        expect(runtime.activeGeneration.schemaVersion, 19);
 
         // The pointer is published only after the store verified.
         final ActiveGenerationRecord? published = await pointer().read();
         expect(published, isNotNull);
         expect(published!.directoryName, 'generation-0001');
-        expect(published.generation.schemaVersion, 14);
+        expect(published.generation.schemaVersion, 19);
       },
     );
 
@@ -198,7 +198,7 @@ void main() {
               idGenerator: FakeIdGenerator.sequential(),
               initialGeneration: DatabaseGeneration(
                 id: GenerationId('generation-0001'),
-                schemaVersion: 14,
+                schemaVersion: 19,
               ),
               processId: 910,
             );

@@ -5,7 +5,6 @@ import 'package:forge/app/capture/global_capture_shortcut_providers.dart';
 import 'package:forge/app/navigation/forge_scaffold.dart';
 import 'package:forge/core/ui/forge_theme.dart';
 import 'package:forge/core/ui/global_capture_shortcut.dart';
-import 'package:forge/features/redesign/presentation/quick_capture_fab.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 import 'package:go_router/go_router.dart';
 
@@ -153,9 +152,12 @@ void main() {
       expect(invocations, 1);
     });
 
-    testWidgets('the compact FAB still opens capture', (
+    testWidgets('the app-bar control still opens capture', (
       WidgetTester tester,
     ) async {
+      // An unassigned chord must never leave capture unreachable. The affordance
+      // is the app-bar action on every route and width (the FAB was removed), so
+      // this asserts the surviving path rather than a specific control's type.
       int invocations = 0;
       await pumpShell(
         tester,
@@ -163,8 +165,12 @@ void main() {
         initialLocation: '/tasks',
         onQuickCapture: () => invocations++,
       );
-      expect(find.byType(QuickCaptureFab), findsOneWidget);
-      await tester.tap(find.byType(QuickCaptureFab));
+      final Finder capture = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byTooltip('Quick capture'),
+      );
+      expect(capture, findsOneWidget);
+      await tester.tap(capture);
       await tester.pumpAndSettle();
       expect(invocations, 1);
     });
@@ -175,10 +181,11 @@ void main() {
       WidgetTester tester,
     ) async {
       await pumpShell(tester, capture: CaptureShortcutAssigned(ctrlN));
-      final AppLocalizations l10n = AppLocalizations.of(
-        tester.element(find.byType(ForgeScaffold)),
-      );
-      await tester.tap(find.byTooltip(l10n.actionShowShortcuts));
+      // Invoked through its binding: the cheatsheet's app-bar button moved to
+      // Settings, but the key stays bound — which is the contract that matters.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       await tester.pumpAndSettle();
       expect(find.textContaining('Ctrl+N'), findsOneWidget);
     });
@@ -188,7 +195,9 @@ void main() {
       final AppLocalizations l10n = AppLocalizations.of(
         tester.element(find.byType(ForgeScaffold)),
       );
-      await tester.tap(find.byTooltip(l10n.actionShowShortcuts));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       await tester.pumpAndSettle();
       expect(
         find.textContaining(l10n.shortcutQuickCaptureNotAssigned),

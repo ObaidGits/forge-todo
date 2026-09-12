@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/security/presentation/pin_field.dart';
@@ -74,11 +75,7 @@ class _PinChangeScreenState extends ConsumerState<PinChangeScreen> {
     }
   }
 
-  void _announce(String message) {
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(SnackBar(content: Text(message)));
-  }
+  void _announce(String message) => showForgeMessage(context, message);
 
   @override
   Widget build(BuildContext context) {

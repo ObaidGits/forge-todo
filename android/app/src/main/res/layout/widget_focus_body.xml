@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Focus countdown body (R-WIDGET-001, R-FOCUS-002).
+
+  `Chronometer` is the load-bearing choice. The old widget rendered the remaining
+  time as static text baked in when the snapshot was published, so it was wrong
+  within a second of being drawn and only corrected when the app happened to
+  republish. A Chronometer is ticked by the OS from a base timestamp: it stays
+  correct with zero broadcasts, zero wakeups, and no battery cost.
+
+  It counts DOWN for an interval session (`countDown=true`, API 24+, which is the
+  app's minSdk) and UP for an open-ended one, matching what the session actually
+  is rather than picking one direction for both.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/widget_focus_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textSize="12sp"
+        android:textColor="@color/widget_muted" />
+
+    <Chronometer
+        android:id="@+id/widget_focus_clock"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="30sp"
+        android:textStyle="bold"
+        android:textColor="@color/widget_on_surface" />
+
+    <TextView
+        android:id="@+id/widget_focus_frozen"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        android:textSize="30sp"
+        android:textStyle="bold"
+        android:textColor="@color/widget_on_surface" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:orientation="horizontal"
+        android:gravity="start|center_vertical">
+
+        <Button
+            android:id="@+id/widget_focus_toggle"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:minWidth="76dp"
+            android:textSize="13sp"
+            android:textColor="@color/widget_accent"
+            android:background="@android:color/transparent"
+            android:text="@string/widget_focus_pause" />
+
+        <Button
+            android:id="@+id/widget_focus_stop"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:minWidth="76dp"
+            android:textSize="13sp"
+            android:textColor="@color/widget_muted"
+            android:background="@android:color/transparent"
+            android:text="@string/widget_focus_stop" />
+    </LinearLayout>
+</LinearLayout>

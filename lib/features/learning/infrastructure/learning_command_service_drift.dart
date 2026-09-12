@@ -52,9 +52,10 @@ final class DriftLearningCommandService implements LearningCommandService {
   final IdGenerator idGenerator;
 
   static const int _payloadVersion = 1;
-  static const String _resourceEntity = LearningSearchProjector.kind;
+  static const String _resourceEntity = 'course';
   static const String _itemEntity = 'learning_item';
   static const String _sessionEntity = 'study_session';
+  static const String _sessionEventEntity = 'study_session_event';
 
   int get _now => clock.utcNow().microsecondsSinceEpoch;
 
@@ -97,6 +98,7 @@ final class DriftLearningCommandService implements LearningCommandService {
     final LearningWriteRepository repo = session.repositories
         .resolve<LearningWriteRepository>();
     final int now = _now;
+    final int epoch = await repo.currentEpoch(profileId.value);
     final bool manual = input.progressMode == LearningProgressMode.manual;
 
     final LearningResource resource;
@@ -130,6 +132,7 @@ final class DriftLearningCommandService implements LearningCommandService {
       activityEntity: _resourceEntity,
       activityEntityId: resource.id.value,
       eventType: 'resource_created',
+      epoch: epoch,
       operations: <OutboxOperationDraft>[_resourceOp(resource, insert: true)],
     );
   }
@@ -171,6 +174,7 @@ final class DriftLearningCommandService implements LearningCommandService {
   ) async {
     final LearningWriteRepository repo = session.repositories
         .resolve<LearningWriteRepository>();
+    final int epoch = await repo.currentEpoch(profileId.value);
     final LearningResource? existing = await repo.findResource(
       profileId.value,
       input.resourceId,
@@ -222,6 +226,7 @@ final class DriftLearningCommandService implements LearningCommandService {
       activityEntity: _resourceEntity,
       activityEntityId: updated.id.value,
       eventType: 'resource_updated',
+      epoch: epoch,
       operations: <OutboxOperationDraft>[_resourceOp(updated, insert: false)],
     );
   }
@@ -255,6 +260,7 @@ final class DriftLearningCommandService implements LearningCommandService {
   ) async {
     final LearningWriteRepository repo = session.repositories
         .resolve<LearningWriteRepository>();
+    final int epoch = await repo.currentEpoch(profileId.value);
     final LearningResource? existing = await repo.findResource(
       profileId.value,
       resourceId,
@@ -278,6 +284,7 @@ final class DriftLearningCommandService implements LearningCommandService {
       activityEntity: _resourceEntity,
       activityEntityId: resourceId,
       eventType: 'resource_deleted',
+      epoch: epoch,
       operations: <OutboxOperationDraft>[
         OutboxOperationDraft(
           operationId: idGenerator.uuidV7(),
@@ -327,6 +334,7 @@ final class DriftLearningCommandService implements LearningCommandService {
     final LearningWriteRepository repo = session.repositories
         .resolve<LearningWriteRepository>();
     final int now = _now;
+    final int epoch = await repo.currentEpoch(profileId.value);
     final LearningResource? resource = await repo.findResource(
       profileId.value,
       input.resourceId,
@@ -374,6 +382,7 @@ final class DriftLearningCommandService implements LearningCommandService {
       activityEntity: _itemEntity,
       activityEntityId: itemId,
       eventType: 'item_added',
+      epoch: epoch,
       operations: <OutboxOperationDraft>[_itemOp(item, insert: true)],
     );
   }
@@ -411,6 +420,7 @@ final class DriftLearningCommandService implements LearningCommandService {
   ) async {
     final LearningWriteRepository repo = session.repositories
         .resolve<LearningWriteRepository>();
+    final int epoch = await repo.currentEpoch(profileId.value);
     final LearningItem? existing = await repo.findItem(
       profileId.value,
       input.itemId,
@@ -444,6 +454,7 @@ final class DriftLearningCommandService implements LearningCommandService {
       activityEntity: _itemEntity,
       activityEntityId: updated.id,
       eventType: 'item_updated',
+      epoch: epoch,
       operations: <OutboxOperationDraft>[_itemOp(updated, insert: false)],
     );
   }
@@ -479,6 +490,7 @@ final class DriftLearningCommandService implements LearningCommandService {
   ) async {
     final LearningWriteRepository repo = session.repositories
         .resolve<LearningWriteRepository>();
+    final int epoch = await repo.currentEpoch(profileId.value);
     final LearningItem? item = await repo.findItem(
       profileId.value,
       input.itemId,
@@ -523,6 +535,7 @@ final class DriftLearningCommandService implements LearningCommandService {
       activityEntity: _itemEntity,
       activityEntityId: moved.id,
       eventType: 'item_moved',
+      epoch: epoch,
       operations: <OutboxOperationDraft>[_itemOp(moved, insert: false)],
     );
   }
@@ -579,6 +592,7 @@ final class DriftLearningCommandService implements LearningCommandService {
   ) async {
     final LearningWriteRepository repo = session.repositories
         .resolve<LearningWriteRepository>();
+    final int epoch = await repo.currentEpoch(profileId.value);
     final LearningItem? existing = await repo.findItem(profileId.value, itemId);
     if (existing == null) {
       throw _NotFound('learning.item_not_found', itemId);
@@ -601,6 +615,7 @@ final class DriftLearningCommandService implements LearningCommandService {
       activityEntity: _itemEntity,
       activityEntityId: itemId,
       eventType: code,
+      epoch: epoch,
       operations: <OutboxOperationDraft>[_itemOp(updated, insert: false)],
     );
   }
@@ -642,6 +657,7 @@ final class DriftLearningCommandService implements LearningCommandService {
     final LearningWriteRepository repo = session.repositories
         .resolve<LearningWriteRepository>();
     final int now = _now;
+    final int epoch = await repo.currentEpoch(profileId.value);
     final LearningResource? resource = await repo.findResource(
       profileId.value,
       input.resourceId,
@@ -687,18 +703,17 @@ final class DriftLearningCommandService implements LearningCommandService {
       throw _Validation('learning.invalid_session', cause: e.message);
     }
     await repo.insertSession(sessionRow);
-    await repo.insertSessionEvent(
-      StudySessionEvent(
-        id: idGenerator.uuidV7(),
-        profileId: profileId.value,
-        sessionId: rowId,
-        logicalId: logicalId,
-        kind: StudySessionEventKind.logged,
-        commandId: commandId.value,
-        payloadVersion: _payloadVersion,
-        occurredAtUtc: now,
-      ),
+    final StudySessionEvent loggedEvent = StudySessionEvent(
+      id: idGenerator.uuidV7(),
+      profileId: profileId.value,
+      sessionId: rowId,
+      logicalId: logicalId,
+      kind: StudySessionEventKind.logged,
+      commandId: commandId.value,
+      payloadVersion: _payloadVersion,
+      occurredAtUtc: now,
     );
+    await repo.insertSessionEvent(loggedEvent);
 
     return _write(
       resultCode: 'study_session_logged',
@@ -707,7 +722,13 @@ final class DriftLearningCommandService implements LearningCommandService {
       activityEntity: _sessionEntity,
       activityEntityId: logicalId,
       eventType: 'study_session_logged',
-      operations: <OutboxOperationDraft>[_sessionOp(sessionRow, insert: true)],
+      epoch: epoch,
+      // Parent-before-child: the event's composite FK points at the session
+      // version row, so that row must be applied first.
+      operations: <OutboxOperationDraft>[
+        _sessionOp(sessionRow),
+        _sessionEventOp(loggedEvent),
+      ],
     );
   }
 
@@ -748,6 +769,7 @@ final class DriftLearningCommandService implements LearningCommandService {
     final LearningWriteRepository repo = session.repositories
         .resolve<LearningWriteRepository>();
     final int now = _now;
+    final int epoch = await repo.currentEpoch(profileId.value);
     final StudySession? current = await repo.currentSession(
       profileId.value,
       input.logicalId,
@@ -805,24 +827,23 @@ final class DriftLearningCommandService implements LearningCommandService {
     // version so the partial-unique current index is never violated.
     await repo.clearCurrent(profileId.value, current.id);
     await repo.insertSession(corrected);
-    await repo.insertSessionEvent(
-      StudySessionEvent(
-        id: idGenerator.uuidV7(),
-        profileId: profileId.value,
-        sessionId: newRowId,
-        logicalId: current.logicalId,
-        kind: StudySessionEventKind.corrected,
-        commandId: commandId.value,
-        payload: input.reason == null
-            ? null
-            : LearningCanonicalRequest.encode(<String, Object?>{
-                'reason': input.reason,
-              }),
-        payloadVersion: _payloadVersion,
-        occurredAtUtc: now,
-        supersedesId: current.id,
-      ),
+    final StudySessionEvent correctedEvent = StudySessionEvent(
+      id: idGenerator.uuidV7(),
+      profileId: profileId.value,
+      sessionId: newRowId,
+      logicalId: current.logicalId,
+      kind: StudySessionEventKind.corrected,
+      commandId: commandId.value,
+      payload: input.reason == null
+          ? null
+          : LearningCanonicalRequest.encode(<String, Object?>{
+              'reason': input.reason,
+            }),
+      payloadVersion: _payloadVersion,
+      occurredAtUtc: now,
+      supersedesId: current.id,
     );
+    await repo.insertSessionEvent(correctedEvent);
 
     return _write(
       resultCode: 'study_session_corrected',
@@ -832,7 +853,15 @@ final class DriftLearningCommandService implements LearningCommandService {
       activityEntity: _sessionEntity,
       activityEntityId: current.logicalId,
       eventType: 'study_session_corrected',
-      operations: <OutboxOperationDraft>[_sessionOp(corrected, insert: true)],
+      epoch: epoch,
+      // The superseded version's `is_current` flip is NOT enqueued: the flag is
+      // a projection of `(logical_id, version)` that the receiving applier
+      // recomputes, so replicating it would only re-assert version 1 as current
+      // on a re-delivered page.
+      operations: <OutboxOperationDraft>[
+        _sessionOp(corrected),
+        _sessionEventOp(correctedEvent),
+      ],
     );
   }
 
@@ -886,6 +915,7 @@ final class DriftLearningCommandService implements LearningCommandService {
     required String activityEntityId,
     required String eventType,
     required List<OutboxOperationDraft> operations,
+    required int epoch,
     String? searchEntityId,
   }) {
     return SemanticWrite(
@@ -915,7 +945,7 @@ final class DriftLearningCommandService implements LearningCommandService {
           ? null
           : OutboxGroupDraft(
               groupId: idGenerator.uuidV7(),
-              snapshotEpoch: 0,
+              snapshotEpoch: epoch,
               operations: operations,
             ),
     );
@@ -989,10 +1019,9 @@ final class DriftLearningCommandService implements LearningCommandService {
         }),
       );
 
-  OutboxOperationDraft _sessionOp(
-    StudySession session, {
-    required bool insert,
-  }) => OutboxOperationDraft(
+  /// The replication op for a study-session version row. Append-only: every
+  /// correction is a new version row, never an edit of an earlier one.
+  OutboxOperationDraft _sessionOp(StudySession session) => OutboxOperationDraft(
     operationId: idGenerator.uuidV7(),
     entityType: _sessionEntity,
     entityId: session.id,
@@ -1009,7 +1038,35 @@ final class DriftLearningCommandService implements LearningCommandService {
       'note': session.note,
       'version': session.version,
       'supersedes_id': session.supersedesId,
-      'is_current': session.isCurrent,
     }),
   );
+
+  /// The replication op for an immutable study-session lifecycle event.
+  ///
+  /// `study_session_events` is genuinely append-only — nothing in `lib/` ever
+  /// rewrites a row — so `insert` plus the applier's `INSERT OR IGNORE` is the
+  /// correct pair. `command_id` is deliberately absent: it names a local command
+  /// receipt that does not exist on the receiving device.
+  ///
+  /// Every key here is one [StudySessionEventApplier] reads. The applier keys off
+  /// column names (`event_kind`, `occurred_at_utc`), not the domain field names
+  /// (`kind`, `occurredAtUtc`); emitting the latter would raise nothing and land
+  /// every replicated event as a `logged` event stamped with the server sequence.
+  OutboxOperationDraft _sessionEventOp(StudySessionEvent event) =>
+      OutboxOperationDraft(
+        operationId: idGenerator.uuidV7(),
+        entityType: _sessionEventEntity,
+        entityId: event.id,
+        opKind: 'insert',
+        payload: LearningCanonicalRequest.encode(<String, Object?>{
+          'id': event.id,
+          'session_id': event.sessionId,
+          'logical_id': event.logicalId,
+          'event_kind': event.kind.wire,
+          'payload': event.payload,
+          'payload_version': event.payloadVersion,
+          'occurred_at_utc': event.occurredAtUtc,
+          'supersedes_id': event.supersedesId,
+        }),
+      );
 }

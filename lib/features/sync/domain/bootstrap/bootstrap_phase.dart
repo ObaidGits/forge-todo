@@ -144,11 +144,21 @@ final class BootstrapReport {
 /// Raised when a bootstrap fails. The prior generation remains live and
 /// untouched; this is a Recovery-Mode signal, never a trigger to reset data.
 final class BootstrapException implements Exception {
-  const BootstrapException(this.phase, this.reason);
+  const BootstrapException(this.phase, this.reason, {this.detail});
 
   /// The phase that was executing when the failure occurred.
   final BootstrapPhase phase;
   final String reason;
+
+  /// An explicitly redaction-safe identifier for the cause, or null.
+  ///
+  /// [reason] is developer prose — it is `error.toString()` of whatever was
+  /// wrapped, so it may quote SQL, values, or user strings and must never be
+  /// published. [detail] is the opposite: a caller-supplied, content-free token
+  /// the sync surface may put in a diagnostics code. Keeping the two apart is
+  /// what lets a device nobody can attach a debugger to still report *why* it
+  /// stopped, instead of leaking prose or saying nothing at all.
+  final String? detail;
 
   @override
   String toString() => 'BootstrapException(${phase.name}: $reason)';

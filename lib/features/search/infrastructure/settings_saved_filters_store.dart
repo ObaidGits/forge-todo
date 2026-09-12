@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:forge/app/infrastructure/database/schema/forge_schema.dart';
+import 'package:forge/app/infrastructure/database/settings/portable_settings_writers.dart';
 import 'package:forge/core/domain/clock.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/features/search/application/saved_filters_store.dart';
@@ -18,10 +19,17 @@ import 'package:forge/features/search/domain/search_date_range.dart';
 /// local generation stays the source of truth and the value is fully
 /// reconstructible on startup (mirrors the Today layout store).
 final class SettingsSavedFiltersStore implements SavedFiltersStore {
-  SettingsSavedFiltersStore(this._db, this._clock);
+  SettingsSavedFiltersStore(this._db, this._clock, {this.writer});
 
   final ForgeSchemaDatabase _db;
   final Clock _clock;
+
+  /// How the row is persisted. Null keeps the original device-local upsert, so a
+  /// build with no sync configured — and every test that constructs this store
+  /// with two arguments — behaves exactly as before. The composition root supplies
+  /// the replicating writer, which commits the row and its outbox entry in one
+  /// transaction (R-SYNC-002).
+  final PortableSettingsWriter? writer;
 
   static const String _settingKey = 'search.saved_filters.v1';
 
@@ -55,21 +63,11 @@ final class SettingsSavedFiltersStore implements SavedFiltersStore {
     ProfileId profileId,
     List<SavedSearchFilter> filters,
   ) async {
-    final int now = _clock.utcNow().microsecondsSinceEpoch;
-    await _db.customStatement(
-      'INSERT INTO settings '
-      '(profile_id, setting_key, schema_version, is_encrypted, value, '
-      'updated_at_utc) VALUES (?, ?, ?, 0, ?, ?) '
-      'ON CONFLICT(profile_id, setting_key) DO UPDATE SET '
-      'value = excluded.value, schema_version = excluded.schema_version, '
-      'updated_at_utc = excluded.updated_at_utc',
-      <Object?>[
-        profileId.value,
-        _settingKey,
-        _schemaVersion,
-        _encode(filters),
-        now,
-      ],
+    await (writer ?? DirectPortableSettingsWriter(_db, _clock)).write(
+      profileId: profileId,
+      settingKey: _settingKey,
+      schemaVersion: _schemaVersion,
+      value: _encode(filters),
     );
   }
 

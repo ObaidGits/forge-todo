@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/tasks/presentation/task_labels.dart';
 import 'package:forge/features/tasks/presentation/task_providers.dart';
@@ -20,25 +21,22 @@ void handleTaskFeedback(
   TaskFeedback feedback,
 ) {
   final AppLocalizations l10n = context.l10n;
-  final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
   switch (feedback) {
     case TaskFeedbackNone():
       return;
     case TaskFeedbackUndo(offer: final offer):
-      messenger.clearSnackBars();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(_undoMessage(l10n, offer.messageCode)),
-          action: SnackBarAction(
-            label: l10n.actionUndo,
-            onPressed: () => unawaited(offer.undo()),
-          ),
-        ),
+      // Reversible tier: long enough to actually be undone.
+      showForgeUndoMessage(
+        context,
+        _undoMessage(l10n, offer.messageCode),
+        onUndo: () => unawaited(offer.undo()),
       );
     case TaskFeedbackError(failure: final failure):
-      messenger.clearSnackBars();
-      messenger.showSnackBar(
-        SnackBar(content: Text(TaskLabels.failure(l10n, failure.code))),
+      // Blocking tier: a failure must not auto-dismiss.
+      showForgeMessage(
+        context,
+        TaskLabels.failure(l10n, failure.code),
+        tier: ForgeMessageTier.blocking,
       );
   }
 }

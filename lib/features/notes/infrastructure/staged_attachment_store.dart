@@ -10,6 +10,7 @@ import 'package:forge/features/notes/domain/attachments/attachment.dart';
 import 'package:forge/features/notes/domain/attachments/attachment_content_type.dart';
 import 'package:forge/features/notes/domain/attachments/attachment_quota.dart';
 import 'package:forge/features/notes/domain/attachments/attachment_rejection.dart';
+import 'package:forge/features/notes/infrastructure/attachment_outbox_enqueuer.dart';
 import 'package:forge/features/notes/infrastructure/attachment_repository.dart';
 
 /// Owner entity type recorded in the durable file journal for attachments.
@@ -50,6 +51,7 @@ final class StagedAttachmentStore implements AttachmentStore {
     required this.now,
     this.typePolicy = const AttachmentTypePolicy(),
     this.quota = AttachmentQuota.defaults,
+    this.replication,
   });
 
   final UnitOfWork unitOfWork;
@@ -60,6 +62,12 @@ final class StagedAttachmentStore implements AttachmentStore {
   final AttachmentTypePolicy typePolicy;
   final AttachmentQuota quota;
   final DateTime Function() now;
+
+  /// Enqueues the `attachment` replication operation inside the same transaction
+  /// as the metadata write, so a file can never be published locally with nothing
+  /// queued to upload it. Null in a build with no sync configured, which keeps
+  /// attachments purely local exactly as before.
+  final AttachmentOutboxEnqueuer? replication;
 
   int get _nowUtc => now().toUtc().millisecondsSinceEpoch;
 
@@ -173,6 +181,22 @@ final class StagedAttachmentStore implements AttachmentStore {
           updatedAtUtc: _nowUtc,
         );
         await writes.insertPublished(attachment);
+        // Same transaction as the row above: there is no window in which the file
+        // is published locally and nothing will ever upload it.
+        await replication?.enqueuePublished(
+          tx: tx,
+          profileId: request.profileId,
+          id: attachment.id,
+          noteId: attachment.noteId,
+          displayName: attachment.displayName,
+          declaredMime: attachment.declaredMime,
+          detectedMime: attachment.detectedMime,
+          byteSize: attachment.byteSize,
+          contentHash: attachment.contentHash,
+          wrappedDek: attachment.wrappedDek,
+          cipherVersion: attachment.cipherVersion,
+          nowUtc: _nowUtc,
+        );
         await tx.repositories.resolve<FileJournalRepository>().advance(
           id: journalId,
           state: 'done',
@@ -259,6 +283,15 @@ final class StagedAttachmentStore implements AttachmentStore {
         profileId: profileId,
         attachmentId: attachmentId,
         nowUtc: _nowUtc,
+      );
+      // The tombstone replicates so the other device stops showing the file and
+      // drops its own copy. Needs no key, unlike a publish.
+      await replication?.enqueueDeleted(
+        tx: tx,
+        profileId: profileId,
+        id: attachmentId,
+        noteId: attachment.noteId,
+        deletedAtUtc: _nowUtc,
       );
     });
 

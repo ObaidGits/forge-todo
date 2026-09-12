@@ -62,6 +62,19 @@ final class FakeNotificationTransport implements NotificationTransport {
   @override
   Future<SchedulerCapability> capability() async => _capability;
 
+  /// Records whether a surface asked to open OS notification settings, so the
+  /// "permanently denied" path can be asserted without a platform channel.
+  int openSettingsCalls = 0;
+
+  @override
+  Future<bool> canOpenSystemNotificationSettings() async => true;
+
+  @override
+  Future<bool> openSystemNotificationSettings() async {
+    openSettingsCalls += 1;
+    return true;
+  }
+
   @override
   Future<PermissionStatus> requestPermission() async {
     requestCount += 1;

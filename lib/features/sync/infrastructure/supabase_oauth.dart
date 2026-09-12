@@ -8,6 +8,19 @@ import 'package:url_launcher/url_launcher.dart';
 
 const String forgeOAuthRedirectUri = 'forge://auth/callback';
 
+/// The OIDC `prompt` sent on every Google authorization.
+///
+/// Without it Google reuses whatever account the system browser is already
+/// signed into and returns it without asking. The user then cannot choose a
+/// different account at all: "Continue with Google" flashes the browser and
+/// comes back as the previous account, and even signing out first does not help,
+/// because the *browser's* Google session is untouched by Forge's sign-out.
+///
+/// `select_account` forces the chooser to appear even when exactly one account is
+/// signed in, which is the only way a multi-account user can switch. Supabase
+/// forwards the parameter to Google verbatim, so nothing changes server-side.
+const String forgeGoogleAuthPrompt = 'select_account';
+
 typedef ExternalUriLauncher = Future<bool> Function(Uri uri);
 
 /// Builds Supabase's hosted Google authorization URL and opens it externally.
@@ -29,6 +42,7 @@ final class SupabaseGoogleAuthorizationLauncher
       'flow_type': 'pkce',
       'code_challenge': request.codeChallenge,
       'code_challenge_method': 's256',
+      'prompt': forgeGoogleAuthPrompt,
       if (request.scopes.isNotEmpty) 'scopes': request.scopes.join(' '),
     };
     return _baseUrl

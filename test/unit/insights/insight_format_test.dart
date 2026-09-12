@@ -99,7 +99,10 @@ void main() {
       expect(caption, contains('2024-06-03'));
       expect(caption, contains('2024-06-09'));
       expect(caption, contains('UTC'));
-      expect(caption, contains('area area-1'));
+      // The caption names the *scope*, never the area id: a uuid is not
+      // something a user can map back to one of their own Life Areas.
+      expect(caption, contains('one Life Area'));
+      expect(caption, isNot(contains('area-1')));
       expect(caption, contains('metric-policy-v1'));
     });
   });

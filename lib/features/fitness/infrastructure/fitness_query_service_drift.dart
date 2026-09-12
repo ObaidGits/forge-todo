@@ -37,6 +37,12 @@ final class DriftFitnessQueryService implements FitnessQueryService {
   }) => _reads.sessionHistory(profileId, fromUtc: fromUtc, toUtc: toUtc);
 
   @override
+  Future<List<TemplateExercise>> templateExercises(
+    String profileId,
+    String templateId,
+  ) => _reads.templateExercises(profileId, templateId);
+
+  @override
   Future<List<ExerciseLog>> sessionExercises(
     String profileId,
     String sessionId,

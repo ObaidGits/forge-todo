@@ -51,7 +51,7 @@ final class CaptureUndoLabels {
     required this.summary,
     required this.undoLabel,
     required this.openLabel,
-    required this.shortcutHint,
+    this.shortcutHint,
     required this.undoneAnnouncement,
     required this.failureMessage,
   });
@@ -67,7 +67,13 @@ final class CaptureUndoLabels {
 
   /// The accessible shortcut hint announced with the notice, e.g.
   /// "Press Control or Command + Z to undo".
-  final String shortcutHint;
+  /// The already-localized keyboard hint, or null when the device has no
+  /// physical keyboard.
+  ///
+  /// Nullable because this string is folded into the notice's accessible
+  /// description: announcing "press Control or Command + Z" on a touch-only
+  /// device tells the user to use keys that are not there.
+  final String? shortcutHint;
 
   /// The polite announcement made after a successful undo.
   final String undoneAnnouncement;

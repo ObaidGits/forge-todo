@@ -82,7 +82,7 @@ final class GoalProgressLabels {
 
   /// The already-formatted active-filter value for [lifeAreaId].
   String filterValue(String? lifeAreaId) =>
-      lifeAreaId == null ? allAreasFilter : 'area $lifeAreaId';
+      lifeAreaId == null ? allAreasFilter : 'one Life Area';
 
   static const GoalProgressLabels en = GoalProgressLabels(
     title: 'Goal progress',
@@ -174,9 +174,11 @@ abstract final class GoalProgressFormat {
   static String caption(GoalProgressSummary summary) {
     final String first = summary.period.dayKeys.first;
     final String last = summary.period.dayKeys.last;
+    // Scope is stated, the identifier is not: a raw area uuid is meaningless to a
+    // user. The metric policy version stays, as R-INSIGHT-002 requires.
     final String filter = summary.lifeAreaId == null
         ? 'all areas'
-        : 'area ${summary.lifeAreaId}';
+        : 'one Life Area';
     return '$first – $last · ${summary.period.timezoneId} · $filter · '
         '${summary.metricPolicyVersion}';
   }

@@ -149,10 +149,19 @@ void main() {
       ],
     );
 
-    test('then duplicate normalized names per profile are rejected', () async {
+    test('then duplicate normalized names per profile are ADMITTED', () async {
+      // Changed at schema v16 (R-SYNC-004). The index was UNIQUE and this test
+      // asserted the rejection; that constraint made a name two offline devices
+      // both chose un-appliable, and because a failed change aborts the entire
+      // pull page it would have stopped unrelated entities from syncing too.
+      //
+      // Uniqueness moved to command time (`findIdByNormalizedName`), so a user
+      // still cannot create a duplicate on one device. See
+      // replicated_duplicate_names_test.dart for the replication cases.
       final String profile = await insertProfile(db);
       await insertArea('area-1', profile);
-      await expectLater(insertArea('area-2', profile), throwsSqlite);
+
+      await expectLater(insertArea('area-2', profile), completes);
     });
 
     test('then only one default area per profile is allowed', () async {
@@ -270,15 +279,29 @@ void main() {
           .toSet();
       for (final String expected in <String>[
         'ux_profiles_active',
-        'ux_life_areas_name',
+        // Renamed and relaxed at schema v16: the life-area and tag NAME indexes
+        // are ordinary lookup indexes now, because a name two offline devices
+        // both chose must be storable (R-SYNC-004). The `ux_` forms must be gone
+        // so an upgraded store cannot silently keep the old constraint.
+        'ix_life_areas_name',
         'ux_life_areas_default',
-        'ux_tags_name',
+        'ix_tags_name',
         'idx_outbox_ready',
         'ux_pending_command_group',
         'ux_sync_conflicts_artifact',
         'ux_aggregate_cache_key',
       ]) {
         expect(names, contains(expected), reason: 'missing index $expected');
+      }
+      for (final String retired in <String>[
+        'ux_life_areas_name',
+        'ux_tags_name',
+      ]) {
+        expect(
+          names,
+          isNot(contains(retired)),
+          reason: '$retired was relaxed at v16 and must not be recreated',
+        );
       }
     });
 

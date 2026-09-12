@@ -295,6 +295,7 @@ final class HomeQueryService {
       statusWire: snapshot.statusWire,
       modeWire: snapshot.modeWire,
       accumulatedDurationSec: snapshot.accumulatedDurationSec,
+      wallAnchorUtc: snapshot.wallAnchorUtc,
       plannedDurationSec: snapshot.plannedDurationSec,
       linkLabel: snapshot.linkLabel,
     );

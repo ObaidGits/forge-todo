@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forge/app/appearance/appearance_providers.dart';
 import 'package:forge/app/routing/app_router.dart';
 import 'package:forge/app/routing/uri_policy.dart';
 import 'package:forge/core/domain/id.dart';
@@ -74,6 +75,14 @@ final class NotesWidgetHarness {
     Duration debounce = const Duration(milliseconds: 40),
     Size viewport = const Size(1100, 1800),
     ThemeData? theme,
+
+    /// Shows the Markdown formatting toolbar.
+    ///
+    /// Off by default because that is now the app's default: a note is a plain
+    /// page unless the user asks for formatting tools. Tests that assert on the
+    /// toolbar must opt in, which is the point — it stops a toolbar assertion
+    /// from silently describing a state most users never see.
+    bool advancedFormatting = false,
     double textScale = 1,
     NoteCommandService? commandService,
     List<Override> extraOverrides = const <Override>[],
@@ -89,6 +98,7 @@ final class NotesWidgetHarness {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          advancedNoteFormattingProvider.overrideWithValue(advancedFormatting),
           notesProfileProvider.overrideWithValue(base.profileId),
           notesRepositoryProvider.overrideWithValue(base.reads),
           notesCommandServiceProvider.overrideWithValue(

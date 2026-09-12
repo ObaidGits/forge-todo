@@ -118,9 +118,24 @@ final class SupabaseAuthStateMachine {
   /// Begins a redirect authorization request: mints PKCE/state/nonce, persists
   /// the pending request to secure storage (so a post-restart callback still
   /// verifies), and returns the authorize parameters. Phase → authenticating.
+  /// Starts a redirect authorization.
+  ///
+  /// [redirectUri] overrides [AuthFlowConfig.redirectUri] for this request only.
+  /// It exists for the desktop loopback transport, whose port is not known until
+  /// the listener binds — the app may bind any one of a small set of ports, so the
+  /// redirect cannot be a single compile-time constant there.
+  ///
+  /// The override is **still subject to the exact allowlist**. It can only select
+  /// among redirects that were registered up front, so it cannot be used to point
+  /// the flow somewhere new; the allowlist remains the security boundary.
   Future<Result<AuthorizationRequest>> beginAuthorization({
     bool isReauthentication = false,
+    String? redirectUri,
   }) async {
+    final String redirect = redirectUri ?? config.redirectUri;
+    if (!config.allowlist.isAllowed(redirect)) {
+      return _rejected(AuthFlowRejection.redirectNotAllowed);
+    }
     final PkcePair pair = pkce.createS256();
     final OAuthState state = antiForgery.createState();
     final OAuthNonce nonce = antiForgery.createNonce();
@@ -129,7 +144,7 @@ final class SupabaseAuthStateMachine {
       pkce: pair,
       state: state,
       nonce: nonce,
-      redirectUri: config.redirectUri,
+      redirectUri: redirect,
       createdAtUtcMicros: clock.utcNow().microsecondsSinceEpoch,
       isReauthentication: isReauthentication,
     );
@@ -138,7 +153,7 @@ final class SupabaseAuthStateMachine {
     return Success<AuthorizationRequest>(
       AuthorizationRequest(
         responseType: 'code',
-        redirectUri: config.redirectUri,
+        redirectUri: redirect,
         codeChallenge: pair.challenge.value,
         codeChallengeMethod: pair.challenge.method.wireName,
         state: state,
@@ -163,6 +178,17 @@ final class SupabaseAuthStateMachine {
         .readPendingAuthorization();
     if (pending == null) {
       return _rejected(AuthFlowRejection.noPendingAuthorization);
+    }
+
+    // The callback must arrive on the SAME redirect the request went out on, not
+    // merely on some allowlisted one. With the desktop loopback transport the
+    // allowlist holds several ports, so "allowlisted" alone would let a callback
+    // for port A be accepted while arriving on port B. The code exchange sends
+    // `pending.redirectUri`, so such a mismatch would fail at the provider
+    // anyway; rejecting it here makes the outcome a clear local rejection instead
+    // of an opaque remote `invalid_grant`.
+    if (callback.redirectUri != pending.redirectUri) {
+      return _rejected(AuthFlowRejection.redirectNotAllowed);
     }
 
     // Replay guard: a receipt (keyed by the pending request id) is one-use.
@@ -407,7 +433,10 @@ final class SupabaseAuthStateMachine {
   int _expiryMicros(Duration expiresIn) =>
       clock.utcNow().microsecondsSinceEpoch + expiresIn.inMicroseconds;
 
-  Result<AuthStatus> _rejected(AuthFlowRejection rejection) {
+  /// Generic in the success type so both `handleCallback` (which resolves to an
+  /// [AuthStatus]) and `beginAuthorization` (an [AuthorizationRequest]) share one
+  /// rejection mapping. The mapping itself is unchanged.
+  Result<T> _rejected<T>(AuthFlowRejection rejection) {
     final (FailureKind kind, bool retryable) = switch (rejection) {
       AuthFlowRejection.redirectNotAllowed => (FailureKind.validation, false),
       AuthFlowRejection.stateMismatch => (FailureKind.permission, false),
@@ -420,7 +449,7 @@ final class SupabaseAuthStateMachine {
       ),
       AuthFlowRejection.malformedCallback => (FailureKind.validation, false),
     };
-    return _failure<AuthStatus>(
+    return _failure<T>(
       kind: kind,
       code: 'sync.auth.${rejection.name}',
       retryable: retryable,
@@ -445,6 +474,7 @@ final class SupabaseAuthStateMachine {
       kind: kind,
       code: 'sync.auth.gateway_${error.kind.name}',
       retryable: retryable,
+      redactedCause: error.cause,
     );
   }
 
@@ -452,7 +482,14 @@ final class SupabaseAuthStateMachine {
     required FailureKind kind,
     required String code,
     required bool retryable,
+    String? redactedCause,
   }) => Failed<T>(
-    Failure(kind: kind, code: code, safeMessageKey: code, retryable: retryable),
+    Failure(
+      kind: kind,
+      code: code,
+      safeMessageKey: code,
+      retryable: retryable,
+      redactedCause: redactedCause,
+    ),
   );
 }

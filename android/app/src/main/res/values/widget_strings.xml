@@ -1,21 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  The names and descriptions the LAUNCHER shows in its widget picker.
+
+  These must match the names the Widgets screen uses, because they are the same
+  five things and a user who picks "Focus" from the picker then looks for "Focus"
+  in Forge. They had drifted: the picker said Focus / Today / Habits / Quick Note
+  / Roadmap while the app said Focus countdown / Today's tasks / Habit checklist /
+  Quick note / Roadmap progress.
+
+  The descriptions also have to be true. "Open secure quick capture" described a
+  behaviour the Quick Note widget does not have — it shows the most recent note.
+-->
 <resources>
-    <string name="widget_today_tasks_title">Today</string>
-    <string name="widget_habit_checklist_title">Habits</string>
-    <string name="widget_quick_note_title">Quick Note</string>
-    <string name="widget_study_focus_title">Focus</string>
-    <string name="widget_roadmap_progress_title">Roadmap</string>
+    <string name="widget_today_tasks_title">Today\'s tasks</string>
+    <string name="widget_habit_checklist_title">Habit checklist</string>
+    <string name="widget_quick_note_title">Quick note</string>
+    <string name="widget_study_focus_title">Focus countdown</string>
+    <string name="widget_roadmap_progress_title">Roadmap progress</string>
 
-    <string name="widget_today_tasks_description">Today\'s tasks with quick complete.</string>
-    <string name="widget_habit_checklist_description">Today\'s habits with quick check-in.</string>
-    <string name="widget_quick_note_description">Open secure quick capture.</string>
-    <string name="widget_study_focus_description">Next focus/study countdown.</string>
-    <string name="widget_roadmap_progress_description">Pinned goal roadmap progress.</string>
+    <string name="widget_today_tasks_description">Anything overdue, then what is due today. Tick tasks off without opening Forge.</string>
+    <string name="widget_habit_checklist_description">Tick today\'s habits off without opening Forge.</string>
+    <string name="widget_quick_note_description">Speak, write or paste a note straight into Forge, plus your recent notes.</string>
+    <string name="widget_study_focus_description">A live focus timer you can start, pause and stop from the home screen.</string>
+    <string name="widget_roadmap_progress_description">How far along your active goals are.</string>
 
-    <string name="widget_stale_badge">Stale</string>
-    <string name="widget_placeholder_open">Open Forge</string>
-    <string name="widget_placeholder_locked">Locked — open Forge to view</string>
-    <string name="widget_placeholder_empty">Nothing for today</string>
+    <!-- Placeholders. "Open Forge" is shown when NO snapshot exists yet, which is
+         a first-run state, not an error - so it says what to do rather than
+         reporting a failure the user cannot act on. -->
+    <string name="widget_placeholder_open">Open Forge to fill this in</string>
+    <string name="widget_placeholder_empty">Nothing to show right now</string>
+    <string name="widget_placeholder_locked">Hidden while Forge is locked</string>
+    <string name="widget_stale_badge">Out of date</string>
+
+    <!-- Per-surface empty states. One shared "Nothing to show right now" told a
+         user with no goals exactly as much as it told a user whose read failed:
+         nothing. Each surface now names its own reason and the one thing that
+         would fill it (R-WIDGET-003 honest empty state). -->
+    <string name="widget_empty_today_tasks">Nothing overdue or due today.</string>
+    <string name="widget_empty_today_tasks_cta">Add a task</string>
+    <string name="widget_empty_habit_checklist">No habits scheduled for today.</string>
+    <string name="widget_empty_habit_checklist_cta">Set up a habit</string>
+    <string name="widget_empty_quick_note">No notes yet.</string>
+    <string name="widget_empty_study_focus">No focus session running.</string>
+    <string name="widget_empty_study_focus_cta">Start focusing</string>
+    <string name="widget_empty_roadmap_progress">None of your goals has a roadmap yet.</string>
+    <string name="widget_empty_roadmap_progress_cta">Create a goal</string>
+
+    <!-- Referenced from the layouts and the providers; kept verbatim so the
+         rename above cannot break a resource lookup at build time. -->
     <string name="widget_quick_note_capture">Tap to capture a note</string>
     <string name="widget_row_check_description">Toggle completion</string>
+
+    <!-- Quick capture. Android widgets cannot host a text field - RemoteViews
+         has no editable view - so "type here" is not buildable on any launcher.
+         These three affordances are the honest substitute: two write without any
+         UI at all, and the third opens a floating box, not the app. -->
+    <string name="widget_capture_voice">Speak a note</string>
+    <string name="widget_capture_write">Write a note</string>
+    <string name="widget_capture_paste">Paste clipboard</string>
+    <string name="widget_capture_save">Save</string>
+    <string name="widget_capture_hint">Anything worth keeping</string>
+    <string name="widget_capture_saved">Saved to Quick Note</string>
+    <string name="widget_capture_clipboard_empty">Clipboard is empty</string>
+    <string name="widget_capture_no_voice">No speech recognition on this device</string>
+
+    <!-- Focus controls, driven entirely from the widget (no app launch). -->
+    <string name="widget_focus_start">Start</string>
+    <string name="widget_focus_pause">Pause</string>
+    <string name="widget_focus_resume">Resume</string>
+    <string name="widget_focus_stop">Stop</string>
+    <string name="widget_focus_paused">Paused</string>
+    <string name="widget_focus_recent">Recent sessions</string>
+
+    <!-- Shown when a tap could not be applied without unlocking. -->
+    <string name="widget_action_needs_unlock">Unlock Forge to apply that</string>
+    <string name="widget_action_failed">Could not apply that. Open Forge.</string>
 </resources>

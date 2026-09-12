@@ -3,6 +3,7 @@ import 'package:forge/core/domain/clock.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/local_date.dart';
 import 'package:forge/features/insights/application/period_insights_service.dart';
+import 'package:forge/features/insights/application/weekly_recap.dart';
 import 'package:forge/features/insights/domain/insight_period.dart';
 import 'package:forge/features/insights/domain/insight_trend.dart';
 import 'package:forge/features/insights/domain/period_insight.dart';
@@ -129,6 +130,61 @@ insightComparisonProvider =
       InsightComparisonController,
       PeriodInsightComparison?
     >(InsightComparisonController.new);
+
+/// The plain-English recap the Insights screen renders.
+///
+/// Composed here rather than in the widget so the screen stays a pure function of
+/// one value: it either has a recap to render or it does not, with no partial
+/// states to reason about mid-build.
+/// Not `final`: the widget tests substitute a scripted subclass so the screen can
+/// be exercised at every state — empty, populated, worst-day present — without a
+/// database behind it.
+class WeeklyRecapController extends AsyncNotifier<WeeklyRecap?> {
+  @override
+  Future<WeeklyRecap?> build() async {
+    final ProfileId? profile = ref.watch(insightsProfileProvider);
+    final PeriodInsightsService? service = ref.watch(insightsServiceProvider);
+    final LifeAreaId? area = ref.watch(insightsLifeAreaProvider);
+    final Clock clock = ref.watch(insightsClockProvider);
+    final InsightPeriodKind kind = ref.watch(insightPeriodProvider);
+    if (profile == null || service == null || area == null) {
+      return null;
+    }
+
+    final DateTime now = clock.utcNow();
+    final String timezoneId = clock.timezoneId();
+    final LocalDate anchor = LocalDate(now.year, now.month, now.day);
+    final InsightPeriod current = _resolvePeriod(kind, anchor, timezoneId);
+    final InsightPeriod previous = _resolvePeriod(
+      kind,
+      _previousAnchor(kind, anchor),
+      timezoneId,
+    );
+
+    final PeriodInsight currentInsight = await service.insight(
+      profile,
+      current,
+      lifeAreaId: area,
+    );
+    final PeriodInsight previousInsight = await service.insight(
+      profile,
+      previous,
+      lifeAreaId: area,
+    );
+    return buildWeeklyRecap(
+      comparison: service.compare(currentInsight, previous: previousInsight),
+      days: await service.dailyBreakdown(profile, current, lifeAreaId: area),
+    );
+  }
+
+  void reload() => ref.invalidateSelf();
+}
+
+final AsyncNotifierProvider<WeeklyRecapController, WeeklyRecap?>
+weeklyRecapProvider =
+    AsyncNotifierProvider<WeeklyRecapController, WeeklyRecap?>(
+      WeeklyRecapController.new,
+    );
 
 // ---------------------------------------------------------------------------
 // Pure window arithmetic. Windows are derived from calendar arithmetic (no wall

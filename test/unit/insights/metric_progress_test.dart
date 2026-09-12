@@ -63,7 +63,9 @@ void main() {
         expect(state.rangeLabel, contains('2024-06-03 – 2024-06-09'));
         expect(state.rangeLabel, contains('UTC'));
         // Active filter + metric-policy version.
-        expect(state.filtersLabel, contains('area area-1'));
+        // Scope, not identifier (see InsightLabels.filterValue).
+        expect(state.filtersLabel, contains('one Life Area'));
+        expect(state.filtersLabel, isNot(contains('area-1')));
         expect(state.filtersLabel, contains('metric-policy-v1'));
         // Formula, exclusions, no-data behavior, and a reachable detail.
         expect(state.formulaLabel, labels.taskCompletionFormula);

@@ -97,7 +97,15 @@ final class DesktopWidgetController extends Notifier<DesktopWidgetState> {
     await _windowStateService.capture();
     final DesktopWidgetPreferences prefs = state.preferences;
     final bool honored = await _windowManager.enterWidgetMode(
-      WidgetWindowSpec(alwaysOnTop: prefs.alwaysOnTop, opacity: prefs.opacity),
+      // The remembered size, not the default. The window is frameless, so the
+      // only way it can be sized is Forge's own grip — snapping back to 320x420
+      // on every summon would throw away the size the user just dragged out.
+      WidgetWindowSpec(
+        width: prefs.width,
+        height: prefs.height,
+        alwaysOnTop: prefs.alwaysOnTop,
+        opacity: prefs.opacity,
+      ),
     );
     state = state.copyWith(
       mode: DesktopWidgetMode.widget,
@@ -108,6 +116,9 @@ final class DesktopWidgetController extends Notifier<DesktopWidgetState> {
   /// Expands the sticky back into the full titled window at the last remembered
   /// geometry.
   Future<void> enterFullMode() async {
+    // Remember how big the user made the widget before the window is resized
+    // back to the full app, otherwise the resize is lost on the next summon.
+    await rememberWidgetSize();
     final WindowState restore =
         await _windowStateService.load() ?? WindowState.initial;
     await _windowManager.enterFullMode(restore.clampedToMinimum());
@@ -133,6 +144,43 @@ final class DesktopWidgetController extends Notifier<DesktopWidgetState> {
       activeTab: WidgetTab.today,
       focusAddTick: state.focusAddTick + 1,
     );
+  }
+
+  /// Starts an interactive resize from the widget's bottom-right grip.
+  ///
+  /// Ignored when the position is locked: a locked widget that could still be
+  /// resized would move its own corner, which reads as the lock not working.
+  Future<void> startResizing() async {
+    if (state.preferences.lockPosition) {
+      return;
+    }
+    await _windowManager.startResizing();
+  }
+
+  /// Persists the widget window's current size.
+  ///
+  /// Called when leaving widget mode and when a resize gesture settles. Reading
+  /// the size back from the OS rather than tracking it in Dart means the stored
+  /// value is what the window actually became, including any clamping the
+  /// platform applied.
+  Future<void> rememberWidgetSize() async {
+    if (!state.isWidgetMode) {
+      return;
+    }
+    try {
+      final WindowState current = await _windowManager.currentState();
+      final DesktopWidgetPreferences next = state.preferences.copyWith(
+        width: current.width,
+        height: current.height,
+      );
+      if (next == state.preferences) {
+        return;
+      }
+      state = state.copyWith(preferences: next);
+      await _preferencesStore.save(next);
+    } on Object {
+      // A size we could not read is a size not worth storing.
+    }
   }
 
   /// Selects the visible tab in the compact widget.

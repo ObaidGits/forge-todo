@@ -318,6 +318,18 @@ abstract class AppLocalizations {
   /// **'This item has conflicting changes that need review.'**
   String get errorConflict;
 
+  /// Message for command.receipt_hash_mismatch — the same command id replayed with different arguments (R-GEN-005). A purely local idempotency guard, not a sync conflict, so it must not reuse the generic conflict copy.
+  ///
+  /// In en, this message translates to:
+  /// **'This action was already saved with different details. Reopen the item to see the current version.'**
+  String get errorCommandReplayMismatch;
+
+  /// Message for purge.blocked — a hard purge refused because dependent rows still reference the target. Local and actionable, so it must not reuse the generic conflict copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Some tasks can\'t be deleted yet.'**
+  String get errorPurgeBlocked;
+
   /// No description provided for @errorCapability.
   ///
   /// In en, this message translates to:
@@ -528,6 +540,18 @@ abstract class AppLocalizations {
   /// **'Open focus session'**
   String get homeFocusOpenSession;
 
+  /// Tooltip of the Today focus card's stop control, which ends the open session and keeps the work it recorded (R-HOME-003, R-FOCUS-003).
+  ///
+  /// In en, this message translates to:
+  /// **'Stop focus session'**
+  String get homeFocusStop;
+
+  /// Transient confirmation shown after the Today focus card ends the open session.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus session ended.'**
+  String get homeFocusStopped;
+
   /// No description provided for @focusTitle.
   ///
   /// In en, this message translates to:
@@ -659,6 +683,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'End session'**
   String get focusEnd;
+
+  /// Label of the control that abandons the open focus session without counting it as a completed block (R-FOCUS-003, the cancelled status).
+  ///
+  /// In en, this message translates to:
+  /// **'Discard session'**
+  String get focusDiscard;
+
+  /// Title of the confirmation shown before discarding an open focus session.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard this focus session?'**
+  String get focusDiscardTitle;
+
+  /// Consequence line of the discard-focus-session confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'The time tracked in this session will not be counted as focused work.'**
+  String get focusDiscardConsequence;
+
+  /// States the non-destructive alternative to discarding a focus session.
+  ///
+  /// In en, this message translates to:
+  /// **'Ending the session instead keeps the time it recorded.'**
+  String get focusDiscardBackupImplication;
+
+  /// Transient confirmation shown after an open focus session was discarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus session discarded.'**
+  String get focusDiscarded;
+
+  /// Transient confirmation shown after an open focus session was ended, keeping its recorded work.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus session ended.'**
+  String get focusEnded;
+
+  /// Specific message for the local one-open-session guard (R-FOCUS-003). Replaces the generic sync-conflict copy, which pointed nowhere and described a conflict that had not happened.
+  ///
+  /// In en, this message translates to:
+  /// **'A focus session is already running.'**
+  String get focusAlreadyRunning;
+
+  /// Action on the already-running message that navigates to the session that is actually open.
+  ///
+  /// In en, this message translates to:
+  /// **'View session'**
+  String get focusViewRunningSession;
 
   /// Heading of the calm, informational notice shown when a focus session's elapsed time could not be measured after a device reboot or clock discontinuity (UXR-SCR-007, R-FOCUS-002).
   ///
@@ -1932,11 +2004,143 @@ abstract class AppLocalizations {
   /// **'Estimate (minutes)'**
   String get taskEditorEstimate;
 
-  /// No description provided for @taskEditorTags.
+  /// Heading of the tag chip selector in the task editor. Tags are chosen from the existing vocabulary; the previous free-text 'comma separated' field stored typed names as tag ids, which never matched a real tag.
   ///
   /// In en, this message translates to:
-  /// **'Tags (comma separated)'**
+  /// **'Tags'**
   String get taskEditorTags;
+
+  /// Shown in place of the tag selector when no tag vocabulary is available, instead of a control whose values could not be stored.
+  ///
+  /// In en, this message translates to:
+  /// **'No tags yet. Tags you create elsewhere appear here.'**
+  String get taskEditorTagsUnavailable;
+
+  /// Label of a one-tap estimate preset chip in the task editor.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String taskEditorEstimatePreset(int minutes);
+
+  /// Validation message when the estimate is not a number. Previously an unparseable estimate was silently dropped on save.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number of minutes.'**
+  String get taskEditorEstimateInvalid;
+
+  /// Validation message when the estimate is zero or negative.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least 1 minute.'**
+  String get taskEditorEstimatePositive;
+
+  /// Validation message for a malformed parent-task or linked-note id. Previously a malformed id was swallowed and the task saved without the relation, with no message.
+  ///
+  /// In en, this message translates to:
+  /// **'That id isn\'t valid, so the link can\'t be saved.'**
+  String get taskEditorInvalidId;
+
+  /// Helper text on the optional relation id fields in the task editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. Leave empty for no link.'**
+  String get taskEditorRelationHelper;
+
+  /// Helper text on the read-only parent field when editing an existing task. The update command has no reparenting support, so the field states that rather than accepting a change it would discard.
+  ///
+  /// In en, this message translates to:
+  /// **'The parent task can\'t be changed here.'**
+  String get taskEditorParentFixed;
+
+  /// Label of the parent-task relation row in the task editor. Replaces 'Parent task ID' — the user picks by title and never sees an identifier.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent task'**
+  String get taskEditorParentLabel;
+
+  /// Label of the linked-note relation row in the task editor. Replaces 'Linked note ID'.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked note'**
+  String get taskEditorNoteLabel;
+
+  /// Shown in a relation row when no target is set.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get taskRelationNone;
+
+  /// Action that opens the relation picker when nothing is set.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get taskRelationChoose;
+
+  /// Action that opens the relation picker when a target is already set.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get taskRelationChange;
+
+  /// Tooltip of the control that clears a relation.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove link'**
+  String get taskRelationClear;
+
+  /// Placeholder while a relation target's title is being resolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get taskRelationResolving;
+
+  /// Shown when a relation target cannot be resolved (deleted, or the seam is unwired). The identifier is never shown as a fallback.
+  ///
+  /// In en, this message translates to:
+  /// **'This item is no longer available.'**
+  String get taskRelationUnresolved;
+
+  /// Title of the parent-task picker dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a parent task'**
+  String get taskRelationPickParent;
+
+  /// Title of the linked-note picker dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a note to link'**
+  String get taskRelationPickNote;
+
+  /// Label of the relation picker's search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by title'**
+  String get taskRelationSearchLabel;
+
+  /// Heading above the recent items the relation picker lists before anything is typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get taskRelationRecentHeading;
+
+  /// Empty state when the picker opens and the profile has no candidates of that kind.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to choose from yet.'**
+  String get taskRelationNoneYet;
+
+  /// Empty state when a relation search returns nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching items found.'**
+  String get taskRelationNoMatches;
+
+  /// Shown when the relation search seam is not wired, instead of an empty list that looks broken.
+  ///
+  /// In en, this message translates to:
+  /// **'Choosing an item isn\'t available in this build.'**
+  String get taskRelationUnavailable;
 
   /// No description provided for @taskEditorNoteId.
   ///
@@ -2214,6 +2418,18 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{, once} other{, {count} times}}'**
   String recurrenceSummaryEndCount(int count);
 
+  /// Appended to the plain-language recurrence summary when the series ends on a chosen date.
+  ///
+  /// In en, this message translates to:
+  /// **', until {date}'**
+  String recurrenceSummaryEndDate(String date);
+
+  /// Appended to the recurrence summary when the 'On date' end mode is selected but no date has been chosen yet, so the summary never implies a bound the rule does not have.
+  ///
+  /// In en, this message translates to:
+  /// **', until a date you choose'**
+  String get recurrenceSummaryEndDateMissing;
+
   /// No description provided for @recurrenceTimezone.
   ///
   /// In en, this message translates to:
@@ -2279,12 +2495,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That would create an invalid task hierarchy.'**
   String get errorTaskHierarchy;
-
-  /// No description provided for @errorPurgeBlocked.
-  ///
-  /// In en, this message translates to:
-  /// **'Some tasks can\'t be deleted yet.'**
-  String get errorPurgeBlocked;
 
   /// No description provided for @errorPurgeReconfirm.
   ///
@@ -2598,6 +2808,12 @@ abstract class AppLocalizations {
   /// **'Link'**
   String get noteFormatLink;
 
+  /// Tooltip of the Markdown toolbar's overflow menu on compact widths, where seven 48 dp buttons do not fit and the row previously scrolled with no visible cue.
+  ///
+  /// In en, this message translates to:
+  /// **'More formatting'**
+  String get noteFormatMoreOptions;
+
   /// No description provided for @noteFormattingToolbar.
   ///
   /// In en, this message translates to:
@@ -2886,6 +3102,18 @@ abstract class AppLocalizations {
   /// **'Remove link'**
   String get noteLinkRemove;
 
+  /// Subtitle of a note's outgoing link row. Replaces the raw target uuid, which identified nothing to the user and made every row look the same.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this {type}'**
+  String noteLinkOpenTarget(String type);
+
+  /// Subtitle of a note link row whose target type has no navigable route.
+  ///
+  /// In en, this message translates to:
+  /// **'That item isn\'t available in this profile.'**
+  String get noteLinkTargetUnavailable;
+
   /// No description provided for @noteLinkAdded.
   ///
   /// In en, this message translates to:
@@ -2903,12 +3131,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This link couldn\'t be completed.'**
   String get noteLinkFailed;
-
-  /// No description provided for @noteLinkTargetUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'That item isn\'t available in this profile.'**
-  String get noteLinkTargetUnavailable;
 
   /// No description provided for @noteLinkTypeTask.
   ///
@@ -2969,6 +3191,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search for an item to link'**
   String get noteLinkPickerSearchHint;
+
+  /// Heading above the recent items the note link picker lists before anything is typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get noteLinkPickerRecentHeading;
+
+  /// Empty state when the picker opens and the profile has no candidates of the selected type. Distinct from a query that matched nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing of this kind to link to yet.'**
+  String get noteLinkPickerNoneYet;
 
   /// No description provided for @noteLinkPickerNoMatches.
   ///
@@ -3996,10 +4230,10 @@ abstract class AppLocalizations {
   /// **'Forge found a problem while checking your data and stopped to protect it.'**
   String get recoveryReasonVerificationFailed;
 
-  /// Explanation shown on the Recovery screen when bootstrap detects a likely stale-install scenario on Android: ciphertext from a previous install exists but the Keystore key was cleared on uninstall. It states the cause plainly so the user is not alarmed or confused.
+  /// Explanation shown on the Recovery screen when bootstrap detects a stale-install scenario on Android: ciphertext from a previous install exists but its non-exportable Keystore key was destroyed on uninstall. Names the real cause (Android restored the data, not the key), states plainly that the old data is unrecoverable rather than implying it might be salvaged, and points at cloud sync so Start fresh does not read as losing everything.
   ///
   /// In en, this message translates to:
-  /// **'This can happen when Forge is reinstalled and the previous installation\'s encrypted data was not fully removed. The data cannot be decrypted without the original encryption key, which was cleared during uninstall.'**
+  /// **'This happens when Forge is reinstalled: Android restored the old encrypted data, but the key that unlocks it is created fresh for each install and cannot be restored. The old data can never be opened again. If you use cloud sync, starting fresh is safe — sign in afterwards and your tasks and notes come back from your account.'**
   String get recoveryStaleInstallExplanation;
 
   /// Destructive action on the Recovery screen that erases all local database files so the next bootstrap starts with a clean install. Only surfaced when isLikelyStaleInstall is true. Always behind a confirmation dialog.
@@ -5256,12 +5490,6 @@ abstract class AppLocalizations {
   /// **'Backup you saved'**
   String get recoveryCenterSourceUserBackup;
 
-  /// No description provided for @recoveryCenterSourceSafetyBackup.
-  ///
-  /// In en, this message translates to:
-  /// **'Automatic safety backup'**
-  String get recoveryCenterSourceSafetyBackup;
-
   /// No description provided for @recoveryCenterSize.
   ///
   /// In en, this message translates to:
@@ -5346,17 +5574,17 @@ abstract class AppLocalizations {
   /// **'Forge builds and verifies a fresh copy from this backup, then switches to it in one step. This replaces the data currently on this device.'**
   String get recoveryCenterReplaceConsequence;
 
-  /// No description provided for @recoveryCenterReplaceBackupImplication.
+  /// Retention implication of the replace-restore confirmation. It tells the user to make their own backup because Forge does not write one automatically; the restore keeps the previous generation on disk but exposes no way to switch back to it.
   ///
   /// In en, this message translates to:
-  /// **'Your current data is saved as an automatic safety backup before the switch.'**
+  /// **'Export a backup of your current data first if you might still need it.'**
   String get recoveryCenterReplaceBackupImplication;
 
-  /// No description provided for @recoveryCenterReplaceUndo.
+  /// Irreversibility statement of the replace-restore confirmation. Replaces an earlier claim that an automatic safety backup made the switch undoable, which no code produced.
   ///
   /// In en, this message translates to:
-  /// **'You can restore your current data from that automatic safety backup.'**
-  String get recoveryCenterReplaceUndo;
+  /// **'Once the switch completes, the restored data becomes the active copy and this cannot be undone from Forge.'**
+  String get recoveryCenterReplaceNoUndo;
 
   /// No description provided for @settingsBackup.
   ///
@@ -6762,6 +6990,72 @@ abstract class AppLocalizations {
   /// **'Quiet hours and reminder categories'**
   String get settingsNotificationsSubtitle;
 
+  /// Heading of the mobile home-screen widget settings section. Forge ships five widgets that nothing in the app previously mentioned, so they could only be found by browsing the OS widget picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Home screen widgets'**
+  String get widgetSettingsTitle;
+
+  /// Explains how to add a widget. Forge cannot place one itself; widgets are added from the OS picker on every platform.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a Forge widget from your home screen: touch and hold an empty area, choose Widgets, then pick Forge.'**
+  String get widgetSettingsHowTo;
+
+  /// Shown when the widget platform channel is not wired, instead of offering controls that would do nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Home screen widgets aren\'t available in this build.'**
+  String get widgetSettingsUnavailable;
+
+  /// Heading above the list of widget surfaces Forge provides.
+  ///
+  /// In en, this message translates to:
+  /// **'Available widgets'**
+  String get widgetSettingsAvailableHeading;
+
+  /// Action that republishes every widget surface from the current local data, for when the OS skipped an update.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh widgets now'**
+  String get widgetSettingsRefresh;
+
+  /// Transient confirmation after the widget surfaces were republished.
+  ///
+  /// In en, this message translates to:
+  /// **'Widgets refreshed.'**
+  String get widgetSettingsRefreshed;
+
+  /// Name and one-line description of the today-tasks home-screen widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s tasks — overdue and due today'**
+  String get widgetSurfaceTodayTasks;
+
+  /// Name and description of the habit-checklist home-screen widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Habit checklist — tick habits off without opening Forge'**
+  String get widgetSurfaceHabitChecklist;
+
+  /// Name and description of the quick-note home-screen widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick note — your most recent note'**
+  String get widgetSurfaceQuickNote;
+
+  /// Name and description of the study/focus countdown home-screen widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus countdown — the running or next focus session'**
+  String get widgetSurfaceStudyFocusCountdown;
+
+  /// Name and description of the roadmap-progress home-screen widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Roadmap progress — a pinned goal\'s progress'**
+  String get widgetSurfaceRoadmapProgress;
+
   /// No description provided for @desktopWidgetTabRoadmap.
   ///
   /// In en, this message translates to:
@@ -6821,6 +7115,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Insights'**
   String get navInsights;
+
+  /// Navigation label for the Widgets destination in the More group switcher (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Widgets'**
+  String get navWidgets;
 
   /// Navigation label for the Fitness destination in the More group switcher.
   ///
@@ -6984,10 +7284,10 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get noteConflictClose;
 
-  /// Notice stating attachment import is local-only and remote sync is Post-V1.
+  /// Note shown above the attachment list. Says what actually happens now that attachment bytes replicate: encrypted locally, and transferred to the user's other devices when signed in. The previous wording said sync was 'planned after V1', which stopped being true once byte transfer shipped and would have read as a missing feature.
   ///
   /// In en, this message translates to:
-  /// **'Attachments stay on this device. Remote attachment sync is planned after V1.'**
+  /// **'Files are encrypted on this device and sync to your other devices when you are signed in.'**
   String get attachmentRemoteSyncPostV1;
 
   /// Heading of the first-run/onboarding welcome step.
@@ -7019,6 +7319,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in to sync (optional)'**
   String get onboardingSignIn;
+
+  /// Secondary, optional action on onboarding that finishes setup and opens the recovery center, so a returning user reinstalling the app can find the restore path before entering data into a fresh profile (R-BACKUP-003).
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from a backup'**
+  String get onboardingRestoreBackup;
 
   /// Optional action on onboarding that opens the reminders capability step.
   ///
@@ -7170,6 +7476,24 @@ abstract class AppLocalizations {
   /// **'After'**
   String get recurrenceEditorEndAfter;
 
+  /// RecurrenceEditor label for the chosen end date shown when the 'On date' end mode is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'End date'**
+  String get recurrenceEditorEndDateLabel;
+
+  /// RecurrenceEditor label/tooltip of the affordance that opens the end-date picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose end date'**
+  String get recurrenceEditorEndDatePick;
+
+  /// RecurrenceEditor label for the occurrence-count stepper shown when the 'After' end mode is selected. The count was previously fixed at 10 with no control.
+  ///
+  /// In en, this message translates to:
+  /// **'Occurrences'**
+  String get recurrenceEditorEndCountLabel;
+
   /// RecurrenceEditor stepper decrease tooltip (UXR-LOC-001, UXR-LOC-005).
   ///
   /// In en, this message translates to:
@@ -7259,6 +7583,1152 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Blocked'**
   String get destructiveBlocked;
+
+  /// Accessible label of the app-bar account control when no account is linked. Opens the Account & sync screen; it never starts sign-in directly, so the trust disclosure is always read first.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get accountChipSignedOutLabel;
+
+  /// Tooltip of the app-bar account control when signed out.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to sync across devices'**
+  String get accountChipSignedOutTooltip;
+
+  /// Accessible label of the app-bar account control while a sign-in redirect is in progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in'**
+  String get accountChipSigningInLabel;
+
+  /// Accessible label of the app-bar account control when an account is linked.
+  ///
+  /// In en, this message translates to:
+  /// **'Account: {name}'**
+  String accountChipLinkedLabel(String name);
+
+  /// Accessible label of the app-bar account control when the session expired, the device was revoked, or a different account signed in. The words 'needs attention' carry the state in text so the indicator dot is never the only signal (NFR-A11Y-003).
+  ///
+  /// In en, this message translates to:
+  /// **'Account: {name} — needs attention'**
+  String accountChipAttentionLabel(String name);
+
+  /// Accessible label of the app-bar account control when a profile name exists but no account is linked, so the user is told plainly that nothing is syncing.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} — this device only'**
+  String accountChipLocalOnlyLabel(String name);
+
+  /// Accessible label of the app-bar account control while same-account setup and staged adoption proceed automatically (R-SYNC-001, R-SYNC-005).
+  ///
+  /// In en, this message translates to:
+  /// **'Setting up sync'**
+  String get accountChipSettingUpLabel;
+
+  /// Heading and linked-state label while same-account sync setup proceeds automatically without a profile or merge decision (R-SYNC-001, R-SYNC-005).
+  ///
+  /// In en, this message translates to:
+  /// **'Setting up sync'**
+  String get accountSyncSettingUpTitle;
+
+  /// Plain-language progress shown while automatic same-account adoption is bringing local and account data together (R-SYNC-001, R-SYNC-005).
+  ///
+  /// In en, this message translates to:
+  /// **'Bringing this device up to date'**
+  String get accountSyncBringingUpToDate;
+
+  /// Reassurance shown during automatic same-account adoption; avoids backend/profile jargon and states that local data remains safe (R-SYNC-001, R-SYNC-008, NFR-UX-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Forge is safely bringing together work saved on this device and work already in your account. This happens automatically. Your local data is safe.'**
+  String get accountSyncSetupBody;
+
+  /// Non-destructive escape from sync setup and linked account state; local data remains on the device (R-SYNC-008).
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get accountSyncSignOut;
+
+  /// Secondary diagnostic retry action; never a prerequisite for normal same-account convergence (R-SYNC-005, NFR-UX-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get accountSyncManualRetry;
+
+  /// Helper copy that frames manual sync as a secondary diagnostic retry rather than normal workflow (R-SYNC-005, NFR-UX-001).
+  ///
+  /// In en, this message translates to:
+  /// **'If updates seem delayed, you can ask Forge to try again.'**
+  String get accountSyncManualRetryHint;
+
+  /// Title of the backup export surface (R-BACKUP-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Create a backup'**
+  String get backupExportTitle;
+
+  /// Plain-language explanation opening the backup export surface. States what is captured and where it can be restored from.
+  ///
+  /// In en, this message translates to:
+  /// **'This saves an encrypted copy of everything on this device to a file. You can restore it later from the Recovery Center, on this device or another one.'**
+  String get backupExportIntro;
+
+  /// States the consequence of losing the passphrase before the user creates one. The exported archive leaves the device's at-rest protection, so this is a real and irreversible risk.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup is protected only by the passphrase you choose. Nothing else can open it — if you lose the passphrase, the backup cannot be recovered.'**
+  String get backupExportPassphraseWarning;
+
+  /// Title of the Settings row that opens backup export.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a backup'**
+  String get backupExportSettingsTitle;
+
+  /// Subtitle of the Settings row that opens backup export.
+  ///
+  /// In en, this message translates to:
+  /// **'Save an encrypted copy you can restore later'**
+  String get backupExportSettingsSubtitle;
+
+  /// Label of the button that starts the export.
+  ///
+  /// In en, this message translates to:
+  /// **'Create backup'**
+  String get backupExportAction;
+
+  /// Label of the passphrase field on the backup export surface.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup passphrase'**
+  String get backupExportPassphraseLabel;
+
+  /// Label of the passphrase confirmation field. Confirmation exists because a mistyped passphrase produces an archive nobody can open, and the mistake is only discovered when the backup is needed.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat passphrase'**
+  String get backupExportPassphraseConfirmLabel;
+
+  /// Helper text under the passphrase field stating the length floor and why length is what is asked for.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {count} characters. A long phrase is stronger than a short complicated one.'**
+  String backupExportPassphraseHint(int count);
+
+  /// Validation message when the passphrase field is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a passphrase.'**
+  String get backupExportIssueEmpty;
+
+  /// Validation message when the passphrase is shorter than the policy floor.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least {count} characters.'**
+  String backupExportIssueTooShort(int count);
+
+  /// Validation message when the confirmation field differs from the passphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'The two passphrases do not match.'**
+  String get backupExportIssueMismatch;
+
+  /// Live-region status while the export is in progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating backup…'**
+  String get backupExportRunning;
+
+  /// Live-region status naming the created archive so the user can find it in the Recovery Center.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved as {fileName}.'**
+  String backupExportDone(String fileName);
+
+  /// Action that copies the exported archive into storage the user chooses. This is what makes a backup survive uninstalling the app, since everything under Forge's own directories is deleted with the package.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a copy outside Forge…'**
+  String get backupExportSaveCopy;
+
+  /// Confirmation naming the document the archive was copied to.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy saved as {fileName}.'**
+  String backupExportCopySaved(String fileName);
+
+  /// Failure message when copying the archive to user-chosen storage did not complete. Copying only reads, so the original is untouched.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy couldn\'t be saved. The original backup is unchanged.'**
+  String get backupExportCopyFailed;
+
+  /// Shown when the exported archive could not be read back for copying.
+  ///
+  /// In en, this message translates to:
+  /// **'That backup is no longer on this device.'**
+  String get backupExportCopyMissing;
+
+  /// Action that picks a backup archive from storage outside the app and restores it. After a reinstall this is the only archive that can still exist, because app storage is deleted with the package.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a backup file…'**
+  String get recoveryCenterOpenFile;
+
+  /// Label used in the replace-restore confirmation for an archive opened from outside the app's own storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup file you chose'**
+  String get recoveryCenterOpenedFileLabel;
+
+  /// Appended to the export-succeeded status. Backups are written to app storage, which the OS removes when the package is uninstalled, so the user is told the archive is not yet safe where it landed.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy it somewhere outside this device — uninstalling Forge deletes it.'**
+  String get backupExportCopyOffDevice;
+
+  /// Failure message when the snapshot could not be produced. Export only reads, so it states plainly that nothing was modified.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup could not be created. Your data is unchanged.'**
+  String get backupExportFailedSnapshot;
+
+  /// Failure message when the archive could not be written. Names the partial-file cleanup so the user does not look for a half-written backup.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup could not be saved to disk. The incomplete file was removed and your data is unchanged.'**
+  String get backupExportFailedWrite;
+
+  /// Failure message when no provisioned store was found to snapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no data to back up yet.'**
+  String get backupExportFailedNoStore;
+
+  /// Shown when the export port is not wired, so the surface is honest instead of showing a button that does nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup is not available in this build.'**
+  String get backupExportUnavailable;
+
+  /// Action that opens the Recovery Center after a successful export so the user can see the archive listed.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Recovery Center'**
+  String get backupExportOpenRecovery;
+
+  /// Title of the Settings tile and screen for destroying local data, deleting automatic backups, and clearing the cloud copy. Names deletion plainly rather than a soft euphemism, because every action behind it is irreversible.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete data & reset'**
+  String get settingsResetTitle;
+
+  /// Subtitle of the Settings tile. Lists the three scopes so the user knows what the screen covers before opening it.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete backups, local data, or your cloud copy'**
+  String get settingsResetSubtitle;
+
+  /// Introduction on the reset screen. States that scopes are independent, because the dangerous misreading is that clearing backups also erases data (or vice versa).
+  ///
+  /// In en, this message translates to:
+  /// **'Each option below is a separate, permanent deletion. Nothing is deleted until you confirm it, and choosing one never deletes the others.'**
+  String get resetIntro;
+
+  /// Heading for the action that destroys the automatic backup archives and their keys.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete automatic backups'**
+  String get resetBackupsTitle;
+
+  /// Explains the crypto-shred honestly: the app cannot reach copies the user moved off-device, but destroying the key makes every copy unopenable. Avoids claiming every copy is gone, which would be false.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletes the backup files Forge made automatically, along with the keys that open them. Copies you moved somewhere else stay as files, but nothing will be able to open them again.'**
+  String get resetBackupsBody;
+
+  /// Button that starts the delete-backups confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete backups'**
+  String get resetBackupsAction;
+
+  /// Shown instead of the delete button when no archives exist, so the user is not offered an action that would do nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no automatic backups to delete.'**
+  String get resetBackupsNone;
+
+  /// Confirms how many archive/key pairs were destroyed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 backup deleted.} other{{count} backups deleted.}}'**
+  String resetBackupsDone(int count);
+
+  /// Shown when the shred failed. States that nothing changed so the user does not assume a partial deletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the backups. Nothing was changed.'**
+  String get resetBackupsFailed;
+
+  /// Heading for the action that erases the local database, and optionally the backups and the cloud copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset app data'**
+  String get resetAppDataTitle;
+
+  /// Names what is erased concretely rather than saying 'all data', and points at the two extra scopes so neither is a surprise.
+  ///
+  /// In en, this message translates to:
+  /// **'Erases everything stored on this device: tasks, notes, habits, goals, learning, planner entries and settings. Choose below whether your backups and your cloud copy go too.'**
+  String get resetAppDataBody;
+
+  /// Checkbox for the local database scope.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase data on this device'**
+  String get resetScopeLocalData;
+
+  /// Checkbox for the backup scope. Worded as 'also' because it widens a deletion the user already chose.
+  ///
+  /// In en, this message translates to:
+  /// **'Also delete automatic backups'**
+  String get resetScopeLocalBackups;
+
+  /// Checkbox for the server-side scope.
+  ///
+  /// In en, this message translates to:
+  /// **'Also delete my cloud copy'**
+  String get resetScopeCloudCopy;
+
+  /// Consequence of the cloud scope. Stated because a user may not realise this reaches devices they are not holding.
+  ///
+  /// In en, this message translates to:
+  /// **'Your other signed-in devices will sync to empty as well.'**
+  String get resetScopeCloudCopyHint;
+
+  /// Shown in place of the cloud checkbox when no account is linked, rather than offering an action that cannot happen.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not signed in, so there is no cloud copy to delete.'**
+  String get resetScopeCloudUnavailable;
+
+  /// Reassurance shown when the backups scope is unticked. The recoverability of the operation depends on it, so it is stated rather than implied.
+  ///
+  /// In en, this message translates to:
+  /// **'Your automatic backups are kept unless you tick that box, so this can still be undone.'**
+  String get resetKeepBackupsNote;
+
+  /// Shown when no backups exist, so the user is not left believing a safety net is there.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone: you have no automatic backups to restore from.'**
+  String get resetNoBackupsWarning;
+
+  /// Button that starts the reset confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset app data'**
+  String get resetAppDataAction;
+
+  /// Explains why the app closes: the database can only be erased safely before it is opened, so the work happens on the next launch. Stated up front rather than surprising the user with a closing app.
+  ///
+  /// In en, this message translates to:
+  /// **'Forge will close so the reset can finish. Open it again to start fresh.'**
+  String get resetRestartRequired;
+
+  /// Title of the final confirmation dialog. Asks about permanence because that is the property the user cannot walk back.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently?'**
+  String get resetConfirmTitle;
+
+  /// The confirming button in the dialog. Repeats the consequence instead of saying OK.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently'**
+  String get resetConfirmAction;
+
+  /// The cancelling button. Names what it preserves so the safe choice is the obvious one.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep my data'**
+  String get resetConfirmCancel;
+
+  /// Label for the field that gates the irreversible reset behind a deliberate typed word, so it cannot be triggered by a stray tap.
+  ///
+  /// In en, this message translates to:
+  /// **'Type DELETE to confirm'**
+  String get resetTypeToConfirm;
+
+  /// The exact word the user must type to confirm an irreversible reset.
+  ///
+  /// In en, this message translates to:
+  /// **'DELETE'**
+  String get resetTypeToConfirmWord;
+
+  /// Heading confirming a reset requested on a previous launch actually happened, so the user is not left wondering whether their empty app is a bug.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset finished'**
+  String get resetCompletedTitle;
+
+  /// Body of the post-reset confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data on this device was erased as you asked.'**
+  String get resetCompletedBody;
+
+  /// Shown when a cloud erase was requested but requires a signed-in session, which does not exist during startup. Says when it will happen instead of implying it is done.
+  ///
+  /// In en, this message translates to:
+  /// **'Your cloud copy will be cleared the next time you sign in.'**
+  String get resetCloudPending;
+
+  /// Heading for the Android setting where the user grants Forge lasting access to a folder for automatic backups.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup folder'**
+  String get backupFolderTitle;
+
+  /// Explains why the grant is needed, in terms of the consequence to the user rather than the platform mechanism. Uninstall is named because that is the case people do not anticipate.
+  ///
+  /// In en, this message translates to:
+  /// **'Android deletes anything Forge stores privately when the app is uninstalled — which is exactly when you would need a backup. Choose a folder once and Forge can keep backups there without asking again.'**
+  String get backupFolderWhy;
+
+  /// Button that opens the system folder picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folder'**
+  String get backupFolderChoose;
+
+  /// Button shown when a folder is already granted.
+  ///
+  /// In en, this message translates to:
+  /// **'Change folder'**
+  String get backupFolderChange;
+
+  /// Button that releases the grant. Worded as stopping rather than deleting, because no files are removed.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop using this folder'**
+  String get backupFolderForget;
+
+  /// Confirms the granted folder and that backups go there.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic backups are saved to: {folder}'**
+  String backupFolderGranted(String folder);
+
+  /// Honest statement of the current limitation when no folder is granted. Names the consequence rather than saying the feature is 'not configured'.
+  ///
+  /// In en, this message translates to:
+  /// **'No folder chosen. Automatic backups are stored privately and will be lost if you uninstall Forge.'**
+  String get backupFolderNotSet;
+
+  /// Shown when a previously granted folder is no longer accessible, for example after the user revoked access in system settings. Says what to do rather than only reporting the fault.
+  ///
+  /// In en, this message translates to:
+  /// **'Forge no longer has access to the backup folder. Choose it again to keep making backups.'**
+  String get backupFolderLost;
+
+  /// Shown on desktop, where the app writes to a real path. States why the control is absent rather than hiding it with no explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'This device stores automatic backups in a normal folder, so no permission is needed.'**
+  String get backupFolderUnsupported;
+
+  /// Title of the screen showing one workout template and the exercises it plans. Called a 'plan' in user-facing copy because 'template' did not tell people what it was for.
+  ///
+  /// In en, this message translates to:
+  /// **'Workout plan'**
+  String get fitnessTemplateTitle;
+
+  /// Empty state for a plan with no exercises. States the next action and why it matters, since a plan with nothing in it is what made the feature look broken.
+  ///
+  /// In en, this message translates to:
+  /// **'No exercises in this plan yet. Add the exercises you want to do, then start a workout from it.'**
+  String get fitnessTemplateEmpty;
+
+  /// Button that opens the dialog to append a planned exercise.
+  ///
+  /// In en, this message translates to:
+  /// **'Add exercise'**
+  String get fitnessAddExercise;
+
+  /// Label for the exercise name field, e.g. Bench press.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercise'**
+  String get fitnessExerciseNameLabel;
+
+  /// Example exercise name.
+  ///
+  /// In en, this message translates to:
+  /// **'Bench press'**
+  String get fitnessExerciseNameHint;
+
+  /// Label for the planned number of sets. Optional.
+  ///
+  /// In en, this message translates to:
+  /// **'Sets'**
+  String get fitnessTargetSetsLabel;
+
+  /// Label for the planned number of repetitions per set. Optional.
+  ///
+  /// In en, this message translates to:
+  /// **'Reps'**
+  String get fitnessTargetRepsLabel;
+
+  /// Validation shown when the exercise name is blank.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an exercise name.'**
+  String get fitnessExerciseNameRequired;
+
+  /// Planned target for one exercise.
+  ///
+  /// In en, this message translates to:
+  /// **'{sets} sets × {reps} reps'**
+  String fitnessPlanTarget(int sets, int reps);
+
+  /// Shown for a planned exercise with no sets/reps target, so the absence reads as deliberate rather than as missing data.
+  ///
+  /// In en, this message translates to:
+  /// **'No target set'**
+  String get fitnessPlanNoTarget;
+
+  /// Button that creates today's workout from this plan and opens it. The action that gives a plan its purpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Start workout'**
+  String get fitnessStartWorkout;
+
+  /// Explains why Start workout is unavailable on an empty plan.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one exercise before starting a workout.'**
+  String get fitnessStartWorkoutNeedsExercise;
+
+  /// Button that records one performed set against an exercise in the open workout.
+  ///
+  /// In en, this message translates to:
+  /// **'Add set'**
+  String get fitnessAddSet;
+
+  /// Label for repetitions actually performed in this set.
+  ///
+  /// In en, this message translates to:
+  /// **'Reps'**
+  String get fitnessSetRepsLabel;
+
+  /// Label for the weight lifted in this set. Optional, because body-weight exercises have none.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight'**
+  String get fitnessSetWeightLabel;
+
+  /// Validation shown when a set records neither reps nor weight, which would say nothing happened.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter reps, a weight, or both.'**
+  String get fitnessSetEmpty;
+
+  /// Label for the date of a body-weight entry, so a forgotten day can still be recorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get fitnessWeightDateLabel;
+
+  /// Shown under an exercise in an open workout before any set is logged.
+  ///
+  /// In en, this message translates to:
+  /// **'No sets recorded yet.'**
+  String get fitnessNoSetsYet;
+
+  /// Subtitle of the Settings tile that opens the keyboard shortcut reference. Names the resolved Quick capture binding because that one is user-configurable and the rest are fixed.
+  ///
+  /// In en, this message translates to:
+  /// **'See every keyboard shortcut and the key assigned to Quick capture'**
+  String get settingsShortcutsSubtitle;
+
+  /// Headline of the banner shown when the OS is blocking Forge's notifications. States the fact rather than an apology, because the user needs to know what to fix.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are not allowed'**
+  String get permissionNotificationsBlockedTitle;
+
+  /// Explains the consequence of the block in terms of what the user loses, not in terms of the API that failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders cannot reach you until notifications are allowed for Forge.'**
+  String get permissionNotificationsBlockedBody;
+
+  /// Button that triggers the OS permission prompt. Used only while the OS will still present it.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get permissionAllow;
+
+  /// Button shown once the OS refuses to prompt again, which opens the app's notification settings. Distinct from Allow because tapping Allow at that point would do nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get permissionOpenSettings;
+
+  /// Fallback instruction for a platform with no per-app notification settings screen to deep-link to, so the user still knows what to do.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your system settings and allow notifications for Forge.'**
+  String get permissionBlockedManualHint;
+
+  /// Transient label while the OS prompt is open, so the button cannot be tapped twice.
+  ///
+  /// In en, this message translates to:
+  /// **'Requesting…'**
+  String get permissionRequestingLabel;
+
+  /// Stated on desktop platforms where the reminder is held by an in-process timer rather than an OS alarm. Said plainly because a user who closes the app would otherwise silently miss reminders.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device reminders only arrive while Forge is open.'**
+  String get permissionRemindersNeedAppOpen;
+
+  /// Title of the first-run notification permission step.
+  ///
+  /// In en, this message translates to:
+  /// **'Let Forge remind you'**
+  String get permissionOnboardingTitle;
+
+  /// Pre-permission explanation shown before the OS prompt. Names exactly what notifications are used for and that the choice is reversible, which is what makes an up-front ask acceptable rather than intrusive.
+  ///
+  /// In en, this message translates to:
+  /// **'Forge can send a reminder for tasks, habits and deadlines you schedule. Nothing else is ever sent, and you can change this later in Settings.'**
+  String get permissionOnboardingBody;
+
+  /// Primary action on the first-run permission step.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on reminders'**
+  String get permissionOnboardingAllow;
+
+  /// Declines the first-run ask without penalty. Worded neutrally so declining does not feel like an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get permissionOnboardingSkip;
+
+  /// Confirms a successful grant, so the user knows the action worked rather than having to test it.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders are on.'**
+  String get permissionGrantedConfirmation;
+
+  /// Shown when the user returns from settings without granting, so the banner does not silently persist with no explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are still blocked in system settings.'**
+  String get permissionStillBlocked;
+
+  /// Title of the Insights screen for the weekly period. 'Your week' rather than 'Insights' because it says whose data it is and what span it covers.
+  ///
+  /// In en, this message translates to:
+  /// **'Your week'**
+  String get recapTitleWeek;
+
+  /// Title of the Insights screen for the monthly period.
+  ///
+  /// In en, this message translates to:
+  /// **'Your month'**
+  String get recapTitleMonth;
+
+  /// Heading when no data exists for the period.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to show yet'**
+  String get recapEmptyTitle;
+
+  /// Empty state. Explains the page is derived from the user's own records and what to do to populate it, without naming any internal mechanism.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish a few tasks or log some focus time, then come back. This page fills in from the work you record.'**
+  String get recapEmptyBody;
+
+  /// Shorter empty note used inside a card when a single section has no data.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was recorded for this period.'**
+  String get recapEmptyBody2;
+
+  /// Opening sentence when most planned tasks were finished. Leads with the judgement so the user does not have to compute it.
+  ///
+  /// In en, this message translates to:
+  /// **'A solid stretch. You finished {done} of {planned} tasks.'**
+  String recapHeadlineGood(int done, int planned);
+
+  /// Neutral opening sentence when the period was thin. Deliberately not discouraging: it states the fact and passes no judgement.
+  ///
+  /// In en, this message translates to:
+  /// **'You finished {done} of {planned} tasks.'**
+  String recapHeadlinePlain(int done, int planned);
+
+  /// Habit result as a sentence rather than a percentage.
+  ///
+  /// In en, this message translates to:
+  /// **'You kept {kept} of {planned} habits.'**
+  String recapHabitsSentence(int kept, int planned);
+
+  /// Focus and study time combined, already formatted as e.g. '6h 20m'.
+  ///
+  /// In en, this message translates to:
+  /// **'You focused for {duration}.'**
+  String recapFocusSentence(String duration);
+
+  /// A duration of at least an hour.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h {minutes}m'**
+  String recapDurationHoursMinutes(int hours, int minutes);
+
+  /// A duration under an hour.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m'**
+  String recapDurationMinutes(int minutes);
+
+  /// Heading for the single most useful observation. Singular on purpose: a list of ten suggestions gets ignored.
+  ///
+  /// In en, this message translates to:
+  /// **'The one thing to change'**
+  String get recapOneThingTitle;
+
+  /// Names the day that stood out and suggests the obvious remedy. Only shown when one day is clearly worse than the rest.
+  ///
+  /// In en, this message translates to:
+  /// **'You planned {planned} tasks for {day} and finished {done}. Try spreading them across the week.'**
+  String recapWorstDayBody(int planned, int done, String day);
+
+  /// Heading for the per-day bar chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks finished each day'**
+  String get recapDayStripTitle;
+
+  /// Shown when no day in the period has a record.
+  ///
+  /// In en, this message translates to:
+  /// **'No days recorded yet.'**
+  String get recapDayStripEmpty;
+
+  /// Accessible label for a day with no record. Says 'not recorded' rather than showing zero, because zero would claim the user did nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'{day}: not recorded'**
+  String recapDayNotLogged(String day);
+
+  /// Accessible label for a recorded day.
+  ///
+  /// In en, this message translates to:
+  /// **'{day}: {done} of {planned} finished'**
+  String recapDayLogged(String day, int done, int planned);
+
+  /// Heading for the period-over-period list. A comparison is the cheapest honest way to show a trend: no axis to read.
+  ///
+  /// In en, this message translates to:
+  /// **'Compared with last week'**
+  String get recapCompareTitleWeek;
+
+  /// Monthly variant of the comparison heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Compared with last month'**
+  String get recapCompareTitleMonth;
+
+  /// Comparison row label, replacing the internal term 'Task completion'.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks finished'**
+  String get recapRowTasks;
+
+  /// Comparison row label, replacing 'Habit consistency'.
+  ///
+  /// In en, this message translates to:
+  /// **'Habits kept'**
+  String get recapRowHabits;
+
+  /// Comparison row label, replacing 'Focus + study time'.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus time'**
+  String get recapRowFocus;
+
+  /// Comparison row label, replacing the internal term 'Carried forward'.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to next week'**
+  String get recapRowMoved;
+
+  /// Monthly variant of the moved-work row label.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to next month'**
+  String get recapRowMovedMonth;
+
+  /// An improvement of a counted metric.
+  ///
+  /// In en, this message translates to:
+  /// **'up {count}'**
+  String recapChangeBetter(int count);
+
+  /// A decline of a counted metric. The count is already absolute, so no minus sign is needed.
+  ///
+  /// In en, this message translates to:
+  /// **'down {count}'**
+  String recapChangeWorse(int count);
+
+  /// Used when a metric matched the previous period.
+  ///
+  /// In en, this message translates to:
+  /// **'no change'**
+  String get recapChangeSame;
+
+  /// Shown when there is no previous period to compare with. A first week is not a decline, so it must not render as one.
+  ///
+  /// In en, this message translates to:
+  /// **'first time'**
+  String get recapChangeFirstPeriod;
+
+  /// An improvement in a metric measured as a proportion, where a raw percentage-point delta would be more precise than it is useful.
+  ///
+  /// In en, this message translates to:
+  /// **'up'**
+  String get recapChangeUp;
+
+  /// A decline in a proportional metric.
+  ///
+  /// In en, this message translates to:
+  /// **'down'**
+  String get recapChangeDown;
+
+  /// Link to the detailed table, demoted from the main event to an optional destination for the few who want it.
+  ///
+  /// In en, this message translates to:
+  /// **'See the full numbers'**
+  String get recapFullNumbers;
+
+  /// The weekday Monday, used in the Insights recap sentence and as the source of the single-letter label under each day's bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Monday'**
+  String get weekdayMonday;
+
+  /// The weekday Tuesday, used in the Insights recap sentence and as the source of the single-letter label under each day's bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuesday'**
+  String get weekdayTuesday;
+
+  /// The weekday Wednesday, used in the Insights recap sentence and as the source of the single-letter label under each day's bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Wednesday'**
+  String get weekdayWednesday;
+
+  /// The weekday Thursday, used in the Insights recap sentence and as the source of the single-letter label under each day's bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Thursday'**
+  String get weekdayThursday;
+
+  /// The weekday Friday, used in the Insights recap sentence and as the source of the single-letter label under each day's bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Friday'**
+  String get weekdayFriday;
+
+  /// The weekday Saturday, used in the Insights recap sentence and as the source of the single-letter label under each day's bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Saturday'**
+  String get weekdaySaturday;
+
+  /// The weekday Sunday, used in the Insights recap sentence and as the source of the single-letter label under each day's bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunday'**
+  String get weekdaySunday;
+
+  /// Title of the sheet opened from the gear icon in the note editor. Holds everything that is not writing: links, files and the formatting toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Note options'**
+  String get noteOptionsTitle;
+
+  /// Tooltip for the gear icon that opens the note options sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Note options'**
+  String get noteOptionsButton;
+
+  /// Label of the toggle that shows or hides the Markdown toolbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Formatting tools'**
+  String get noteOptionsAdvancedTitle;
+
+  /// Explains what the formatting toggle reveals, in terms of the buttons the user will see rather than naming Markdown or WYSIWYG.
+  ///
+  /// In en, this message translates to:
+  /// **'Show bold, lists, links and code buttons while writing.'**
+  String get noteOptionsAdvancedBody;
+
+  /// Section heading for links to tasks, goals, habits, study and workouts.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked items'**
+  String get noteOptionsLinksTitle;
+
+  /// Section heading for attachments. Called 'Files' because that is what a user calls them.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get noteOptionsFilesTitle;
+
+  /// Badge and summary of how many files are attached.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No files} =1{1 file} other{{count} files}}'**
+  String noteOptionsFilesCount(int count);
+
+  /// Closes the note options sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get noteOptionsDone;
+
+  /// Placeholder in the note body. Replaces 'Write in Markdown…', which named a syntax the simple editor deliberately does not require.
+  ///
+  /// In en, this message translates to:
+  /// **'Start writing…'**
+  String get noteWriteHint;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Widgets'**
+  String get widgetsTitle;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Check Forge without opening it'**
+  String get widgetsIntroTitle;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'A widget puts one part of Forge straight on your home screen or desktop, so you can see what is happening at a glance.'**
+  String get widgetsIntroBody;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Home screen widgets'**
+  String get widgetsAvailableTitle;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop widget'**
+  String get widgetsDesktopTitle;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Widgets updated.'**
+  String get widgetsRefreshed;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing published yet. Tap Refresh to fill this in.'**
+  String get widgetsPreviewNotPublished;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to show right now.'**
+  String get widgetsPreviewEmpty;
+
+  /// Why the Today Tasks widget is empty, shown on the Widgets screen (R-WIDGET-003).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing overdue or due today. The widget will say so too.'**
+  String get widgetsEmptyTodayTasks;
+
+  /// Why the Habit Checklist widget is empty (R-WIDGET-003).
+  ///
+  /// In en, this message translates to:
+  /// **'No habits are scheduled for today.'**
+  String get widgetsEmptyHabits;
+
+  /// Why the Quick Note widget is empty (R-WIDGET-003).
+  ///
+  /// In en, this message translates to:
+  /// **'No notes yet. Capture one from the widget and it lands in your Quick Note.'**
+  String get widgetsEmptyQuickNote;
+
+  /// Why the Focus countdown widget is empty (R-WIDGET-003).
+  ///
+  /// In en, this message translates to:
+  /// **'No focus session is running. You can start one from the widget.'**
+  String get widgetsEmptyFocus;
+
+  /// Why the Roadmap Progress widget is empty (R-WIDGET-003).
+  ///
+  /// In en, this message translates to:
+  /// **'None of your goals has a roadmap yet, so there is no progress to show.'**
+  String get widgetsEmptyRoadmap;
+
+  /// Introduces the list of things a widget can do without opening Forge (R-WIDGET-003).
+  ///
+  /// In en, this message translates to:
+  /// **'On the widget you can:'**
+  String get widgetsActionsLabel;
+
+  /// A capability of the Today Tasks widget (R-WIDGET-003).
+  ///
+  /// In en, this message translates to:
+  /// **'Tick a task off — without opening Forge'**
+  String get widgetsActionCompleteTask;
+
+  /// A capability of the Habit Checklist widget (R-WIDGET-003).
+  ///
+  /// In en, this message translates to:
+  /// **'Check a habit in — without opening Forge'**
+  String get widgetsActionCheckHabit;
+
+  /// A capability of the Quick Note widget (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Speak, write or paste a note — without opening Forge'**
+  String get widgetsActionCapture;
+
+  /// A capability of the Focus countdown widget (R-WIDGET-003).
+  ///
+  /// In en, this message translates to:
+  /// **'Start, pause and stop a session — without opening Forge'**
+  String get widgetsActionFocusControls;
+
+  /// Shown for a read-only widget surface that has no in-place action (R-WIDGET-003).
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to open this list in Forge'**
+  String get widgetsActionOpenOnly;
+
+  /// Explains the platform limit behind the Quick Note capture buttons (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Android widgets cannot contain a text box, so Forge gives you three one-tap ways to capture instead. Nothing opens the app.'**
+  String get widgetsCaptureNoTextField;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden while previews are turned off.'**
+  String get widgetsPreviewHidden;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Loading preview…'**
+  String get widgetsPreviewLoading;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Preview unavailable.'**
+  String get widgetsPreviewUnavailable;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer rows'**
+  String get widgetsRowsFewer;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Show more rows'**
+  String get widgetsRowsMore;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s tasks'**
+  String get widgetSurfaceTodayTasksTitle;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Anything overdue, then what is due today.'**
+  String get widgetSurfaceTodayTasksBody;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Habit checklist'**
+  String get widgetSurfaceHabitsTitle;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Tick today\'s habits off without opening Forge.'**
+  String get widgetSurfaceHabitsBody;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Quick note'**
+  String get widgetSurfaceQuickNoteTitle;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Your most recent note, ready to read or open.'**
+  String get widgetSurfaceQuickNoteBody;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Focus countdown'**
+  String get widgetSurfaceFocusTitle;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'The focus session that is running, or the next one.'**
+  String get widgetSurfaceFocusBody;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'Roadmap progress'**
+  String get widgetSurfaceRoadmapTitle;
+
+  /// Widgets screen copy (R-WIDGET-001).
+  ///
+  /// In en, this message translates to:
+  /// **'How far along your active goals are.'**
+  String get widgetSurfaceRoadmapBody;
+
+  /// How many rows a widget surface shows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Showing 1 row} other{Showing {count} rows}}'**
+  String widgetsRowsLabel(int count);
 }
 
 class _AppLocalizationsDelegate

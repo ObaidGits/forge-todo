@@ -53,4 +53,25 @@ final class PlatformWidgetHostChannel implements WidgetHostChannel {
       <String, Object?>{'secret': secret},
     );
   }
+
+  @override
+  Future<String?> takeStagedCapture(String stagingKey) =>
+      _channel.invokeMethod<String>(
+        WidgetPlatformContract.methodTakeStagedCapture,
+        <String, Object?>{'key': stagingKey},
+      );
+
+  @override
+  Future<void> setPendingAction(
+    WidgetSurface surface,
+    String? targetEntityId,
+  ) async {
+    await _channel.invokeMethod<void>(
+      WidgetPlatformContract.methodSetPendingAction,
+      <String, Object?>{
+        WidgetPlatformContract.paramSurface: surface.wireName,
+        WidgetPlatformContract.paramTarget: targetEntityId,
+      },
+    );
+  }
 }

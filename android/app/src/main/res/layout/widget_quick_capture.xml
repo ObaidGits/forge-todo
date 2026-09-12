@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The floating quick-capture box (R-WIDGET-001).
+
+  Shown over the launcher, not inside the app. Kept to one field and two
+  buttons on purpose: a capture surface that needs scrolling or decisions is a
+  surface the user abandons and goes back to the app instead.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:id="@+id/capture_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/widget_capture_write"
+        android:textStyle="bold"
+        android:textSize="18sp"
+        android:labelFor="@+id/capture_text" />
+
+    <EditText
+        android:id="@+id/capture_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:minLines="3"
+        android:maxLines="8"
+        android:gravity="top|start"
+        android:inputType="textMultiLine|textCapSentences|textAutoCorrect"
+        android:importantForAutofill="no"
+        android:hint="@string/widget_capture_hint"
+        android:contentDescription="@string/widget_capture_write" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal"
+        android:gravity="end|center_vertical">
+
+        <ImageButton
+            android:id="@+id/capture_voice"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="8dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:src="@android:drawable/ic_btn_speak_now"
+            android:contentDescription="@string/widget_capture_voice"
+            android:tooltipText="@string/widget_capture_voice" />
+
+        <Button
+            android:id="@+id/capture_cancel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="88dp"
+            android:minHeight="48dp"
+            android:text="@android:string/cancel"
+            style="?android:attr/borderlessButtonStyle" />
+
+        <Button
+            android:id="@+id/capture_save"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="88dp"
+            android:minHeight="48dp"
+            android:text="@string/widget_capture_save" />
+    </LinearLayout>
+</LinearLayout>

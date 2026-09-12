@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/capture/capture_undo_providers.dart';
 import 'package:forge/core/domain/id.dart';
+import 'package:forge/core/ui/forge_keyboard_capability.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/redesign/presentation/capture_undo_controller.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
@@ -36,7 +37,14 @@ void presentCaptureUndoNotice(
           summary: l10n.captureCreatedSummary,
           undoLabel: l10n.actionUndo,
           openLabel: l10n.captureOpenAction,
-          shortcutHint: l10n.captureUndoShortcutHint,
+          // Only mention the keyboard chord when there is a keyboard to press it
+          // on. This string is part of the notice's accessible description, so on
+          // a phone a screen reader was instructing the user to press
+          // Control/Command + Z — keys the device does not have. The Undo button
+          // itself is always present and is the real affordance.
+          shortcutHint: ForgeKeyboardCapability.of(context)
+              ? l10n.captureUndoShortcutHint
+              : null,
           undoneAnnouncement: l10n.captureUndoneAnnouncement,
           failureMessage: l10n.captureUndoFailed,
         ),

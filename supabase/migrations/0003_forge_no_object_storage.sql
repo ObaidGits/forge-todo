@@ -20,12 +20,22 @@ begin;
 do $$
 begin
   if to_regclass('storage.buckets') is not null then
+    -- The guard is NARROWED, not removed: ADR-0008 sanctions exactly one bucket,
+    -- `forge-attachments` (migration 0011). Any OTHER forge-* bucket is still a
+    -- mis-provisioned remote file surface and still fails closed.
+    --
+    -- Without this exemption, re-running this migration on a backend that has
+    -- already applied 0011 would abort — and re-running the migration set is a
+    -- normal recovery action, so the un-narrowed form turned a correct backend
+    -- into an un-repairable one.
     if exists (
       select 1 from storage.buckets
-      where id like 'forge-%' or name like 'forge-%'
+      where (id like 'forge-%' or name like 'forge-%')
+        and id <> 'forge-attachments'
+        and name <> 'forge-attachments'
     ) then
       raise exception using errcode = '42501',
-        message = 'V1 remote attachment storage is prohibited (no forge-* bucket allowed)';
+        message = 'unsanctioned Forge Storage bucket (only forge-attachments is approved; see ADR-0008)';
     end if;
   end if;
 end;

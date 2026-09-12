@@ -451,4 +451,203 @@ final class RoadmapWriteRepository {
         .get();
     return rows.isNotEmpty;
   }
+
+  // ---- replicated upserts -------------------------------------------------
+
+  /// Applies a pulled `roadmap` row.
+  Future<void> upsertReplicatedRoadmap({
+    required String profileId,
+    required String id,
+    required String goalId,
+    required String title,
+    required String status,
+    required String? targetDate,
+    required int revision,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'INSERT INTO roadmaps '
+      '(id, profile_id, goal_id, title, status, target_date, revision, '
+      'created_at_utc, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      'goal_id = excluded.goal_id, title = excluded.title, '
+      'status = excluded.status, target_date = excluded.target_date, '
+      'revision = excluded.revision, updated_at_utc = excluded.updated_at_utc, '
+      'deleted_at_utc = NULL',
+      <Object?>[
+        id,
+        profileId,
+        goalId,
+        title,
+        status,
+        targetDate,
+        revision,
+        nowUtc,
+        nowUtc,
+      ],
+    );
+  }
+
+  Future<void> tombstoneReplicatedRoadmap({
+    required String profileId,
+    required String id,
+    required int deletedAtUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'UPDATE roadmaps SET deleted_at_utc = ?, updated_at_utc = ? '
+      'WHERE profile_id = ? AND id = ?',
+      <Object?>[deletedAtUtc, deletedAtUtc, profileId, id],
+    );
+  }
+
+  Future<void> upsertReplicatedSection({
+    required String profileId,
+    required String id,
+    required String roadmapId,
+    required String title,
+    required String rank,
+    required int revision,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'INSERT INTO roadmap_sections '
+      '(id, profile_id, roadmap_id, title, rank, revision, '
+      'created_at_utc, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      'roadmap_id = excluded.roadmap_id, title = excluded.title, '
+      'rank = excluded.rank, revision = excluded.revision, '
+      'updated_at_utc = excluded.updated_at_utc, deleted_at_utc = NULL',
+      <Object?>[
+        id,
+        profileId,
+        roadmapId,
+        title,
+        rank,
+        revision,
+        nowUtc,
+        nowUtc,
+      ],
+    );
+  }
+
+  Future<void> tombstoneReplicatedSection({
+    required String profileId,
+    required String id,
+    required int deletedAtUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'UPDATE roadmap_sections SET deleted_at_utc = ?, updated_at_utc = ? '
+      'WHERE profile_id = ? AND id = ?',
+      <Object?>[deletedAtUtc, deletedAtUtc, profileId, id],
+    );
+  }
+
+  Future<void> upsertReplicatedTopic({
+    required String profileId,
+    required String id,
+    required String sectionId,
+    required String title,
+    required String status,
+    required double weight,
+    required int? estimateSec,
+    required String? noteId,
+    required int? completedAtUtc,
+    required String rank,
+    required int revision,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'INSERT INTO roadmap_topics '
+      '(id, profile_id, section_id, title, status, weight, estimate_sec, '
+      'note_id, completed_at_utc, rank, revision, created_at_utc, '
+      'updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      'section_id = excluded.section_id, title = excluded.title, '
+      'status = excluded.status, weight = excluded.weight, '
+      'estimate_sec = excluded.estimate_sec, note_id = excluded.note_id, '
+      'completed_at_utc = excluded.completed_at_utc, rank = excluded.rank, '
+      'revision = excluded.revision, '
+      'updated_at_utc = excluded.updated_at_utc, deleted_at_utc = NULL',
+      <Object?>[
+        id,
+        profileId,
+        sectionId,
+        title,
+        status,
+        weight,
+        estimateSec,
+        noteId,
+        completedAtUtc,
+        rank,
+        revision,
+        nowUtc,
+        nowUtc,
+      ],
+    );
+  }
+
+  Future<void> tombstoneReplicatedTopic({
+    required String profileId,
+    required String id,
+    required int deletedAtUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'UPDATE roadmap_topics SET deleted_at_utc = ?, updated_at_utc = ? '
+      'WHERE profile_id = ? AND id = ?',
+      <Object?>[deletedAtUtc, deletedAtUtc, profileId, id],
+    );
+  }
+
+  Future<void> upsertReplicatedChecklistItem({
+    required String profileId,
+    required String id,
+    required String topicId,
+    required String text,
+    required int? checkedAtUtc,
+    required String rank,
+    required int revision,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'INSERT INTO checklist_items '
+      '(id, profile_id, roadmap_topic_id, text, checked_at_utc, rank, '
+      'revision, created_at_utc, updated_at_utc) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      'text = excluded.text, checked_at_utc = excluded.checked_at_utc, '
+      'rank = excluded.rank, revision = excluded.revision, '
+      'updated_at_utc = excluded.updated_at_utc, deleted_at_utc = NULL',
+      <Object?>[
+        id,
+        profileId,
+        topicId,
+        text,
+        checkedAtUtc,
+        rank,
+        revision,
+        nowUtc,
+        nowUtc,
+      ],
+    );
+  }
+
+  Future<void> tombstoneReplicatedChecklistItem({
+    required String profileId,
+    required String id,
+    required int deletedAtUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'UPDATE checklist_items SET deleted_at_utc = ?, updated_at_utc = ? '
+      'WHERE profile_id = ? AND id = ?',
+      <Object?>[deletedAtUtc, deletedAtUtc, profileId, id],
+    );
+  }
 }

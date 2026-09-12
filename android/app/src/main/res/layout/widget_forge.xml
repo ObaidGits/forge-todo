@@ -1,4 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  The shared home-screen widget shell (R-WIDGET-001, R-WIDGET-003).
+
+  Four mutually exclusive bodies hang off one header, so every surface reports
+  its real state instead of falling back to one blank line:
+
+    widget_placeholder  - nothing published yet, or content hidden by app lock
+    widget_items        - the actual rows
+    widget_empty        - published, readable, and genuinely empty: names the
+                          reason AND offers the one action that would fill it
+    widget_actions      - per-surface controls (capture bar, focus buttons)
+
+  The old layout had only `widget_placeholder` and `widget_items`, which is why a
+  user with no goals and a user whose read failed saw the identical sentence.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -24,6 +39,16 @@
             android:textSize="14sp"
             android:textColor="@color/widget_on_surface"
             android:text="@string/widget_today_tasks_title" />
+
+        <TextView
+            android:id="@+id/widget_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            android:paddingStart="8dp"
+            android:paddingEnd="0dp"
+            android:textSize="12sp"
+            android:textColor="@color/widget_muted" />
 
         <TextView
             android:id="@+id/widget_stale_badge"
@@ -52,5 +77,39 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
+        android:orientation="vertical" />
+
+    <LinearLayout
+        android:id="@+id/widget_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:visibility="gone"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_empty_message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="13sp"
+            android:textColor="@color/widget_muted" />
+
+        <Button
+            android:id="@+id/widget_empty_action"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:minHeight="48dp"
+            android:visibility="gone"
+            android:textSize="13sp"
+            android:textColor="@color/widget_accent"
+            android:background="@android:color/transparent" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
         android:orientation="vertical" />
 </LinearLayout>

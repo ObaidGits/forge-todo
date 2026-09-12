@@ -8,11 +8,19 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forge/core/domain/id.dart';
 import 'package:forge/features/widgets/application/widget_bridge.dart';
 import 'package:forge/features/widgets/application/widget_publisher.dart';
 
 /// The app-facing widget bridge. Null until wired on mobile.
 final Provider<WidgetBridge?> widgetBridgeProvider = Provider<WidgetBridge?>(
+  (Ref ref) => null,
+);
+
+/// The active local profile the widget surfaces are published for. Null until
+/// wired, in which case the settings section reports the bridge as unavailable
+/// rather than offering a refresh that could do nothing.
+final Provider<ProfileId?> widgetProfileProvider = Provider<ProfileId?>(
   (Ref ref) => null,
 );
 

@@ -22,6 +22,36 @@ import 'package:forge/features/sync/domain/sync_protocol.dart';
 import 'package:forge/features/sync/infrastructure/supabase_sync_transport.dart';
 import 'package:http/http.dart' as http;
 
+/// A content-free aggregate of the caller's own remote profile, used to build the
+/// pre-merge link preview (`UXR-SCR-008`).
+///
+/// Counts only. There is deliberately no entity-type breakdown and no ids: the
+/// preview exists to let a user decline a merge, so obtaining it must not require
+/// pulling the data the user might decline.
+final class RemoteProfileSummary {
+  const RemoteProfileSummary({
+    required this.exists,
+    required this.recordCount,
+    required this.snapshotEpoch,
+  });
+
+  /// The signed-in-but-nothing-remote answer, which is the normal state for a
+  /// first device.
+  static const RemoteProfileSummary empty = RemoteProfileSummary(
+    exists: false,
+    recordCount: 0,
+    snapshotEpoch: 0,
+  );
+
+  /// Whether this account already owns a remote profile.
+  final bool exists;
+
+  /// Live (non-tombstoned) record count in that profile.
+  final int recordCount;
+
+  final int snapshotEpoch;
+}
+
 /// The result of provisioning: the owner's remote profile id and its current
 /// server snapshot epoch.
 final class RemoteProfileProvision {
@@ -75,6 +105,23 @@ final class SupabaseRemoteProfileGateway {
       ownerUserId: OwnerUserId(json['owner_user_id'] as String),
       snapshotEpoch: SnapshotEpoch((json['snapshot_epoch'] as int?) ?? 0),
       created: json['created'] == true,
+    );
+  }
+
+  /// Reads the content-free aggregate of the caller's own remote profile
+  /// (migration 0007), for the pre-merge link preview.
+  ///
+  /// Takes no parameters on purpose: the server keys the lookup by `auth.uid()`,
+  /// so there is no argument through which another account could be summarised.
+  Future<RemoteProfileSummary> remoteProfileSummary() async {
+    final Map<String, Object?> json = await _rpc(
+      'remote_profile_summary',
+      const <String, Object?>{},
+    );
+    return RemoteProfileSummary(
+      exists: json['exists'] == true,
+      recordCount: (json['record_count'] as num?)?.toInt() ?? 0,
+      snapshotEpoch: (json['snapshot_epoch'] as num?)?.toInt() ?? 0,
     );
   }
 

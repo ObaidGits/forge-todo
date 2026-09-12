@@ -14,6 +14,7 @@ import 'package:forge/features/planner/domain/planning_entry_role.dart';
 import 'package:forge/features/planner/domain/planning_period.dart';
 import 'package:forge/features/planner/domain/planning_rank.dart';
 import 'package:forge/features/planner/infrastructure/planner_canonical_request.dart';
+import 'package:forge/features/planner/infrastructure/planner_remote_appliers.dart';
 import 'package:forge/features/planner/infrastructure/planner_write_repository.dart';
 
 // Private control-flow exceptions raised inside a command body. They roll the
@@ -91,6 +92,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
     final PlannerWriteRepository planner = session.repositories
         .resolve<PlannerWriteRepository>();
     final int now = _now;
+    final int epoch = await planner.currentEpoch(profileId.value);
 
     final PlanningPeriod? existing = await planner.findPeriodByKey(
       profileId.value,
@@ -121,6 +123,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
           '"period_key":"${period.periodKey}"}',
       entityId: period.id.value,
       eventType: resultCode,
+      epoch: epoch,
       operations: <OutboxOperationDraft>[_periodOp(period)],
     );
   }
@@ -216,6 +219,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
     final PlannerWriteRepository planner = session.repositories
         .resolve<PlannerWriteRepository>();
     final int now = _now;
+    final int epoch = await planner.currentEpoch(profileId.value);
 
     final PlanningPeriod? period = await planner.findPeriodById(
       profileId.value,
@@ -253,6 +257,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
           '"entity_id":"${input.entityId}"}',
       entityId: input.periodId,
       eventType: 'reference_added',
+      epoch: epoch,
       operations: <OutboxOperationDraft>[_entryOp(entry)],
     );
   }
@@ -286,6 +291,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
   ) async {
     final PlannerWriteRepository planner = session.repositories
         .resolve<PlannerWriteRepository>();
+    final int epoch = await planner.currentEpoch(profileId.value);
     final PlanningEntry? entry = await planner.findEntry(
       profileId.value,
       entryId,
@@ -299,6 +305,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
       resultPayload: '{"entry_id":"$entryId"}',
       entityId: entry.periodId,
       eventType: 'reference_removed',
+      epoch: epoch,
       operations: <OutboxOperationDraft>[
         OutboxOperationDraft(
           operationId: idGenerator.uuidV7(),
@@ -345,6 +352,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
     final PlannerWriteRepository planner = session.repositories
         .resolve<PlannerWriteRepository>();
     final int now = _now;
+    final int epoch = await planner.currentEpoch(profileId.value);
 
     final PlanningPeriod? target = await planner.findPeriodById(
       profileId.value,
@@ -409,6 +417,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
           '"carried_count":${carriedEntryIds.length}}',
       entityId: input.targetPeriodId,
       eventType: 'carry_forward_applied',
+      epoch: epoch,
       operations: ops,
     );
   }
@@ -460,6 +469,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
     final PlannerWriteRepository planner = session.repositories
         .resolve<PlannerWriteRepository>();
     final int now = _now;
+    final int epoch = await planner.currentEpoch(profileId.value);
 
     final PlanningPeriod? period = await planner.findPeriodById(
       profileId.value,
@@ -516,34 +526,33 @@ final class DriftPlannerCommandService implements PlannerCommandService {
     );
     await planner.insertCloseEvent(event);
 
+    final List<OutboxOperationDraft> itemOps = <OutboxOperationDraft>[];
     for (final ClassifiedCloseItem item in counts.items) {
-      await planner.insertCloseItem(
-        PlanningCloseItem(
-          profileId: profileId.value,
-          closeEventId: closeId,
-          entityType: 'task',
-          entityId: item.fact.entityId,
-          isPlanned: item.fact.isPlanned,
-          isDue: item.fact.isDue,
-          taskDueDate: item.fact.taskDueDate,
-          status: item.carried ? 'carried' : item.status.wire,
-          sourceEventId: item.fact.sourceEventId,
-        ),
-        nowUtc: now,
+      final PlanningCloseItem row = PlanningCloseItem(
+        profileId: profileId.value,
+        closeEventId: closeId,
+        entityType: 'task',
+        entityId: item.fact.entityId,
+        isPlanned: item.fact.isPlanned,
+        isDue: item.fact.isDue,
+        taskDueDate: item.fact.taskDueDate,
+        status: item.carried ? 'carried' : item.status.wire,
+        sourceEventId: item.fact.sourceEventId,
       );
+      await planner.insertCloseItem(row, nowUtc: now);
+      itemOps.add(_closeItemOp(row));
     }
     for (final CloseHabitInput habit in input.habits) {
-      await planner.insertCloseItem(
-        PlanningCloseItem(
-          profileId: profileId.value,
-          closeEventId: closeId,
-          entityType: 'habit_occurrence',
-          entityId: habit.occurrenceId,
-          status: habit.status,
-          sourceEventId: habit.sourceEventId,
-        ),
-        nowUtc: now,
+      final PlanningCloseItem row = PlanningCloseItem(
+        profileId: profileId.value,
+        closeEventId: closeId,
+        entityType: 'habit_occurrence',
+        entityId: habit.occurrenceId,
+        status: habit.status,
+        sourceEventId: habit.sourceEventId,
       );
+      await planner.insertCloseItem(row, nowUtc: now);
+      itemOps.add(_closeItemOp(row));
     }
 
     return _write(
@@ -554,7 +563,10 @@ final class DriftPlannerCommandService implements PlannerCommandService {
           '"carried":${counts.carried}}',
       entityId: input.periodId,
       eventType: 'period_closed',
-      operations: <OutboxOperationDraft>[_closeOp(event)],
+      epoch: epoch,
+      // Parent-before-child: the close event carries the composite key every item
+      // references.
+      operations: <OutboxOperationDraft>[_closeOp(event), ...itemOps],
     );
   }
 
@@ -598,6 +610,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
     final PlannerWriteRepository planner = session.repositories
         .resolve<PlannerWriteRepository>();
     final int now = _now;
+    final int epoch = await planner.currentEpoch(profileId.value);
 
     final PlanningCloseEvent? close = await planner.findCloseByPeriod(
       profileId.value,
@@ -635,6 +648,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
           '{"adjustment_id":"$adjustmentId","close_event_id":"${close.id}"}',
       entityId: input.periodId,
       eventType: 'source_correction_appended',
+      epoch: epoch,
       operations: <OutboxOperationDraft>[_adjustmentOp(adjustment)],
     );
   }
@@ -673,6 +687,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
     final PlannerWriteRepository planner = session.repositories
         .resolve<PlannerWriteRepository>();
     final int now = _now;
+    final int epoch = await planner.currentEpoch(profileId.value);
 
     final PlanningCloseEvent? close = await planner.findCloseByPeriod(
       profileId.value,
@@ -709,6 +724,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
           '"metric_policy_version":${input.metricPolicyVersion}}',
       entityId: input.periodId,
       eventType: 'policy_recomputation_appended',
+      epoch: epoch,
       operations: <OutboxOperationDraft>[_adjustmentOp(adjustment)],
     );
   }
@@ -762,6 +778,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
     required String entityId,
     required String eventType,
     required List<OutboxOperationDraft> operations,
+    required int epoch,
   }) {
     return SemanticWrite(
       resultCode: resultCode,
@@ -783,7 +800,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
           ? null
           : OutboxGroupDraft(
               groupId: idGenerator.uuidV7(),
-              snapshotEpoch: 0,
+              snapshotEpoch: epoch,
               operations: operations,
             ),
     );
@@ -855,6 +872,31 @@ final class DriftPlannerCommandService implements PlannerCommandService {
         }),
       );
 
+  /// The replication op for one immutable close item.
+  OutboxOperationDraft _closeItemOp(PlanningCloseItem item) =>
+      OutboxOperationDraft(
+        operationId: idGenerator.uuidV7(),
+        entityType: 'planning_close_item',
+        entityId: PlanningCloseItemReplicationPayload.entityKey(
+          closeEventId: item.closeEventId,
+          entityType: item.entityType,
+          entityId: item.entityId,
+        ),
+        opKind: 'insert',
+        payload: PlannerCanonicalRequest.encode(
+          PlanningCloseItemReplicationPayload.encode(
+            closeEventId: item.closeEventId,
+            entityType: item.entityType,
+            entityId: item.entityId,
+            isPlanned: item.isPlanned,
+            isDue: item.isDue,
+            taskDueDate: item.taskDueDate,
+            status: item.status,
+            sourceEventId: item.sourceEventId,
+          ),
+        ),
+      );
+
   OutboxOperationDraft _adjustmentOp(PlanningCloseAdjustment adjustment) =>
       OutboxOperationDraft(
         operationId: idGenerator.uuidV7(),
@@ -874,6 +916,7 @@ final class DriftPlannerCommandService implements PlannerCommandService {
           'delta': adjustment.delta,
           'derived_summary_json': adjustment.derivedSummaryJson,
           'derived_root_hash': adjustment.derivedRootHash,
+          'occurred_at_utc': adjustment.occurredAtUtc,
         }),
       );
 }

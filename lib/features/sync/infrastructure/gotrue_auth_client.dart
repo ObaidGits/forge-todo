@@ -19,7 +19,10 @@ library;
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:forge/core/domain/id.dart';
+import 'package:forge/features/sync/application/account_avatar_store.dart'
+    show AccountDisplayIdentity;
 import 'package:forge/features/sync/application/auth/auth_ports.dart';
 import 'package:forge/features/sync/domain/auth/auth_secret.dart';
 import 'package:forge/features/sync/domain/auth/auth_tokens.dart';
@@ -35,6 +38,7 @@ final class GoTrueSession {
     required this.userId,
     required this.expiresIn,
     required this.tokenType,
+    this.avatarUrl,
   });
 
   final SecretString accessToken;
@@ -44,6 +48,13 @@ final class GoTrueSession {
   final String userId;
   final Duration expiresIn;
   final String tokenType;
+
+  /// The account avatar URL from the provider's `user_metadata`, or null.
+  ///
+  /// Not a secret and not an identifier the security model depends on — it is
+  /// display metadata. Null whenever the provider omits it, which includes every
+  /// email/password sign-in.
+  final String? avatarUrl;
 
   /// The account fingerprint used by the auth state machine to detect swaps.
   AccountFingerprint get accountFingerprint => AccountFingerprint(userId);
@@ -109,6 +120,76 @@ final class GoTrueAuthClient implements OAuthGateway {
     return _sessionFrom(json);
   }
 
+  /// Reads the signed-in account's display name and avatar URL.
+  ///
+  /// A separate request rather than fields threaded through the token exchange.
+  /// The OAuth callback path returns an [OAuthTokenResponse] and then an
+  /// `AuthStatus`, neither of which carries provider metadata — and they should
+  /// not: those are the security-critical auth types, and widening them to move
+  /// display data would put it inside the model that decides whether a session is
+  /// trusted.
+  ///
+  /// Best-effort by contract: returns an empty identity on any failure rather than
+  /// throwing. This is decoration, so a failed lookup must not be able to fail a
+  /// sign-in that otherwise succeeded.
+  Future<AccountDisplayIdentity> fetchDisplayIdentity(
+    String accessToken,
+  ) async {
+    try {
+      final Map<String, Object?> json = await _get(
+        _baseUrl.resolve('/auth/v1/user'),
+        accessToken: accessToken,
+      );
+      return AccountDisplayIdentity(
+        displayName: displayNameFrom(json),
+        avatarUrl: avatarUrlFrom(json),
+      );
+    } on Object {
+      return const AccountDisplayIdentity();
+    }
+  }
+
+  /// Extracts the account display name from a GoTrue `user` object, or null.
+  ///
+  /// Providers disagree on the key: Google's OIDC claim is `name`, while GoTrue
+  /// normalises some providers to `full_name`. Both are read, in that order.
+  ///
+  /// A name is arbitrary user-controlled text, so it is bounded and stripped of
+  /// control characters before it can reach the database and the app chrome. It is
+  /// never treated as an identifier.
+  @visibleForTesting
+  static String? displayNameFrom(Map<String, Object?> user) {
+    final Object? metadata = user['user_metadata'];
+    if (metadata is! Map) {
+      return null;
+    }
+    for (final String key in const <String>['name', 'full_name']) {
+      final Object? value = metadata[key];
+      if (value is! String) {
+        continue;
+      }
+      // Collapse any whitespace/control run to a single space: a provider name
+      // carrying a newline would break the single-line chrome it renders in.
+      final String cleaned = value
+          .replaceAll(RegExp(r'[\p{C}\s]+', unicode: true), ' ')
+          .trim();
+      if (cleaned.isEmpty) {
+        continue;
+      }
+      // Bounded so an absurd provider value cannot be stored or laid out.
+      // Counted in runes, not code units, so a non-BMP name is never truncated
+      // mid-character into an unpaired surrogate.
+      final List<int> runes = cleaned.runes.toList(growable: false);
+      return runes.length <= maxDisplayNameLength
+          ? cleaned
+          : String.fromCharCodes(runes.take(maxDisplayNameLength));
+    }
+    return null;
+  }
+
+  /// Ceiling on a stored provider display name, in characters.
+  static const int maxDisplayNameLength = 64;
+
   /// Signs out server-side (best-effort revocation).
   Future<void> signOut(String accessToken) async {
     await _post(
@@ -173,7 +254,39 @@ final class GoTrueAuthClient implements OAuthGateway {
       userId: _asString(user['id'], 'user.id'),
       expiresIn: Duration(seconds: _asInt(json['expires_in'], 'expires_in')),
       tokenType: (json['token_type'] as String?) ?? 'bearer',
+      avatarUrl: avatarUrlFrom(user),
     );
+  }
+
+  /// Extracts the account avatar URL from a GoTrue `user` object, or null.
+  ///
+  /// Providers disagree on the key: Google's OIDC claim is `picture`, while
+  /// GoTrue normalises some providers to `avatar_url`. Both are read, in that
+  /// order, so this works across providers without a per-provider branch.
+  ///
+  /// Only absolute `https` URLs are accepted. An avatar URL is fetched later by
+  /// the image cache, so admitting `http` would downgrade that request to
+  /// cleartext, and admitting a non-absolute or unparseable string would push a
+  /// malformed value into the database for a display-only field. Anything else is
+  /// treated as "no avatar", which every reader already handles by falling back
+  /// to initials.
+  @visibleForTesting
+  static String? avatarUrlFrom(Map<String, Object?> user) {
+    final Object? metadata = user['user_metadata'];
+    if (metadata is! Map) {
+      return null;
+    }
+    for (final String key in const <String>['picture', 'avatar_url']) {
+      final Object? value = metadata[key];
+      if (value is! String || value.isEmpty) {
+        continue;
+      }
+      final Uri? parsed = Uri.tryParse(value);
+      if (parsed != null && parsed.isAbsolute && parsed.scheme == 'https') {
+        return value;
+      }
+    }
+    return null;
   }
 
   OAuthTokenResponse _tokenResponseFrom(Map<String, Object?> json) {
@@ -197,6 +310,51 @@ final class GoTrueAuthClient implements OAuthGateway {
   }
 
   // --- HTTP ----------------------------------------------------------------
+
+  /// Authenticated GET returning a JSON object.
+  ///
+  /// Only used for the display-metadata read, which is best-effort, so this
+  /// deliberately does not reproduce [_post]'s error taxonomy: every non-success
+  /// is one [OAuthGatewayErrorKind.invalidRequest] that the single caller
+  /// converts to null.
+  Future<Map<String, Object?>> _get(
+    Uri uri, {
+    required String accessToken,
+  }) async {
+    final http.Response response;
+    try {
+      response = await _client
+          .get(
+            uri,
+            headers: <String, String>{
+              'apikey': _anonKey,
+              'Authorization': 'Bearer $accessToken',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+    } on Object catch (error) {
+      throw OAuthGatewayException(
+        OAuthGatewayErrorKind.network,
+        cause: error.runtimeType.toString(),
+      );
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw OAuthGatewayException(
+        OAuthGatewayErrorKind.invalidRequest,
+        cause: 'status=${response.statusCode}',
+      );
+    }
+    final Object? decoded = jsonDecode(response.body);
+    if (decoded is! Map) {
+      throw const OAuthGatewayException(
+        OAuthGatewayErrorKind.invalidRequest,
+        cause: 'expected object response',
+      );
+    }
+    return decoded.map(
+      (Object? k, Object? v) => MapEntry<String, Object?>(k.toString(), v),
+    );
+  }
 
   Future<Map<String, Object?>> _post(
     Uri uri, {

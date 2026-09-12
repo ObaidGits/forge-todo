@@ -79,6 +79,7 @@ final class FocusSlot {
     required this.statusWire,
     required this.modeWire,
     required this.accumulatedDurationSec,
+    required this.wallAnchorUtc,
     this.plannedDurationSec,
     this.linkLabel,
   });
@@ -95,6 +96,12 @@ final class FocusSlot {
   /// Whole seconds of work completed by previously-closed segments.
   final int accumulatedDurationSec;
 
+  /// The wall-clock anchor (UTC micros) of the current running segment
+  /// (R-FOCUS-002). Carried so Today can derive live elapsed time from durable
+  /// state instead of rendering the accumulated anchor, which is zero until the
+  /// first pause.
+  final int wallAnchorUtc;
+
   /// The planned length in whole seconds for an interval session; null for a
   /// count-up session.
   final int? plannedDurationSec;
@@ -104,6 +111,17 @@ final class FocusSlot {
 
   bool get isRunning => statusWire == 'running';
   bool get isPaused => statusWire == 'paused';
+
+  /// True elapsed whole seconds at wall instant [nowUtcMicros] (R-FOCUS-002).
+  /// Running adds the wall time since [wallAnchorUtc]; paused reports the
+  /// durable anchor. Never negative.
+  int elapsedSecAt(int nowUtcMicros) {
+    if (!isRunning) {
+      return accumulatedDurationSec;
+    }
+    final int deltaSec = (nowUtcMicros - wallAnchorUtc) ~/ 1000000;
+    return accumulatedDurationSec + (deltaSec < 0 ? 0 : deltaSec);
+  }
 }
 
 /// A placeholder for today's quick note (R-HOME-001).

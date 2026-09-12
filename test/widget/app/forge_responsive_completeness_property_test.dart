@@ -67,13 +67,25 @@ void main() {
     'More',
   ];
 
-  // The four always-reachable global actions, by app-bar tooltip.
-  const List<String> globalActionTooltips = <String>[
-    'Search',
-    'Quick capture',
-    'Command palette',
-    'Keyboard shortcuts',
-  ];
+  // The global actions that live in the app bar at EVERY width and on every
+  // platform, by tooltip.
+  //
+  // Two actions deliberately left this list:
+  //
+  // * "Command palette" is now desktop-only. Its bolt icon is meaningless on
+  //   touch, its tooltip never appears there, and every command it offers has a
+  //   visible path anyway. The previous gate keyed off observed key events, which
+  //   latched — one stray physical key event and a phone grew an icon that never
+  //   went away — so two identical phones could show different app bars.
+  // * "Keyboard shortcuts" moved to Settings. It is reference material, not a
+  //   repeated action, and it held a permanent top-bar slot on every screen while
+  //   being hidden on touch — leaving phone users with the shortcuts documented
+  //   nowhere at all.
+  //
+  // These tests run under the default (mobile) target platform, so the palette is
+  // correctly absent here; its desktop presence is covered by the scaffold's own
+  // suite.
+  const List<String> appBarActionTooltips = <String>['Search', 'Quick capture'];
 
   const List<String> shellRoutes = <String>[
     '/today',
@@ -185,12 +197,10 @@ void main() {
       );
     }
 
-    // ---- Every core action available: four global actions reachable. -------
-    // Scoped to the app bar: on compact the spec adds a second Quick Capture
-    // affordance (the 56 dp Ember FAB, `UXR-CAP-001`) that shares the "Quick
-    // capture" label, so the app-bar action is asserted within the app bar to
-    // prove the always-reachable app-bar path without double-counting the FAB.
-    for (final String tooltip in globalActionTooltips) {
+    // ---- Every core action available. --------------------------------------
+    // Search and Quick capture live in the app bar at every width, so they are
+    // asserted there.
+    for (final String tooltip in appBarActionTooltips) {
       expect(
         find.descendant(
           of: find.byType(AppBar),
@@ -200,6 +210,22 @@ void main() {
         reason: 'global action "$tooltip" was not reachable at $point',
       );
     }
+
+    // Capture must exist exactly ONCE across the whole shell, not merely be
+    // present. The old design satisfied "present" by moving it between the app
+    // bar and a bottom-right FAB depending on route and width; asserting "exactly
+    // one" keeps both halves of the guarantee — no width loses capture, and no
+    // width offers two controls for the same action.
+    expect(
+      find.byTooltip('Quick capture'),
+      findsOneWidget,
+      reason: 'quick capture must be reachable exactly once at $point',
+    );
+    expect(
+      find.byType(FloatingActionButton),
+      findsNothing,
+      reason: 'no floating control may reappear at $point',
+    );
 
     // ---- No clipping: the compact bar grows, never truncates. --------------
     if (hasBar) {

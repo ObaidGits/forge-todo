@@ -33,6 +33,16 @@ abstract interface class FitnessQueryService {
   /// The single logged workout session [sessionId], or null when absent/deleted
   /// for the profile. Exposes the underlying record behind a `/fitness/<id>`
   /// deep link (R-FIT-001, R-FIT-004).
+  /// The planned exercises of one template, in plan order (R-FIT-001).
+  ///
+  /// Needed because a template was only ever readable as a title: its children
+  /// existed and replicated, but no query returned them, so no surface could show
+  /// what the plan contained.
+  Future<List<TemplateExercise>> templateExercises(
+    String profileId,
+    String templateId,
+  );
+
   Future<WorkoutSession?> findWorkoutSession(
     String profileId,
     String sessionId,

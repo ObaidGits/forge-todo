@@ -18,6 +18,7 @@ import 'package:forge/features/habits/domain/habit_schedule_version.dart';
 import 'package:forge/features/habits/domain/habit_target.dart';
 import 'package:forge/features/habits/domain/habit_unit_normalizer.dart';
 import 'package:forge/features/habits/infrastructure/habit_canonical_request.dart';
+import 'package:forge/features/habits/infrastructure/habit_remote_appliers.dart';
 import 'package:forge/features/habits/infrastructure/habit_search_projector.dart';
 import 'package:forge/features/habits/infrastructure/habit_write_repository.dart';
 import 'package:forge/features/search/application/search_contracts.dart';
@@ -271,9 +272,10 @@ final class DriftHabitCommandService implements HabitCommandService {
       profileId: profileId.value,
       nowUtc: now,
     );
+    final String occurrenceId = idGenerator.uuidV7();
     await repo.insertOccurrence(
       profileId: profileId.value,
-      id: idGenerator.uuidV7(),
+      id: occurrenceId,
       habitId: habitId.value,
       scheduleVersionId: versionId,
       occurrenceKey: firstKey,
@@ -289,9 +291,25 @@ final class DriftHabitCommandService implements HabitCommandService {
           '"first_occurrence":"${firstKey.value}"}',
       habitId: habitId.value,
       eventType: 'habit_created',
+      snapshotEpoch: await repo.currentEpoch(profileId.value),
+      // Parent-before-child: the habit, then the schedule version the occurrence
+      // references, then the occurrence itself.
       operations: <OutboxOperationDraft>[
         _habitOp(habit, insert: true),
-        _scheduleOp(version, profileId.value),
+        _scheduleOp(version),
+        _occurrenceOp(
+          HabitOccurrenceRecord(
+            id: occurrenceId,
+            habitId: habitId.value,
+            scheduleVersionId: versionId,
+            occurrenceKey: firstKey.value,
+            anchorDate: firstKey.anchor,
+            status: HabitOccurrenceStatus.open,
+            normalizedTotal: 0,
+            isPaused: false,
+            sourceCommitSeq: session.commitSeq,
+          ),
+        ),
       ],
     );
   }
@@ -332,9 +350,10 @@ final class DriftHabitCommandService implements HabitCommandService {
     );
 
     final String logicalId = idGenerator.uuidV7();
+    final String checkinId = idGenerator.uuidV7();
     await repo.appendCheckin(
       profileId: profileId.value,
-      id: idGenerator.uuidV7(),
+      id: checkinId,
       habitId: habitId.value,
       occurrenceId: resolved.record.id,
       logicalId: logicalId,
@@ -348,6 +367,15 @@ final class DriftHabitCommandService implements HabitCommandService {
     );
 
     await _reproject(repo, profileId, resolved, target, now, session.commitSeq);
+    // Re-read after reprojection: the occurrence op must carry the status and
+    // total the check-in produced, not the values from before it landed.
+    final _ResolvedOccurrence after = await _resolveExisting(
+      repo,
+      profileId,
+      habitId,
+      resolved.record.occurrenceKey,
+      resolved.version,
+    );
 
     return _write(
       resultCode: 'checked_in',
@@ -356,7 +384,27 @@ final class DriftHabitCommandService implements HabitCommandService {
           '"logical_id":"$logicalId"}',
       habitId: habitId.value,
       eventType: 'habit_checked_in',
-      operations: const <OutboxOperationDraft>[],
+      snapshotEpoch: await repo.currentEpoch(profileId.value),
+      // The occurrence precedes the check-in: the check-in's composite FK points
+      // at it, and on a device that has not materialized this day the occurrence
+      // must arrive first.
+      operations: <OutboxOperationDraft>[
+        _occurrenceOp(after.record),
+        _checkinOp(
+          id: checkinId,
+          habitId: habitId.value,
+          occurrenceId: resolved.record.id,
+          logicalId: logicalId,
+          kind: observation.kind,
+          version: 1,
+          recordedAtUtc: now,
+          isCurrent: true,
+          rawValue: input.rawValue?.toDouble(),
+          rawUnit: input.rawUnit,
+          normalizedValue: observation.normalizedValue,
+          note: input.note,
+        ),
+      ],
     );
   }
 
@@ -401,9 +449,10 @@ final class DriftHabitCommandService implements HabitCommandService {
     // cleared and this record links to it) so provenance is preserved. It
     // carries the corrected observation's semantic kind so the projection reads
     // the corrected value directly (R-HABIT-005).
+    final String correctionId = idGenerator.uuidV7();
     await repo.appendCheckin(
       profileId: profileId.value,
-      id: idGenerator.uuidV7(),
+      id: correctionId,
       habitId: habitId.value,
       occurrenceId: resolved.record.id,
       logicalId: input.logicalId,
@@ -418,6 +467,13 @@ final class DriftHabitCommandService implements HabitCommandService {
     );
 
     await _reproject(repo, profileId, resolved, target, now, session.commitSeq);
+    final _ResolvedOccurrence after = await _resolveExisting(
+      repo,
+      profileId,
+      habitId,
+      resolved.record.occurrenceKey,
+      resolved.version,
+    );
 
     return _write(
       resultCode: 'observation_corrected',
@@ -425,7 +481,30 @@ final class DriftHabitCommandService implements HabitCommandService {
           '{"habit_id":"${habitId.value}","logical_id":"${input.logicalId}"}',
       habitId: habitId.value,
       eventType: 'habit_observation_corrected',
-      operations: const <OutboxOperationDraft>[],
+      snapshotEpoch: await repo.currentEpoch(profileId.value),
+      // The retired record precedes the correction, so exactly one record for the
+      // logical observation is current at every point of the replay — the partial
+      // unique index on `(profile_id, logical_id) WHERE is_current = 1` admits no
+      // other order.
+      operations: <OutboxOperationDraft>[
+        _occurrenceOp(after.record),
+        _supersededCheckinOp(prior),
+        _checkinOp(
+          id: correctionId,
+          habitId: habitId.value,
+          occurrenceId: resolved.record.id,
+          logicalId: input.logicalId,
+          kind: observation.kind,
+          version: 2,
+          recordedAtUtc: now,
+          isCurrent: true,
+          rawValue: input.rawValue?.toDouble(),
+          rawUnit: input.rawUnit,
+          normalizedValue: observation.normalizedValue,
+          note: input.note,
+          supersedesId: prior.id,
+        ),
+      ],
     );
   }
 
@@ -458,13 +537,21 @@ final class DriftHabitCommandService implements HabitCommandService {
       normalizedTotal: resolved.record.normalizedTotal,
       nowUtc: now,
     );
+    final _ResolvedOccurrence after = await _resolveExisting(
+      repo,
+      profileId,
+      habitId,
+      resolved.record.occurrenceKey,
+      resolved.version,
+    );
     return _write(
       resultCode: 'occurrence_skipped',
       resultPayload:
           '{"habit_id":"${habitId.value}","occurrence":"${resolved.record.occurrenceKey}"}',
       habitId: habitId.value,
       eventType: 'habit_occurrence_skipped',
-      operations: const <OutboxOperationDraft>[],
+      snapshotEpoch: await repo.currentEpoch(profileId.value),
+      operations: <OutboxOperationDraft>[_occurrenceOp(after.record)],
     );
   }
 
@@ -491,14 +578,18 @@ final class DriftHabitCommandService implements HabitCommandService {
       session.commitSeq,
     );
     if (resolved.record.status == HabitOccurrenceStatus.skipped) {
-      // A skip is decisive and is not overwritten by close.
+      // A skip is decisive and is not overwritten by close. The occurrence is
+      // still enqueued because `_resolveOccurrence` may have materialized the row
+      // just now, and an unreplicated row would leave the other device without
+      // the day at all.
       return _write(
         resultCode: 'occurrence_closed',
         resultPayload:
             '{"habit_id":"${habitId.value}","occurrence":"${resolved.record.occurrenceKey}","status":"skipped"}',
         habitId: habitId.value,
         eventType: 'habit_occurrence_closed',
-        operations: const <OutboxOperationDraft>[],
+        snapshotEpoch: await repo.currentEpoch(profileId.value),
+        operations: <OutboxOperationDraft>[_occurrenceOp(resolved.record)],
       );
     }
     await _reproject(
@@ -524,7 +615,8 @@ final class DriftHabitCommandService implements HabitCommandService {
           '"status":"${after.record.status.wire}"}',
       habitId: habitId.value,
       eventType: 'habit_occurrence_closed',
-      operations: const <OutboxOperationDraft>[],
+      snapshotEpoch: await repo.currentEpoch(profileId.value),
+      operations: <OutboxOperationDraft>[_occurrenceOp(after.record)],
     );
   }
 
@@ -594,9 +686,15 @@ final class DriftHabitCommandService implements HabitCommandService {
           '"successor":"$successorId","effective":"${input.effectiveKey.iso}"}',
       habitId: habitId.value,
       eventType: 'habit_schedule_edited',
+      snapshotEpoch: await repo.currentEpoch(profileId.value),
+      // The predecessor's close must replicate too: without it the receiving
+      // device still sees the predecessor as the open tail version, so
+      // `findOpenScheduleVersion` there resolves the old rule and the edit
+      // silently does not take effect.
       operations: <OutboxOperationDraft>[
         _habitOp(updated, insert: false),
-        _scheduleOp(successor, profileId.value),
+        _scheduleOp(current.close(input.effectiveKey)),
+        _scheduleOp(successor),
       ],
     );
   }
@@ -615,9 +713,10 @@ final class DriftHabitCommandService implements HabitCommandService {
     if (habit == null) {
       throw _NotFound(habitId.value);
     }
+    final String pauseId = idGenerator.uuidV7();
     await repo.insertPause(
       profileId: profileId.value,
-      id: idGenerator.uuidV7(),
+      id: pauseId,
       habitId: habitId.value,
       startDate: input.startDate,
       nowUtc: now,
@@ -637,7 +736,17 @@ final class DriftHabitCommandService implements HabitCommandService {
           '{"habit_id":"${habitId.value}","start":"${input.startDate.iso}"}',
       habitId: habitId.value,
       eventType: 'habit_paused',
-      operations: <OutboxOperationDraft>[_habitOp(updated, insert: false)],
+      snapshotEpoch: await repo.currentEpoch(profileId.value),
+      operations: <OutboxOperationDraft>[
+        _habitOp(updated, insert: false),
+        _pauseOp(
+          id: pauseId,
+          habitId: habitId.value,
+          startDate: input.startDate,
+          endDate: input.endDate,
+          reason: input.reason,
+        ),
+      ],
     );
   }
 
@@ -906,6 +1015,7 @@ final class DriftHabitCommandService implements HabitCommandService {
     required String habitId,
     required String eventType,
     required List<OutboxOperationDraft> operations,
+    required int snapshotEpoch,
   }) {
     return SemanticWrite(
       resultCode: resultCode,
@@ -938,7 +1048,7 @@ final class DriftHabitCommandService implements HabitCommandService {
           ? null
           : OutboxGroupDraft(
               groupId: idGenerator.uuidV7(),
-              snapshotEpoch: 0,
+              snapshotEpoch: snapshotEpoch,
               operations: operations,
             ),
     );
@@ -985,21 +1095,139 @@ final class DriftHabitCommandService implements HabitCommandService {
         }),
       );
 
-  OutboxOperationDraft _scheduleOp(
-    HabitScheduleVersion version,
-    String profileId,
-  ) => OutboxOperationDraft(
+  /// The replication op for an immutable schedule + target version.
+  ///
+  /// The payload is built by [HabitScheduleReplicationPayload.encode] — column
+  /// names — NOT by [_scheduleCanonical], which is the command's request-hash
+  /// shape and uses different field names for the same values.
+  OutboxOperationDraft _scheduleOp(HabitScheduleVersion version) =>
+      OutboxOperationDraft(
+        operationId: idGenerator.uuidV7(),
+        entityType: 'habit_schedule',
+        entityId: version.id,
+        opKind: 'insert',
+        payload: HabitCanonicalRequest.encode(
+          HabitScheduleReplicationPayload.encode(version),
+        ),
+      );
+
+  /// The replication op for the mutable occurrence projection.
+  ///
+  /// A whole-row upsert: the row is rewritten in place on every check-in, skip
+  /// and close, and the receiving device may not have materialized that day at
+  /// all, so the payload is always the complete row.
+  ///
+  /// `opKind` is `insert`, not `patch`. The server rejects a patch naming an
+  /// entity it does not have (`23503 patch references unknown entity`) and treats
+  /// an insert onto an existing row as the same per-field reconciliation, so
+  /// `insert` is the kind that expresses an upsert. As a patch, the first
+  /// replication of a day's occurrence was rejected group-atomically — taking the
+  /// check-in in the same group with it — and no device ever learned about either
+  /// (task 3.15, R-SYNC-003).
+  OutboxOperationDraft _occurrenceOp(HabitOccurrenceRecord record) =>
+      OutboxOperationDraft(
+        operationId: idGenerator.uuidV7(),
+        entityType: 'habit_occurrence',
+        entityId: record.id,
+        opKind: 'insert',
+        payload: HabitCanonicalRequest.encode(
+          HabitOccurrenceReplicationPayload.encode(
+            id: record.id,
+            habitId: record.habitId,
+            scheduleVersionId: record.scheduleVersionId,
+            occurrenceKey: record.occurrenceKey,
+            anchorDate: record.anchorDate.iso,
+            status: record.status.wire,
+            normalizedTotal: record.normalizedTotal,
+            isPaused: record.isPaused,
+            closedAtUtc: record.closedAtUtc,
+            sourceCommitSeq: record.sourceCommitSeq,
+          ),
+        ),
+      );
+
+  /// The replication op for one check-in observation.
+  OutboxOperationDraft _checkinOp({
+    required String id,
+    required String habitId,
+    required String occurrenceId,
+    required String logicalId,
+    required HabitCheckinKind kind,
+    required int version,
+    required int recordedAtUtc,
+    required bool isCurrent,
+    double? rawValue,
+    String? rawUnit,
+    int? normalizedValue,
+    String? note,
+    String? supersedesId,
+  }) => OutboxOperationDraft(
     operationId: idGenerator.uuidV7(),
-    entityType: 'habit_schedule',
-    entityId: version.id,
+    entityType: 'habit_checkin',
+    entityId: id,
     opKind: 'insert',
-    payload: HabitCanonicalRequest.encode(<String, Object?>{
-      'id': version.id,
-      'habit_id': version.habitId,
-      'version': version.version,
-      'effective': version.effectiveOccurrenceKey.iso,
-      'target_kind': version.target.kind.wire,
-    }),
+    payload: HabitCanonicalRequest.encode(
+      HabitCheckinReplicationPayload.encode(
+        id: id,
+        habitId: habitId,
+        occurrenceId: occurrenceId,
+        logicalId: logicalId,
+        eventKind: kind.wire,
+        rawValue: rawValue,
+        rawUnit: rawUnit,
+        normalizedValue: normalizedValue,
+        note: note,
+        recordedAtUtc: recordedAtUtc,
+        version: version,
+        supersedesId: supersedesId,
+        isCurrent: isCurrent,
+      ),
+    ),
+  );
+
+  /// The replication op that retires the record a correction supersedes.
+  ///
+  /// Without it the other device keeps two current records for one logical
+  /// observation, so the projection counts both the corrected value and the value
+  /// it replaced.
+  OutboxOperationDraft _supersededCheckinOp(HabitCheckinRecord prior) =>
+      _checkinOp(
+        id: prior.id,
+        habitId: prior.habitId,
+        occurrenceId: prior.occurrenceId,
+        logicalId: prior.logicalId,
+        kind: prior.kind,
+        version: prior.version,
+        recordedAtUtc: prior.recordedAtUtc,
+        isCurrent: false,
+        rawValue: prior.rawValue,
+        rawUnit: prior.rawUnit,
+        normalizedValue: prior.rawNormalizedValue,
+        note: prior.note,
+        supersedesId: prior.supersedesId,
+      );
+
+  /// The replication op for one append-only pause span.
+  OutboxOperationDraft _pauseOp({
+    required String id,
+    required String habitId,
+    required LocalDate startDate,
+    LocalDate? endDate,
+    String? reason,
+  }) => OutboxOperationDraft(
+    operationId: idGenerator.uuidV7(),
+    entityType: 'habit_pause',
+    entityId: id,
+    opKind: 'insert',
+    payload: HabitCanonicalRequest.encode(
+      HabitPauseReplicationPayload.encode(
+        id: id,
+        habitId: habitId,
+        startDate: startDate.iso,
+        endDate: endDate?.iso,
+        reason: reason,
+      ),
+    ),
   );
 }
 

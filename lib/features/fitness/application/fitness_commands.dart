@@ -104,6 +104,47 @@ final class LogWorkoutSessionInput {
   final List<ExerciseLogInput> exercises;
 }
 
+/// Input to append one planned exercise to an existing template (R-FIT-001).
+///
+/// Deliberately narrow. A template is a plan, so an exercise carries a name and
+/// optional targets and nothing else — no weight, no unit, no date. Those belong
+/// to what actually happened, which is a set log.
+final class AddTemplateExerciseInput {
+  const AddTemplateExerciseInput({
+    required this.name,
+    this.targetSets,
+    this.targetReps,
+  });
+
+  final String name;
+
+  /// How many sets the plan calls for. Null means "unspecified" rather than zero:
+  /// a plan that does not prescribe a count is normal, and storing 0 would render
+  /// as a real target of no sets.
+  final int? targetSets;
+  final int? targetReps;
+}
+
+/// Input to append one performed set to an exercise inside an existing session
+/// (R-FIT-001, R-FIT-002).
+///
+/// The weight is entered verbatim with its unit and is all-or-nothing: a value
+/// without a unit is ambiguous, and a unit without a value describes nothing.
+/// Body-weight exercises legitimately have reps and no weight at all.
+final class LogSetInput {
+  const LogSetInput({
+    required this.exerciseLogId,
+    this.reps,
+    this.weightValue,
+    this.weightUnit,
+  });
+
+  final String exerciseLogId;
+  final int? reps;
+  final num? weightValue;
+  final String? weightUnit;
+}
+
 /// Input to record a body-weight measurement (R-FIT-002).
 ///
 /// [value]/[unit] are preserved exactly; the service derives the canonical

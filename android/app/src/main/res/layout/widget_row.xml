@@ -1,21 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  One glanceable row (R-WIDGET-001, R-WIDGET-003).
+
+  The check is an ImageButton inside a 48dp box, not a bare 24dp ImageView: it is
+  now a real action that commits a write, and a 24dp tap target on a home screen
+  is missed as often as it is hit (WCAG 2.2 target size).
+
+  `widget_row_pending` replaces the check while the tap is being committed. It is
+  a spinner, deliberately NOT a tick, because the write has not landed yet.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:paddingTop="6dp"
-    android:paddingBottom="6dp">
+    android:paddingTop="2dp"
+    android:paddingBottom="2dp">
 
-    <ImageView
-        android:id="@+id/widget_row_check"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:layout_marginEnd="10dp"
-        android:contentDescription="@string/widget_row_check_description"
-        android:src="@drawable/ic_widget_check_off" />
+    <FrameLayout
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginEnd="4dp">
+
+        <ImageButton
+            android:id="@+id/widget_row_check"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="12dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/widget_row_check_description"
+            android:src="@drawable/ic_widget_check_off" />
+
+        <ProgressBar
+            android:id="@+id/widget_row_pending"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:visibility="gone"
+            android:indeterminate="true" />
+    </FrameLayout>
 
     <LinearLayout
+        android:id="@+id/widget_row_body"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"

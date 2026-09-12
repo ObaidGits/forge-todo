@@ -110,7 +110,7 @@ void main() {
     recoveryDirectories: <RecoveryDirectory>[
       RecoveryDirectory(
         path: backupsDir.path,
-        source: RecoverySource.safetyBackup,
+        source: RecoverySource.userBackup,
       ),
     ],
   );
@@ -129,7 +129,7 @@ void main() {
       expect(points.length, 2);
       expect(
         points.every(
-          (RecoveryPoint p) => p.source == RecoverySource.safetyBackup,
+          (RecoveryPoint p) => p.source == RecoverySource.userBackup,
         ),
         isTrue,
       );

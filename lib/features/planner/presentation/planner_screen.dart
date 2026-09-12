@@ -7,6 +7,7 @@ import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/local_date.dart';
 import 'package:forge/core/ui/components/section.dart';
 import 'package:forge/core/ui/components/state_view.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/planner/domain/planner_repository.dart';
@@ -40,14 +41,15 @@ final class PlannerScreen extends ConsumerWidget {
       _,
       PlannerFeedback next,
     ) {
-      final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
       if (next is PlannerFeedbackSaved) {
-        messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(SnackBar(content: Text(l10n.plannerSaved)));
+        showForgeMessage(context, l10n.plannerSaved);
         ref.read(plannerActionsProvider.notifier).dismiss();
       } else if (next is PlannerFeedbackError) {
-        messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(SnackBar(content: Text(l10n.errorUnexpected)));
+        showForgeMessage(
+          context,
+          l10n.errorUnexpected,
+          tier: ForgeMessageTier.blocking,
+        );
         ref.read(plannerActionsProvider.notifier).dismiss();
       }
     });
@@ -499,7 +501,7 @@ final class _AgendaTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text('$typeLabel · ${item.entityId}'),
+                    Text('$typeLabel · ${_shortReference(item.entityId)}'),
                     if (item.isCarried)
                       Text(
                         l10n.plannerReferenceCarried,
@@ -642,7 +644,7 @@ class _CarryForwardDialogState extends ConsumerState<_CarryForwardDialog> {
               value: _selected.contains(candidate.entry.id),
               title: Text(
                 '${_referenceLabel(l10n, candidate.entry.referenceType)}'
-                ' · ${candidate.entry.entityId}',
+                ' · ${_shortReference(candidate.entry.entityId)}',
               ),
               controlAffinity: ListTileControlAffinity.leading,
               onChanged: _applying
@@ -690,14 +692,27 @@ class _CarryForwardDialogState extends ConsumerState<_CarryForwardDialog> {
     setState(() => _applying = false);
     if (carried >= 0) {
       final AppLocalizations l10n = context.l10n;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(l10n.plannerCarryForwardApplied(carried))),
-        );
+      showForgeMessage(context, l10n.plannerCarryForwardApplied(carried));
       Navigator.of(context).pop();
     }
   }
+}
+
+/// A short, stable tie-breaker for a referenced entity.
+///
+/// These rows previously printed the entity's full uuid, which is meaningless to
+/// a user and made every reference of the same type look identical. A planning
+/// entry carries only the id — no title — so a *resolved* title needs a per-type
+/// read the planner does not have; until it does, the last six characters keep
+/// two references of the same type distinguishable (the carry-forward list is a
+/// choice, so rows must not be interchangeable) without showing a 36-character
+/// identifier.
+String _shortReference(String entityId) {
+  const int visible = 6;
+  final String id = entityId;
+  return id.length <= visible
+      ? '#$id'
+      : '#${id.substring(id.length - visible)}';
 }
 
 String _referenceLabel(AppLocalizations l10n, PlanningReferenceType type) {

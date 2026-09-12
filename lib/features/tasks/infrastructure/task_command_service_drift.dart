@@ -12,6 +12,7 @@ import 'package:forge/features/tasks/domain/task_policies.dart';
 import 'package:forge/features/tasks/domain/task_rank.dart';
 import 'package:forge/features/tasks/domain/task_status.dart';
 import 'package:forge/features/tasks/infrastructure/canonical_request.dart';
+import 'package:forge/features/tasks/infrastructure/task_remote_appliers.dart';
 import 'package:forge/features/tasks/infrastructure/task_search_projector.dart';
 import 'package:forge/features/tasks/infrastructure/task_write_repository.dart';
 
@@ -688,23 +689,10 @@ final class DriftTaskCommandService implements TaskCommandService {
     );
   }
 
-  String _taskPayload(Task task) => CanonicalRequest.encode(<String, Object?>{
-    'id': task.id.value,
-    'life_area_id': task.lifeAreaId.value,
-    'parent_task_id': task.parentTaskId?.value,
-    'title': task.title,
-    'status': task.status.wire,
-    'priority': task.priority.wire,
-    'scheduled_date': task.scheduledDate,
-    'due_date': task.due.dueDate,
-    'due_at_utc': task.due.dueAtUtc,
-    'due_timezone': task.due.timezoneId,
-    'estimate_minutes': task.estimateMinutes,
-    'note_id': task.noteId?.value,
-    'rank': task.rank.value,
-    'completed_at_utc': task.completedAtUtc,
-    'revision': task.revision,
-  });
+  /// The wire payload for a task row. Delegates to [TaskReplicationPayload.encode]
+  /// so producer and applier share one field vocabulary.
+  String _taskPayload(Task task) =>
+      CanonicalRequest.encode(TaskReplicationPayload.encode(task));
 }
 
 enum _StatusOp {

@@ -34,6 +34,20 @@ abstract interface class WidgetHostChannel {
   Future<void> publish(WidgetSnapshot snapshot);
 
   Future<void> clear(WidgetSurface surface);
+
+  /// Reads and forgets the text a native capture surface staged under
+  /// [stagingKey]. Returns null when nothing was staged, the key was already
+  /// consumed, or the platform has no widget container.
+  ///
+  /// One-shot by contract: a replayed capture intent finds nothing the second
+  /// time, so a retried broadcast cannot append the same words twice even before
+  /// command idempotency is consulted.
+  Future<String?> takeStagedCapture(String stagingKey);
+
+  /// Marks [targetEntityId] on [surface] as having a tap in flight, or clears
+  /// the marker when null. Best-effort: a host that rejects it changes nothing
+  /// but the absence of a spinner.
+  Future<void> setPendingAction(WidgetSurface surface, String? targetEntityId);
 }
 
 /// Signs and verifies the authentication tag on widget intents (spoof

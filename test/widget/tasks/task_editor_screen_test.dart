@@ -185,4 +185,123 @@ void main() {
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     expect(tester.takeException(), isNull);
   });
+
+  // -------------------------------------------------------------------------
+  // No field fails silently. Each of these previously saved "successfully" while
+  // discarding what the user entered, with no message anywhere.
+  // -------------------------------------------------------------------------
+
+  testWidgets('a non-numeric estimate is reported instead of discarded', (
+    WidgetTester tester,
+  ) async {
+    await openEditor(tester);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Title'),
+      'Write spec',
+    );
+    await tester.tap(find.text('More options'));
+    await tester.pumpAndSettle();
+    // The field filters non-digits at the keyboard, so a zero exercises the
+    // validator's range branch on the same silent-discard path.
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Estimate (minutes)'),
+      '0',
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Use at least 1 minute.'), findsOneWidget);
+    // Nothing was written: the save was blocked rather than partially applied.
+    final int stored = await h.scalar(
+      "SELECT COUNT(*) FROM tasks WHERE title = 'Write spec'",
+    );
+    expect(stored, 0);
+  });
+
+  testWidgets('relations are chosen by title and never expose an identifier', (
+    WidgetTester tester,
+  ) async {
+    await openEditor(tester);
+    await tester.tap(find.text('More options'));
+    await tester.pumpAndSettle();
+
+    // There is no id field to mistype any more: both relations are picker rows
+    // that read "None" until something is chosen.
+    expect(find.text('Parent task'), findsOneWidget);
+    expect(find.text('Linked note'), findsOneWidget);
+    // "None" also appears as a Priority option, so the relation rows are
+    // identified by their Choose affordances below rather than by that text.
+    expect(find.widgetWithText(TextFormField, 'Linked note ID'), findsNothing);
+    expect(find.widgetWithText(TextFormField, 'Parent task ID'), findsNothing);
+    expect(find.text('Choose'), findsNWidgets(2));
+  });
+
+  testWidgets(
+    'the "On date" recurrence bound is persisted, not silently unbounded '
+    '(R-TASK-005)',
+    (WidgetTester tester) async {
+      await openEditor(tester);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Title'),
+        'Weekly review',
+      );
+      await tester.tap(find.text('More options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SwitchListTile));
+      await tester.pumpAndSettle();
+
+      // Selecting "On date" now reveals a date control. Previously the option
+      // existed with nowhere to put the value and the rule builder mapped it to
+      // RecurrenceEnd.never, so the choice was silently discarded.
+      await tester.tap(find.text('On date'));
+      await tester.pumpAndSettle();
+      expect(find.text('End date'), findsOneWidget);
+      expect(find.text('Choose end date'), findsWidgets);
+
+      // Until a date is chosen the summary says the bound is still outstanding
+      // rather than implying an unbounded series.
+      expect(find.textContaining('until a date you choose'), findsOneWidget);
+    },
+  );
+
+  testWidgets('the recurrence occurrence count is user-controlled', (
+    WidgetTester tester,
+  ) async {
+    await openEditor(tester);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Title'),
+      'Habit ramp',
+    );
+    await tester.tap(find.text('More options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('After'));
+    await tester.pumpAndSettle();
+
+    // The count was a hard-coded 10 with no control at all.
+    expect(find.text('Occurrences'), findsOneWidget);
+    expect(find.textContaining('10 times'), findsOneWidget);
+  });
+
+  testWidgets('the relation picker searches by title, not by id', (
+    WidgetTester tester,
+  ) async {
+    await openEditor(tester);
+    await tester.tap(find.text('More options'));
+    await tester.pumpAndSettle();
+
+    // Open the linked-note picker. It searches by title; the harness wires no
+    // relation seam, so it states that honestly rather than showing a dead list.
+    await tester.tap(find.text('Choose').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose a note to link'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Search by title'), findsOneWidget);
+    expect(
+      find.text("Choosing an item isn't available in this build."),
+      findsOneWidget,
+    );
+  });
 }

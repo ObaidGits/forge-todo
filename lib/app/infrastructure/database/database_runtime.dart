@@ -153,6 +153,7 @@ final class ForgeDatabaseRuntimeFactory implements DatabaseRuntimeFactory {
     required this.monotonicClock,
     required this.idGenerator,
     required this.initialGeneration,
+    this.schemaVersionCeiling,
     this.logger,
     this.processId,
     this.leaseTtl = const Duration(seconds: 30),
@@ -164,7 +165,29 @@ final class ForgeDatabaseRuntimeFactory implements DatabaseRuntimeFactory {
   final Clock clock;
   final MonotonicClock monotonicClock;
   final IdGenerator idGenerator;
+
+  /// The generation to create when no store exists yet.
   final DatabaseGeneration initialGeneration;
+
+  /// The highest schema version THIS BUILD can open, i.e. the version its
+  /// migration strategy migrates to.
+  ///
+  /// A store at or below this is opened (and upgraded if below). A store ABOVE it
+  /// was written by a newer build and is refused, because this build's code does
+  /// not know the newer shape and opening it could corrupt data.
+  ///
+  /// Resolves to [schemaVersionCeiling] when set, else [initialGeneration]'s
+  /// version — the same value at every production call site. The two are kept
+  /// separate because they answer different questions ("what do I create?" vs
+  /// "what can I open?"), and conflating them is what made the schema check
+  /// compare against a historical version.
+  int get supportedSchemaVersion =>
+      schemaVersionCeiling ?? initialGeneration.schemaVersion;
+
+  /// Explicit override for [supportedSchemaVersion]. Only tests set it, to stand
+  /// in for a build that supports a different version than the one on disk.
+  final int? schemaVersionCeiling;
+
   final StructuredLogger? logger;
   final int? processId;
   final Duration leaseTtl;
@@ -235,12 +258,32 @@ final class ForgeDatabaseRuntimeFactory implements DatabaseRuntimeFactory {
 
     // Step 4: open and verify the encrypted store. The lease is borrowed only
     // for the open call and disposed immediately after.
+    //
+    // The verification compares the store's `user_version` against the version
+    // THIS BUILD supports ([supportedSchemaVersion]) — never against the version
+    // recorded in the pointer.
+    //
+    // The distinction is load-bearing. The pointer records the schema version
+    // that was current when the generation was created, and it is written only
+    // on a fresh store; an additive in-place upgrade advances the store's
+    // `user_version` but leaves the pointer untouched. Comparing against the
+    // pointer therefore turns every additive schema bump into a permanent
+    // lockout on the SECOND launch after the upgrade:
+    //
+    //   launch 1: pointer=14, user_version=14 -> 14 <= 14 passes, drift
+    //             migrates the store to 15, pointer stays 14
+    //   launch 2: pointer=14, user_version=15 -> 15 <= 14 FAILS -> Recovery
+    //             Mode with detail `schema`, on every launch thereafter
+    //
+    // Comparing against the supported version is what the check's own contract
+    // says it means: refuse a store written by a NEWER build (a real downgrade),
+    // and let an older one be upgraded by the migration strategy.
     EncryptedStore store;
     try {
       store = await opener.open(
         EncryptedStoreRequest(
           generationDirectory: paths.generationDirectory(generationName),
-          schemaVersion: generation.schemaVersion,
+          schemaVersion: supportedSchemaVersion,
           keyLease: lease,
           expectFreshStore: freshStore,
         ),
@@ -273,9 +316,38 @@ final class ForgeDatabaseRuntimeFactory implements DatabaseRuntimeFactory {
       );
     }
 
+    // Step 6: reconcile the pointer with the version this build will migrate the
+    // store to.
+    //
+    // Without this the pointer keeps reporting the version the generation was
+    // *created* at, forever, while the store advances underneath it. Everything
+    // that reads `activeGeneration.schemaVersion` — diagnostics, backup metadata,
+    // the migration journal — would be told a version the store left behind.
+    //
+    // Fixing the comparison above is what stops the lockout; this is what stops
+    // the recorded metadata from drifting in the first place. It runs after
+    // verification passed, so a store that failed to open never has its recorded
+    // version advanced.
+    final DatabaseGeneration active;
+    if (generation.schemaVersion < supportedSchemaVersion) {
+      active = DatabaseGeneration(
+        id: generation.id,
+        schemaVersion: supportedSchemaVersion,
+      );
+      await _pointer.switchTo(
+        ActiveGenerationRecord(
+          generation: active,
+          directoryName: generationName,
+        ),
+      );
+      _log(LogLevel.info, 'pointer_schema_advanced');
+    } else {
+      active = generation;
+    }
+
     _log(LogLevel.info, 'bootstrap_ready');
     return ForgeDatabaseRuntime._ready(
-      generation,
+      active,
       store,
       lock,
       () async => _log(LogLevel.info, 'disposed'),

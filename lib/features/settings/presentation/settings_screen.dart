@@ -4,9 +4,12 @@ import 'package:forge/app/desktop/presentation/desktop_preferences_section.dart'
 import 'package:forge/app/navigation/forge_navigation_safety.dart';
 import 'package:forge/core/ui/components/section.dart';
 import 'package:forge/core/ui/components/state_view.dart';
+import 'package:forge/core/ui/forge_keyboard_capability.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/settings/presentation/appearance_settings_tiles.dart';
+import 'package:forge/features/settings/presentation/developer_options_section.dart';
+import 'package:forge/features/settings/presentation/keyboard_shortcuts_setting_tile.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 import 'package:go_router/go_router.dart';
 
@@ -84,7 +87,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = context.l10n;
-    final List<_SettingsCategory> categories = _categories(l10n);
+    final List<_SettingsCategory> categories = _categories(
+      l10n,
+      keyboardAvailable: ForgeKeyboardCapability.of(context),
+    );
 
     // Filter each category's items against the query; a category is shown only
     // when at least one of its items matches (or the query is empty).
@@ -151,7 +157,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// the About footer. Each item carries the already-localized search terms it
   /// matches so the search field can filter rows without the items needing to
   /// know about the query.
-  List<_SettingsCategory> _categories(AppLocalizations l10n) {
+  List<_SettingsCategory> _categories(
+    AppLocalizations l10n, {
+    required bool keyboardAvailable,
+  }) {
     final bool desktop = isDesktopPlatform;
     return <_SettingsCategory>[
       // Experience — how Forge looks and responds to the user.
@@ -186,14 +195,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
             builder: (_) => const VisualIntensitySettingTile(),
           ),
+          // Reassigning a chord is only actionable with a keyboard to press it
+          // on; the tile's own capture dialog waits for a key combination that a
+          // touch-only device can never produce.
+          if (keyboardAvailable)
+            _SettingsItem(
+              terms: <String>[
+                l10n.captureShortcutSettingsTitle,
+                'shortcut',
+                'keyboard',
+                'quick capture',
+              ],
+              builder: (_) => const GlobalCaptureShortcutSettingTile(),
+            ),
+          // The shortcut REFERENCE, unlike reassignment, is shown on every
+          // device. It moved here from the app bar, where it held a permanent
+          // top-bar slot on every screen and was hidden on touch — which left the
+          // shortcuts documented nowhere for phone users, even though a keyboard
+          // can be attached at any time and the keys stay bound regardless.
           _SettingsItem(
             terms: <String>[
-              l10n.captureShortcutSettingsTitle,
-              'shortcut',
+              l10n.actionShowShortcuts,
+              l10n.settingsShortcutsSubtitle,
+              'shortcuts',
               'keyboard',
-              'quick capture',
+              'keys',
+              'hotkey',
+              'cheatsheet',
             ],
-            builder: (_) => const GlobalCaptureShortcutSettingTile(),
+            builder: (_) => const KeyboardShortcutsSettingTile(),
           ),
           _SettingsItem(
             terms: <String>[l10n.settingsSearch, l10n.settingsSearchSubtitle],
@@ -217,6 +247,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
               builder: (_) => const DesktopPreferencesSection(),
             ),
+          // Widgets now have their own destination. This entry is the signpost
+          // to it: a searchable tile, not the feature itself. The previous
+          // in-Settings section could describe the widgets but never show whether
+          // they were actually working, which is the only question a user has.
+          _SettingsItem(
+            terms: <String>[
+              l10n.widgetsTitle,
+              'widget',
+              'widgets',
+              'home screen',
+              'homescreen',
+              'desktop',
+              'sticky',
+            ],
+            builder: (_) => ListTile(
+              key: const Key('settings-widgets-tile'),
+              leading: const Icon(Icons.widgets_outlined),
+              title: Text(l10n.widgetsTitle),
+              subtitle: Text(l10n.widgetsIntroBody),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.go('/widgets'),
+            ),
+          ),
+          // Developer options. Deliberately in the same searchable list as every
+          // other preference rather than behind a hidden gesture: someone asked
+          // to help debug a problem has to be able to FIND it, and the switch
+          // only changes what is displayed.
+          _SettingsItem(
+            terms: <String>[
+              kDeveloperOptionsSectionTitle,
+              'developer',
+              'diagnostics',
+              'debug',
+              'logs',
+              'technical',
+              'error code',
+            ],
+            builder: (_) => const DeveloperOptionsSection(),
+          ),
         ],
       ),
       // Privacy & security — the app lock and the local-first data promise.
@@ -268,6 +337,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: () => context.go('/settings/areas'),
             ),
           ),
+          // Create sits above restore: a user arriving here for the first time
+          // needs to make a backup before there is anything to restore, and the
+          // Recovery Center is empty until they do.
+          _SettingsItem(
+            terms: <String>[
+              l10n.backupExportSettingsTitle,
+              l10n.backupExportSettingsSubtitle,
+              'backup',
+              'export',
+              'save',
+              'copy',
+            ],
+            builder: (BuildContext context) => _SettingsTile(
+              icon: Icons.save_outlined,
+              title: l10n.backupExportSettingsTitle,
+              subtitle: l10n.backupExportSettingsSubtitle,
+              onTap: () => context.push('/backup-export'),
+            ),
+          ),
           _SettingsItem(
             terms: <String>[
               l10n.settingsBackup,
@@ -283,6 +371,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: l10n.settingsBackup,
               subtitle: l10n.settingsBackupSubtitle,
               onTap: () => context.push('/recovery'),
+            ),
+          ),
+          // Deletion sits LAST in this category, after create and restore. A user
+          // scanning the list reaches the recoverable actions first, and the
+          // irreversible one is not adjacent to the button they came for.
+          _SettingsItem(
+            terms: <String>[
+              l10n.settingsResetTitle,
+              l10n.settingsResetSubtitle,
+              'delete',
+              'reset',
+              'erase',
+              'wipe',
+              'remove',
+            ],
+            builder: (BuildContext context) => _SettingsTile(
+              icon: Icons.delete_forever_outlined,
+              title: l10n.settingsResetTitle,
+              subtitle: l10n.settingsResetSubtitle,
+              onTap: () => context.push('/reset'),
             ),
           ),
           if (widget.accountSyncTile != null)

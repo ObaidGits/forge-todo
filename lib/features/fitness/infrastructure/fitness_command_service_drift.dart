@@ -148,6 +148,55 @@ final class DriftFitnessCommandService implements FitnessCommandService {
   }
 
   @override
+  Future<Result<CommittedCommandResult>> addTemplateExercise({
+    required CommandId commandId,
+    required ProfileId profileId,
+    required WorkoutTemplateId templateId,
+    required AddTemplateExerciseInput input,
+  }) {
+    final Map<String, Object?> canonical = <String, Object?>{
+      'op': 'add_template_exercise',
+      'template_id': templateId.value,
+      'name': input.name,
+      if (input.targetSets != null) 'target_sets': input.targetSets,
+      if (input.targetReps != null) 'target_reps': input.targetReps,
+    };
+    return _run(
+      profileId: profileId,
+      commandId: commandId,
+      commandType: 'fitness.add_template_exercise',
+      canonical: canonical,
+      body: (TransactionSession session) =>
+          _addTemplateExerciseBody(session, profileId, templateId, input),
+    );
+  }
+
+  @override
+  Future<Result<CommittedCommandResult>> logSet({
+    required CommandId commandId,
+    required ProfileId profileId,
+    required WorkoutSessionId sessionId,
+    required LogSetInput input,
+  }) {
+    final Map<String, Object?> canonical = <String, Object?>{
+      'op': 'log_set',
+      'session_id': sessionId.value,
+      'exercise_log_id': input.exerciseLogId,
+      if (input.reps != null) 'reps': input.reps,
+      if (input.weightValue != null) 'weight_value': input.weightValue,
+      if (input.weightUnit != null) 'weight_unit': input.weightUnit,
+    };
+    return _run(
+      profileId: profileId,
+      commandId: commandId,
+      commandType: 'fitness.log_set',
+      canonical: canonical,
+      body: (TransactionSession session) =>
+          _logSetBody(session, profileId, sessionId, input),
+    );
+  }
+
+  @override
   Future<Result<CommittedCommandResult>> recordBodyMeasurement({
     required CommandId commandId,
     required ProfileId profileId,
@@ -284,6 +333,7 @@ final class DriftFitnessCommandService implements FitnessCommandService {
       entityType: 'workout_template',
       entityId: templateId.value,
       eventType: 'workout_template_created',
+      snapshotEpoch: await repo.currentEpoch(profileId.value),
       operations: operations,
     );
   }
@@ -400,6 +450,7 @@ final class DriftFitnessCommandService implements FitnessCommandService {
       entityType: 'workout_session',
       entityId: sessionId.value,
       eventType: 'workout_session_logged',
+      snapshotEpoch: await repo.currentEpoch(profileId.value),
       operations: operations,
       // A logged session is the canonical, addressable workout record, so it
       // joins the unified search index in the same semantic transaction
@@ -416,6 +467,164 @@ final class DriftFitnessCommandService implements FitnessCommandService {
         ),
       ],
     );
+  }
+
+  Future<SemanticWrite> _addTemplateExerciseBody(
+    TransactionSession session,
+    ProfileId profileId,
+    WorkoutTemplateId templateId,
+    AddTemplateExerciseInput input,
+  ) async {
+    final FitnessWriteRepository repo = session.repositories
+        .resolve<FitnessWriteRepository>();
+    final int now = _now;
+
+    if (input.name.trim().isEmpty) {
+      throw const _Validation('fitness.exercise_name_required');
+    }
+
+    // Refused rather than inserted: an exercise whose template is gone is an
+    // orphan no surface can reach, and it would still replicate to other devices.
+    final WorkoutTemplate? parent = await repo.findTemplate(
+      profileId.value,
+      templateId.value,
+    );
+    if (parent == null || parent.deletedAtUtc != null) {
+      throw const _Validation('fitness.template_not_found');
+    }
+
+    // Ranked after the current last child so the plan keeps the order it was
+    // entered in. Read inside the transaction, so two concurrent adds cannot
+    // both claim the same position.
+    final List<TemplateExercise> existing = await repo.templateExercises(
+      profileId.value,
+      templateId.value,
+    );
+    final TemplateExercise child = TemplateExercise(
+      id: TemplateExerciseId(idGenerator.uuidV7()),
+      templateId: templateId,
+      name: input.name,
+      rank: _rankAfter(existing.isEmpty ? null : existing.last.rank),
+      targetSets: input.targetSets,
+      targetReps: input.targetReps,
+    );
+    await repo.insertTemplateExercise(
+      child,
+      profileId: profileId.value,
+      nowUtc: now,
+    );
+
+    return _write(
+      resultCode: 'template_exercise_added',
+      resultPayload:
+          '{"template_id":"${templateId.value}",'
+          '"exercise_id":"${child.id.value}"}',
+      entityType: 'template_exercise',
+      entityId: child.id.value,
+      eventType: 'template_exercise_added',
+      snapshotEpoch: await repo.currentEpoch(profileId.value),
+      operations: <OutboxOperationDraft>[
+        _op(
+          entityType: 'template_exercise',
+          entityId: child.id.value,
+          payload: FitnessReplicationPayload.templateExercise(child),
+        ),
+      ],
+    );
+  }
+
+  Future<SemanticWrite> _logSetBody(
+    TransactionSession session,
+    ProfileId profileId,
+    WorkoutSessionId sessionId,
+    LogSetInput input,
+  ) async {
+    final FitnessWriteRepository repo = session.repositories
+        .resolve<FitnessWriteRepository>();
+    final int now = _now;
+
+    final WorkoutSession? parent = await repo.findSession(
+      profileId.value,
+      sessionId.value,
+    );
+    if (parent == null || parent.deletedAtUtc != null) {
+      throw const _Validation('fitness.session_not_found');
+    }
+
+    // The exercise must belong to THIS session. Without the check a set could be
+    // attached to another session's exercise by passing its id, which would
+    // silently corrupt both workouts' history.
+    final List<ExerciseLog> logs = await repo.exerciseLogs(
+      profileId.value,
+      sessionId.value,
+    );
+    final ExerciseLog? target = logs
+        .where((ExerciseLog log) => log.id.value == input.exerciseLogId)
+        .firstOrNull;
+    if (target == null) {
+      throw const _Validation('fitness.exercise_not_in_session');
+    }
+
+    if (input.reps == null && input.weightValue == null) {
+      // A set that records neither a count nor a load says nothing happened.
+      throw const _Validation('fitness.set_empty');
+    }
+
+    final List<SetLog> existing = await repo.setLogs(
+      profileId.value,
+      target.id.value,
+    );
+    final SetLog setLog = SetLog(
+      id: SetLogId(idGenerator.uuidV7()),
+      exerciseLogId: target.id,
+      rank: _rankAfter(existing.isEmpty ? null : existing.last.rank),
+      reps: input.reps,
+      weight: _measure(input.weightValue, input.weightUnit, 'weight'),
+      // Stamped now because a set is recorded as it is finished; this is what
+      // lets a later screen show the order and timing of a workout.
+      completedAtUtc: now,
+    );
+    await repo.insertSetLog(setLog, profileId: profileId.value, nowUtc: now);
+
+    return _write(
+      resultCode: 'set_logged',
+      resultPayload:
+          '{"session_id":"${sessionId.value}",'
+          '"set_id":"${setLog.id.value}"}',
+      entityType: 'set_log',
+      entityId: setLog.id.value,
+      eventType: 'set_logged',
+      snapshotEpoch: await repo.currentEpoch(profileId.value),
+      operations: <OutboxOperationDraft>[
+        _op(
+          entityType: 'set_log',
+          entityId: setLog.id.value,
+          payload: FitnessReplicationPayload.setLog(setLog),
+        ),
+      ],
+      // The parent session's search entry now covers more content, so it is
+      // reprojected in the same transaction as the write that changed it.
+      searchMarkers: <DirtyProjectionDraft>[
+        DirtyProjectionDraft(
+          projection: SearchDirtyKey.projection,
+          projectionKey: SearchDirtyKey.encode(
+            WorkoutSearchProjector.kind,
+            sessionId.value,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The next lexicographic rank after [last], or a first rank when there is none.
+  ///
+  /// Appending only. Forge ranks children as strings so an insert never renumbers
+  /// its siblings, which is what keeps a reorder from touching every row.
+  static String _rankAfter(String? last) {
+    if (last == null || last.isEmpty) {
+      return 'm';
+    }
+    return '$last!';
   }
 
   Future<SemanticWrite> _recordMeasurementBody(
@@ -454,6 +663,7 @@ final class DriftFitnessCommandService implements FitnessCommandService {
       entityType: 'body_measurement',
       entityId: measurementId.value,
       eventType: 'body_measurement_recorded',
+      snapshotEpoch: await repo.currentEpoch(profileId.value),
       operations: <OutboxOperationDraft>[
         _op(
           entityType: 'body_measurement',
@@ -499,6 +709,7 @@ final class DriftFitnessCommandService implements FitnessCommandService {
       entityType: 'water_event',
       entityId: eventId.value,
       eventType: 'water_event_logged',
+      snapshotEpoch: await repo.currentEpoch(profileId.value),
       operations: <OutboxOperationDraft>[
         _op(
           entityType: 'water_event',
@@ -580,6 +791,7 @@ final class DriftFitnessCommandService implements FitnessCommandService {
     required String entityType,
     required String entityId,
     required String eventType,
+    required int snapshotEpoch,
     List<OutboxOperationDraft> operations = const <OutboxOperationDraft>[],
     List<DirtyProjectionDraft> searchMarkers = const <DirtyProjectionDraft>[],
   }) {
@@ -605,13 +817,14 @@ final class DriftFitnessCommandService implements FitnessCommandService {
       ],
       // A fitness command is sync-eligible: its ordered, parent-before-child
       // operations form one semantic group committed atomically with the domain
-      // rows and its immutable journal entry (task 12.1, R-SYNC-002). The
-      // snapshot epoch is 0 pre-link; the sync waves stamp the live epoch.
+      // rows and its immutable journal entry (task 12.1, R-SYNC-002). The live
+      // epoch from sync_cursors ensures linked devices do not produce a
+      // stale-epoch rejection.
       outboxGroup: operations.isEmpty
           ? null
           : OutboxGroupDraft(
               groupId: idGenerator.uuidV7(),
-              snapshotEpoch: 0,
+              snapshotEpoch: snapshotEpoch,
               operations: operations,
             ),
     );

@@ -75,6 +75,44 @@ abstract final class RecurrenceMapper {
     );
   }
 
+  /// The replication wire payload for a schedule version.
+  ///
+  /// The field names and value encodings here are the COLUMN names, matching
+  /// what `RecurrenceRuleReplicationPayload` on the receiving device reads. The
+  /// producer previously reused the command's canonical request shape (`start`,
+  /// `timezone`, `time_of_day`, and a `RecurrenceEnd.toString()` under `end`),
+  /// none of which that reader looks for — so every replicated rule silently
+  /// fell back to its defaults: weekdays and month-days dropped, timezone
+  /// forced to `Etc/UTC`, time-of-day and COUNT/UNTIL bounds lost, and the
+  /// version/predecessor of a "this and future" split flattened to a fresh
+  /// series. Encoding lives here, next to [toInsert], so the two cannot drift.
+  static Map<String, Object?> wirePayload(
+    RecurrenceScheduleVersion version, {
+    required String taskId,
+  }) {
+    final RecurrenceRule rule = version.rule;
+    final RecurrenceEnd end = rule.end;
+    return <String, Object?>{
+      'id': version.id,
+      'task_id': taskId,
+      'series_id': version.seriesId,
+      'version': version.version,
+      'predecessor_id': version.predecessorId,
+      'effective_occurrence_key': version.effectiveOccurrenceKey.iso,
+      'closed_at_occurrence_key': version.closedAtOccurrenceKey?.iso,
+      'frequency': rule.frequency.wire,
+      'interval': rule.interval,
+      'start_date': rule.start.iso,
+      'timezone_id': rule.timezoneId,
+      'by_weekdays': _encodeWeekdays(rule.byWeekdays),
+      'by_month_days': _encodeMonthDays(rule.byMonthDays),
+      'time_of_day_seconds': rule.timeOfDay?.secondsOfDay,
+      'count_limit': end is CountLimit ? end.count : null,
+      'until_date': end is UntilDate ? end.date.iso : null,
+      'strategy_version': version.strategyVersion,
+    };
+  }
+
   static Set<RecurrenceWeekday> _decodeWeekdays(String? csv) {
     if (csv == null || csv.isEmpty) {
       return const <RecurrenceWeekday>{};

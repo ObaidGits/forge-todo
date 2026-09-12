@@ -169,4 +169,155 @@ final class GoalWriteRepository {
         .get();
     return rows.single.data['e'] as int;
   }
+
+  // ---- replication writers -----------------------------------------------
+
+  /// Upserts a replicated goal row (last-writer-wins).
+  Future<void> upsertReplicated({
+    required String profileId,
+    required String id,
+    required String lifeAreaId,
+    required String title,
+    required String? outcomeMd,
+    required String status,
+    required String? targetDate,
+    required String progressMode,
+    required double? manualProgress,
+    required String? noteId,
+    required int? archivedAtUtc,
+    required String rank,
+    required int revision,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'INSERT INTO goals '
+      '(id, profile_id, life_area_id, title, outcome_md, status, '
+      'target_date, progress_mode, manual_progress, note_id, '
+      'archived_at_utc, rank, revision, created_at_utc, updated_at_utc) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      'life_area_id = excluded.life_area_id, '
+      'title = excluded.title, '
+      'outcome_md = excluded.outcome_md, '
+      'status = excluded.status, '
+      'target_date = excluded.target_date, '
+      'progress_mode = excluded.progress_mode, '
+      'manual_progress = excluded.manual_progress, '
+      'note_id = excluded.note_id, '
+      'archived_at_utc = excluded.archived_at_utc, '
+      'rank = excluded.rank, '
+      'revision = excluded.revision, '
+      'updated_at_utc = excluded.updated_at_utc, '
+      'deleted_at_utc = NULL',
+      <Object?>[
+        id,
+        profileId,
+        lifeAreaId,
+        title,
+        outcomeMd ?? '',
+        status,
+        targetDate,
+        progressMode,
+        manualProgress,
+        noteId,
+        archivedAtUtc,
+        rank,
+        revision,
+        nowUtc,
+        nowUtc,
+      ],
+    );
+  }
+
+  /// Soft-deletes a replicated goal. Idempotent.
+  Future<void> tombstoneReplicated({
+    required String profileId,
+    required String id,
+    required int deletedAtUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'UPDATE goals SET deleted_at_utc = ?, updated_at_utc = ? '
+      'WHERE profile_id = ? AND id = ?',
+      <Object?>[deletedAtUtc, deletedAtUtc, profileId, id],
+    );
+  }
+
+  /// Upserts a replicated milestone row (last-writer-wins).
+  Future<void> upsertReplicatedMilestone({
+    required String profileId,
+    required String id,
+    required String goalId,
+    required String title,
+    required String? targetDate,
+    required int? completedAtUtc,
+    required String rank,
+    required int revision,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'INSERT INTO milestones '
+      '(id, profile_id, goal_id, title, target_date, completed_at_utc, '
+      'rank, revision, created_at_utc, updated_at_utc) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      'goal_id = excluded.goal_id, '
+      'title = excluded.title, '
+      'target_date = excluded.target_date, '
+      'completed_at_utc = excluded.completed_at_utc, '
+      'rank = excluded.rank, '
+      'revision = excluded.revision, '
+      'updated_at_utc = excluded.updated_at_utc, '
+      'deleted_at_utc = NULL',
+      <Object?>[
+        id,
+        profileId,
+        goalId,
+        title,
+        targetDate,
+        completedAtUtc,
+        rank,
+        revision,
+        nowUtc,
+        nowUtc,
+      ],
+    );
+  }
+
+  /// Soft-deletes a replicated milestone. Idempotent.
+  Future<void> tombstoneMilestone({
+    required String profileId,
+    required String id,
+    required int deletedAtUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'UPDATE milestones SET deleted_at_utc = ?, updated_at_utc = ? '
+      'WHERE profile_id = ? AND id = ?',
+      <Object?>[deletedAtUtc, deletedAtUtc, profileId, id],
+    );
+  }
+
+  /// True when the owning life area exists locally.
+  ///
+  /// Composite FK onto `life_areas (profile_id, id)`, which SQLite's `OR IGNORE`
+  /// conflict algorithm does not cover — so a row that outran its area raises a
+  /// bare `SqliteException` and rolls back the whole page instead of deferring one
+  /// row. In a first-device staged merge that aborts the entire bootstrap
+  /// permanently, because the same row replays on every retry.
+  Future<bool> lifeAreaExists(String profileId, String lifeAreaId) async {
+    scope.ensureActive();
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT 1 FROM life_areas WHERE profile_id = ? AND id = ? LIMIT 1',
+          variables: <Variable<Object>>[
+            Variable<String>(profileId),
+            Variable<String>(lifeAreaId),
+          ],
+        )
+        .get();
+    return rows.isNotEmpty;
+  }
 }

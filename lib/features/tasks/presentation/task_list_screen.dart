@@ -11,6 +11,7 @@ import 'package:forge/core/ui/components/action_row.dart';
 import 'package:forge/core/ui/components/filter_bar.dart';
 import 'package:forge/core/ui/components/presentation_contracts.dart';
 import 'package:forge/core/ui/components/state_view.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/core/ui/range_selection.dart';
@@ -1104,14 +1105,16 @@ final class _BulkActionBar extends ConsumerWidget {
       return;
     }
     if (preview.affectedCount == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            preview.hasBlocked
-                ? l10n.taskPurgeBlocked(preview.blockedCount)
-                : l10n.taskPurgeNothing,
-          ),
-        ),
+      // "Blocked" is actionable and must be read, so it does not auto-dismiss;
+      // "nothing to purge" is a plain confirmation.
+      showForgeMessage(
+        context,
+        preview.hasBlocked
+            ? l10n.taskPurgeBlocked(preview.blockedCount)
+            : l10n.taskPurgeNothing,
+        tier: preview.hasBlocked
+            ? ForgeMessageTier.blocking
+            : ForgeMessageTier.transient,
       );
       return;
     }

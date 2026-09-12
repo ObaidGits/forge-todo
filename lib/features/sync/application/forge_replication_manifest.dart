@@ -52,6 +52,14 @@ const List<String> kReplicatedV1Entities = <String>[
   'planning_close_item',
   'planning_close_adjustment',
   'focus_event',
+  // The focus SESSION row itself (R-FOCUS-001, R-FOCUS-003). It was missing
+  // while `focus_event` was present, so the producer's session payload had no
+  // valid type: pushing it as `focus_session` failed the manifest check on every
+  // attempt and pinned the account screen to "needs attention", and restamping
+  // it `focus_event` only moved the failure — that applier requires
+  // `session_id`, which a session row does not carry, so the receiving device
+  // dropped every session instead.
+  'focus_session',
   // Fitness records joined to replication in Wave 11 (task 12.1; R-FIT-001,
   // R-FIT-002, R-FIT-003; data-model.md §3 "fitness records"). The workout
   // template→exercise and session→exercise-log→set-log hierarchies replicate
@@ -67,6 +75,7 @@ const List<String> kReplicatedV1Entities = <String>[
   'body_measurement',
   'water_event',
   'settings_portable',
+  'attachment',
 ];
 
 /// Entities that never leave the device (data-model.md §3 "Local-only
@@ -75,7 +84,10 @@ const List<String> kLocalOnlyV1Entities = <String>[
   'profiles',
   'devices',
   'note_draft',
-  'attachment',
+  // `attachment` METADATA replicates (ADR-0008 as amended): the row travels so a
+  // second device knows the file exists, and the bytes follow over a separate
+  // resumable transfer. `file_journal` stays local — it is this device's record of
+  // its own in-flight file operations.
   'file_journal',
   'widget_snapshot',
   'key_metadata',
@@ -175,6 +187,42 @@ ReplicationManifest buildForgeReplicationManifestV1() {
       replicationClass: ReplicationClass.localOnly,
       introducedVersion: 2,
     ),
+    // A focus EVENT's clock stamps and its originating command id are local for
+    // the same reason as the session's anchors: the monotonic reading and boot id
+    // belong to another device's boot, and `command_id` references a command
+    // receipt that exists only there. The durable fact — kind, when it happened,
+    // and what it supersedes — replicates.
+    for (final String field in <String>[
+      'wall_at_utc',
+      'monotonic_micros',
+      'boot_session_id',
+      'command_id',
+    ])
+      ManifestEntry(
+        entityType: 'focus_event',
+        field: field,
+        replicationClass: ReplicationClass.localOnly,
+        introducedVersion: 2,
+      ),
+    // A focus session's timer truth is anchored to THIS device's monotonic clock
+    // and boot. `monotonic_anchor_micros` counts from a boot that only exists
+    // here, and `boot_session_id` names it, so another device's values would make
+    // the elapsed-time policy compute a segment against an epoch it never had.
+    // The durable facts (`started_at_utc`, `accumulated_duration_sec`, `status`)
+    // replicate; the anchors are re-derived locally, which also makes the resume
+    // reconciler correctly treat a session from elsewhere as a foreign boot and
+    // fall back to wall clock (R-FOCUS-002).
+    for (final String field in <String>[
+      'wall_anchor_utc',
+      'monotonic_anchor_micros',
+      'boot_session_id',
+    ])
+      ManifestEntry(
+        entityType: 'focus_session',
+        field: field,
+        replicationClass: ReplicationClass.localOnly,
+        introducedVersion: 2,
+      ),
     // The local soft-delete marker is device-local; a replicated delete is a
     // tombstone operation, not a mirrored `deleted_at_utc` column.
     for (final String entity in <String>[
@@ -182,6 +230,7 @@ ReplicationManifest buildForgeReplicationManifestV1() {
       'workout_session',
       'body_measurement',
       'water_event',
+      'focus_session',
     ])
       ManifestEntry(
         entityType: entity,

@@ -78,14 +78,25 @@ void main() {
 
     testWithEvidence(
       _evidence('LAST-SUCCESS-TRACKED'),
-      'last success timestamp is carried through copyWith',
+      'copyWith distinguishes an omitted nullable value from an explicit clear',
       () {
         final SyncStatus status = SyncStatus.signedOut().copyWith(
           linkState: SyncLinkState.linked,
           lastSuccessAtUtcMicros: 123456,
+          currentErrorCode: 'sync.previous',
         );
         expect(status.lastSuccessAtUtcMicros, 123456);
+        expect(status.currentErrorCode, 'sync.previous');
         expect(status.linkState, SyncLinkState.linked);
+
+        final SyncStatus cleared = status.copyWith(
+          lastSuccessAtUtcMicros: null,
+          currentErrorCode: null,
+        );
+        expect(cleared.lastSuccessAtUtcMicros, isNull);
+        expect(cleared.currentErrorCode, isNull);
+        // Unspecified fields remain unchanged.
+        expect(cleared.linkState, SyncLinkState.linked);
       },
     );
   });

@@ -23,6 +23,7 @@ import 'dart:convert';
 
 import 'package:forge/features/sync/application/sync_server_contract.dart';
 import 'package:forge/features/sync/application/sync_transport.dart';
+import 'package:forge/features/sync/domain/conflict/conflict_artifact.dart';
 import 'package:forge/features/sync/domain/field_version.dart';
 import 'package:forge/features/sync/domain/remote_change.dart';
 import 'package:forge/features/sync/domain/semantic_group.dart';
@@ -191,6 +192,18 @@ final class SupabaseSyncTransport implements SyncTransport {
         for (final String field in base.fields) field: base[field]!.version,
       };
     }
+    // The edit instant, per changed field (ADR-0010). One operation happened at
+    // one moment, so every field it touched carries the same value — the shape is
+    // per-field because that is the granularity the server resolves at.
+    //
+    // Omitted entirely when unknown, so the server sees no key and falls back to
+    // arrival order rather than receiving a null it has to interpret.
+    final int? editedAt = op.editedAtUtcMicros;
+    if (editedAt != null && op.changedFields.isNotEmpty) {
+      encoded['field_edited_at'] = <String, Object?>{
+        for (final String field in op.changedFields) field: editedAt,
+      };
+    }
     return encoded;
   }
 
@@ -267,9 +280,75 @@ final class SupabaseSyncTransport implements SyncTransport {
       fromSeq: ServerSeq(fromSeq),
       toSeq: ServerSeq(toSeq),
       changes: changes,
+      conflicts: _decodeConflicts(json['conflicts']),
       nextCursor: nextCursor,
       hasMore: json['has_more'] == true,
     );
+  }
+
+  /// Decodes `forge.pull` → `conflicts`: the open durable artifacts the server
+  /// created in this page's range. A losing value is only recoverable on this
+  /// device once its artifact commits with the page (R-SYNC-004, task 9.3).
+  ///
+  /// An absent array is an empty page of artifacts (a backend that predates the
+  /// field), but a present, malformed one is a protocol error rather than a
+  /// silently dropped value.
+  List<ConflictArtifact> _decodeConflicts(Object? raw) {
+    if (raw == null) {
+      return const <ConflictArtifact>[];
+    }
+    return _asList(raw, 'conflicts')
+        .map((Object? entry) => _decodeConflict(_asMap(entry, 'conflict')))
+        .toList(growable: false);
+  }
+
+  ConflictArtifact _decodeConflict(Map<String, Object?> json) {
+    return ConflictArtifact(
+      remoteArtifactId: _asString(json['artifact_id'], 'artifact_id'),
+      entityType: _asString(json['entity_type'], 'entity_type'),
+      entityId: _asString(json['entity_id'], 'entity_id'),
+      policy: _decodeConflictPolicy(_asString(json['policy'], 'policy')),
+      fields: _asList(json['fields'], 'fields')
+          .map((Object? field) => _asString(field, 'fields.entry'))
+          .toList(growable: false),
+      // The RPC returns no creation timestamp; `created_server_seq` is the
+      // durable creation-order fact the server does return, and the local
+      // store only orders artifacts by it.
+      createdAtUtc: _asInt(json['created_server_seq'], 'created_server_seq'),
+      baseSnapshot: _decodeSnapshot(json['base_value']),
+      localSnapshot: _decodeSnapshot(json['local_value']),
+      remoteSnapshot: _decodeSnapshot(json['remote_value']),
+      status: ConflictStatus.fromWire(_asString(json['status'], 'status')),
+    );
+  }
+
+  /// Maps the server's `policy` column spelling onto the domain policy.
+  ///
+  /// `forge._apply_operation` writes `later_server_acceptance` for a same-field
+  /// contention; the domain spelling is `same_field_later_server_wins`. Both
+  /// name rule 4, so the wire alias is accepted here at the wire boundary
+  /// rather than by widening the domain enum.
+  static ConflictPolicyKind _decodeConflictPolicy(String wire) {
+    if (wire == _laterServerAcceptanceWire) {
+      return ConflictPolicyKind.sameFieldLaterServerWins;
+    }
+    try {
+      return ConflictPolicyKind.fromWire(wire);
+    } on ArgumentError {
+      throw const SupabaseSyncTransportException(
+        SyncTransportErrorKind.protocol,
+        hint: 'unknown conflict policy',
+      );
+    }
+  }
+
+  static const String _laterServerAcceptanceWire = 'later_server_acceptance';
+
+  Map<String, Object?>? _decodeSnapshot(Object? raw) {
+    if (raw == null) {
+      return null;
+    }
+    return _asMap(raw, 'conflict.snapshot');
   }
 
   RemoteChange _decodeChange(Map<String, Object?> json) {

@@ -187,6 +187,103 @@ void main() {
   });
 
   group('given after-commit hints', () {
+    test(
+      'when a non-empty outbox group commits then one sync hint dispatches',
+      () async {
+        final List<AfterCommitHint> received = <AfterCommitHint>[];
+        final CommandHarness local = await CommandHarness.open(
+          handlers: <AfterCommitHandler>[
+            CallbackAfterCommitHandler(
+              kinds: const <String>{kSyncOutboxCommittedHintKind},
+              callback: (AfterCommitHint hint) {
+                received.add(hint);
+                return Future<void>.value();
+              },
+            ),
+          ],
+        );
+        try {
+          await local.bus.execute(
+            command(profileId: local.profileId, id: 'cmd-sync-hint'),
+            (TransactionSession session) async => semanticWrite(),
+          );
+
+          expect(received, hasLength(1));
+          expect(received.single.kind, kSyncOutboxCommittedHintKind);
+          expect(received.single.entityType, 'outbox_group');
+          expect(received.single.entityId, 'grp-1');
+        } finally {
+          await local.close();
+        }
+      },
+    );
+
+    test(
+      'when a local-only command commits then no sync hint dispatches',
+      () async {
+        final List<AfterCommitHint> received = <AfterCommitHint>[];
+        final CommandHarness local = await CommandHarness.open(
+          handlers: <AfterCommitHandler>[
+            CallbackAfterCommitHandler(
+              kinds: const <String>{kSyncOutboxCommittedHintKind},
+              callback: (AfterCommitHint hint) {
+                received.add(hint);
+                return Future<void>.value();
+              },
+            ),
+          ],
+        );
+        try {
+          await local.bus.execute(
+            command(profileId: local.profileId, id: 'cmd-local-hint'),
+            (TransactionSession session) async =>
+                semanticWrite(syncEligible: false),
+          );
+
+          expect(received, isEmpty);
+        } finally {
+          await local.close();
+        }
+      },
+    );
+
+    test(
+      'when a sync-eligible receipt replays then its hint is not repeated',
+      () async {
+        final List<AfterCommitHint> received = <AfterCommitHint>[];
+        final CommandHarness local = await CommandHarness.open(
+          handlers: <AfterCommitHandler>[
+            CallbackAfterCommitHandler(
+              kinds: const <String>{kSyncOutboxCommittedHintKind},
+              callback: (AfterCommitHint hint) {
+                received.add(hint);
+                return Future<void>.value();
+              },
+            ),
+          ],
+        );
+        try {
+          final DurableCommand cmd = command(
+            profileId: local.profileId,
+            id: 'cmd-replayed-sync-hint',
+            requestHash: 'stable-hash',
+          );
+          await local.bus.execute(
+            cmd,
+            (TransactionSession session) async => semanticWrite(),
+          );
+          await local.bus.execute(
+            cmd,
+            (TransactionSession session) async => semanticWrite(),
+          );
+
+          expect(received, hasLength(1));
+        } finally {
+          await local.close();
+        }
+      },
+    );
+
     test('when a command commits then hints dispatch exactly once after '
         'commit', () async {
       await h.bus.execute(

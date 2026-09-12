@@ -175,6 +175,17 @@ final class OnboardingController extends Notifier<OnboardingViewState>
   }
 
   @override
+  Future<void> restoreFromBackup() {
+    state = state.copyWith(
+      choices: state.choices.copyWith(path: OnboardingPath.restore),
+    );
+    // Provisioning still runs before the handoff: if the user backs out of the
+    // recovery center, they land on a usable Today rather than an empty,
+    // half-provisioned profile.
+    return _finalize();
+  }
+
+  @override
   Future<void> retry() => _finalize();
 
   /// Confirms/creates the default Life Areas, then resolves the handoff
@@ -197,9 +208,11 @@ final class OnboardingController extends Notifier<OnboardingViewState>
     }
     state = state.copyWith(
       phase: OnboardingPhase.completed,
-      destination: choices.path == OnboardingPath.signIn
-          ? OnboardingDestination.accountSync
-          : OnboardingDestination.today,
+      destination: switch (choices.path) {
+        OnboardingPath.signIn => OnboardingDestination.accountSync,
+        OnboardingPath.restore => OnboardingDestination.recovery,
+        OnboardingPath.continueOffline => OnboardingDestination.today,
+      },
     );
   }
 }

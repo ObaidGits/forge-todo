@@ -372,4 +372,302 @@ final class RecurrenceWriteRepository {
     occurrenceDueAtUtc: row.occurrenceDueAtUtc,
     occurrenceTimezone: row.occurrenceTimezone,
   );
+
+  // ---- replication writers -----------------------------------------------
+
+  /// Writes a replicated recurrence_rule row.
+  ///
+  /// A schedule version is immutable in every respect but one:
+  /// `closed_at_occurrence_key` is set when a "this and future" edit closes the
+  /// version and appends a successor. So this is an insert with a single-column
+  /// upsert rather than `INSERT OR IGNORE`. Ignoring the conflict left the
+  /// predecessor OPEN on every receiving device, `findOpenScheduleVersion`
+  /// resolved to the superseded rule, and the split did not take effect there.
+  ///
+  /// The close is only ever applied forward (`IS NULL` guard), so re-delivery of
+  /// the original open version cannot reopen a closed one.
+  Future<void> upsertReplicatedRule({
+    required String profileId,
+    required String id,
+    required String taskId,
+    required String seriesId,
+    required int version,
+    required String effectiveOccurrenceKey,
+    required String? closedAtOccurrenceKey,
+    required String frequency,
+    required int interval,
+    required String startDate,
+    required String timezoneId,
+    required String? byWeekdays,
+    required String? byMonthDays,
+    required int? timeOfDaySeconds,
+    required int? countLimit,
+    required String? untilDate,
+    required String? predecessorId,
+    required int strategyVersion,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'INSERT INTO recurrence_rules '
+      '(id, profile_id, task_id, series_id, version, '
+      'effective_occurrence_key, closed_at_occurrence_key, frequency, '
+      'interval, start_date, timezone_id, by_weekdays, by_month_days, '
+      'time_of_day_seconds, count_limit, until_date, predecessor_id, '
+      'strategy_version, created_at_utc, updated_at_utc) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      'closed_at_occurrence_key = excluded.closed_at_occurrence_key, '
+      'updated_at_utc = excluded.updated_at_utc '
+      'WHERE recurrence_rules.closed_at_occurrence_key IS NULL '
+      'AND excluded.closed_at_occurrence_key IS NOT NULL',
+      <Object?>[
+        id,
+        profileId,
+        taskId,
+        seriesId,
+        version,
+        effectiveOccurrenceKey,
+        closedAtOccurrenceKey,
+        frequency,
+        interval,
+        startDate,
+        timezoneId,
+        byWeekdays,
+        byMonthDays,
+        timeOfDaySeconds,
+        countLimit,
+        untilDate,
+        predecessorId,
+        strategyVersion,
+        nowUtc,
+        nowUtc,
+      ],
+    );
+  }
+
+  /// Writes a replicated task_occurrence row, converging on the occurrence's
+  /// NATURAL key `(profile_id, task_id, occurrence_key)`.
+  ///
+  /// `task_occurrences` carries two unique indexes — `(profile_id, id)` and
+  /// `(profile_id, task_id, occurrence_key)` — so a plain id-keyed upsert is
+  /// not enough. Two devices that materialize the same occurrence key while
+  /// offline mint different uuids for it, and an id-keyed insert then violates
+  /// `ux_task_occurrences_key`. `INSERT OR IGNORE` hid that by dropping the
+  /// remote row, which left the occurrence's status permanently divergent.
+  ///
+  /// Resolution (Policy A, last-writer-wins on state, deterministic on
+  /// identity):
+  ///
+  ///  * no local row for the key → insert with the remote id;
+  ///  * local row with the same id → update the mutable projection columns;
+  ///  * local row with a DIFFERENT id → both devices materialized the key
+  ///    independently. The surviving id is `min(localId, remoteId)`. Comparing
+  ///    lexicographically is what makes this converge: every device applies the
+  ///    same rule to the same pair regardless of the order the two ids reach
+  ///    it, so no device can settle on an id another device discarded. Adopting
+  ///    "whatever arrived last" instead would leave A holding B's id and B
+  ///    holding A's, forever.
+  ///
+  /// When the local id loses, dependent `task_occurrence_events` rows are
+  /// re-pointed at the surviving id before the rename so the composite foreign
+  /// key never dangles.
+  Future<void> upsertReplicatedOccurrence({
+    required String profileId,
+    required String id,
+    required String taskId,
+    required String scheduleVersionId,
+    required String originalScheduleVersionId,
+    required String occurrenceKey,
+    required String status,
+    required int generatedVersion,
+    required int? occurrenceDueAtUtc,
+    required String? occurrenceTimezone,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    final String? existingId = await _occurrenceIdForKey(
+      profileId,
+      taskId,
+      occurrenceKey,
+    );
+    if (existingId != null && existingId != id) {
+      final String winner = existingId.compareTo(id) <= 0 ? existingId : id;
+      if (winner != existingId) {
+        // The remote id wins: carry the local event history across before
+        // renaming, otherwise the events' composite FK would dangle.
+        await db.customStatement(
+          'UPDATE task_occurrence_events SET occurrence_id = ? '
+          'WHERE profile_id = ? AND occurrence_id = ?',
+          <Object?>[winner, profileId, existingId],
+        );
+        await db.customStatement(
+          'UPDATE task_occurrences SET id = ? WHERE profile_id = ? AND id = ?',
+          <Object?>[winner, profileId, existingId],
+        );
+      }
+      await _updateReplicatedOccurrence(
+        profileId: profileId,
+        id: winner,
+        scheduleVersionId: scheduleVersionId,
+        originalScheduleVersionId: originalScheduleVersionId,
+        status: status,
+        generatedVersion: generatedVersion,
+        occurrenceDueAtUtc: occurrenceDueAtUtc,
+        occurrenceTimezone: occurrenceTimezone,
+        nowUtc: nowUtc,
+      );
+      return;
+    }
+    await db.customStatement(
+      'INSERT INTO task_occurrences '
+      '(id, profile_id, task_id, schedule_version_id, '
+      'original_schedule_version_id, occurrence_key, status, '
+      'generated_version, occurrence_due_at_utc, occurrence_timezone, '
+      'created_at_utc, updated_at_utc) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      'schedule_version_id = excluded.schedule_version_id, '
+      'original_schedule_version_id = excluded.original_schedule_version_id, '
+      'status = excluded.status, '
+      'generated_version = excluded.generated_version, '
+      'occurrence_due_at_utc = excluded.occurrence_due_at_utc, '
+      'occurrence_timezone = excluded.occurrence_timezone, '
+      'updated_at_utc = excluded.updated_at_utc',
+      <Object?>[
+        id,
+        profileId,
+        taskId,
+        scheduleVersionId,
+        originalScheduleVersionId,
+        occurrenceKey,
+        status,
+        generatedVersion,
+        occurrenceDueAtUtc,
+        occurrenceTimezone,
+        nowUtc,
+        nowUtc,
+      ],
+    );
+  }
+
+  Future<void> _updateReplicatedOccurrence({
+    required String profileId,
+    required String id,
+    required String scheduleVersionId,
+    required String originalScheduleVersionId,
+    required String status,
+    required int generatedVersion,
+    required int? occurrenceDueAtUtc,
+    required String? occurrenceTimezone,
+    required int nowUtc,
+  }) async {
+    await db.customStatement(
+      'UPDATE task_occurrences SET schedule_version_id = ?, '
+      'original_schedule_version_id = ?, status = ?, generated_version = ?, '
+      'occurrence_due_at_utc = ?, occurrence_timezone = ?, updated_at_utc = ? '
+      'WHERE profile_id = ? AND id = ?',
+      <Object?>[
+        scheduleVersionId,
+        originalScheduleVersionId,
+        status,
+        generatedVersion,
+        occurrenceDueAtUtc,
+        occurrenceTimezone,
+        nowUtc,
+        profileId,
+        id,
+      ],
+    );
+  }
+
+  Future<String?> _occurrenceIdForKey(
+    String profileId,
+    String taskId,
+    String occurrenceKey,
+  ) async {
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT id FROM task_occurrences '
+          'WHERE profile_id = ? AND task_id = ? AND occurrence_key = ?',
+          variables: <Variable<Object>>[
+            Variable<String>(profileId),
+            Variable<String>(taskId),
+            Variable<String>(occurrenceKey),
+          ],
+        )
+        .get();
+    return rows.isEmpty ? null : rows.single.data['id'] as String;
+  }
+
+  /// True when the owning task row exists locally. `recurrence_rules` and
+  /// `task_occurrences` both carry a composite FK onto `(profile_id, task_id)`.
+  Future<bool> taskExists(String profileId, String taskId) =>
+      _exists('tasks', profileId, taskId);
+
+  /// True when the referenced schedule version exists locally.
+  /// `task_occurrences.schedule_version_id` carries a composite FK onto it.
+  Future<bool> scheduleVersionExists(String profileId, String versionId) =>
+      _exists('recurrence_rules', profileId, versionId);
+
+  /// True when a replicated child row may reference [occurrenceId].
+  ///
+  /// `task_occurrence_events` has a composite foreign key onto
+  /// `task_occurrences`. SQLite's `OR IGNORE` conflict algorithm does **not**
+  /// apply to foreign-key constraints, so inserting an event whose parent has
+  /// not been materialized locally raises and aborts the entire pull page
+  /// rather than skipping one row. The applier checks first instead.
+  Future<bool> occurrenceExists(String profileId, String occurrenceId) =>
+      _exists('task_occurrences', profileId, occurrenceId);
+
+  /// Row-presence probe for the three recurrence FK parents. [table] is only
+  /// ever one of this class's own private literals, never caller-supplied, so no
+  /// identifier interpolation reaches user input.
+  Future<bool> _exists(String table, String profileId, String id) async {
+    scope.ensureActive();
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT 1 FROM $table WHERE profile_id = ? AND id = ? LIMIT 1',
+          variables: <Variable<Object>>[
+            Variable<String>(profileId),
+            Variable<String>(id),
+          ],
+        )
+        .get();
+    return rows.isNotEmpty;
+  }
+
+  /// Writes a replicated task_occurrence_event row. Idempotent
+  /// (INSERT OR IGNORE): events are immutable once written.
+  Future<void> insertReplicatedOccurrenceEvent({
+    required String profileId,
+    required String id,
+    required String occurrenceId,
+    required String eventKind,
+    required String? payload,
+    required int payloadVersion,
+    required int occurredAtUtc,
+    required String? supersedesId,
+  }) async {
+    scope.ensureActive();
+    // `task_occurrence_events` has no `logical_id` column — an occurrence event
+    // is identified by its own id and superseded through `supersedes_id`. Naming
+    // one here raised "no such column" and aborted the whole pull page.
+    await db.customStatement(
+      'INSERT OR IGNORE INTO task_occurrence_events '
+      '(id, profile_id, occurrence_id, event_kind, payload, '
+      'payload_version, occurred_at_utc, supersedes_id) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      <Object?>[
+        id,
+        profileId,
+        occurrenceId,
+        eventKind,
+        payload,
+        payloadVersion,
+        occurredAtUtc,
+        supersedesId,
+      ],
+    );
+  }
 }

@@ -1,19 +1,7 @@
-/// Independent security conformance harness — managed attachments (task 12.4).
-///
-/// Drives the security-first staged-write attachment pipeline end-to-end
-/// through the existing `AttachmentHarness` (reused, not forked) to verify:
-/// symlink/special-file rejection, TOCTOU-replacement rejection, magic/MIME
-/// validation, fsync-before-publish durability, deletion journaled before the
-/// file is removed, and least-lived external-open grants requiring explicit
-/// confirmation. The per-file/profile/count quota bound is verified against the
-/// pure domain policy.
-///
-/// **Validates: Requirements R-SEC-002, R-SEC-005**
-library;
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/features/notes/application/attachments/attachment_store.dart';
 import 'package:forge/features/notes/domain/attachments/attachment.dart';
+import 'package:forge/features/notes/domain/attachments/attachment_content_type.dart';
 import 'package:forge/features/notes/domain/attachments/attachment_quota.dart';
 import 'package:forge/features/notes/domain/attachments/attachment_rejection.dart';
 
@@ -96,45 +84,54 @@ void main() {
     );
 
     testWithEvidence(
-      secEvidence('ATTACH-MAGIC-UNKNOWN-REJECTED', <String>['R-SEC-002']),
-      'content whose magic bytes match no accepted type is rejected',
+      secEvidence('ATTACH-MAGIC-UNKNOWN-NOT-PREVIEWABLE', <String>[
+        'R-SEC-002',
+      ]),
+      'content matching no known signature is stored but never previewable',
       () async {
+        // The security property is about RENDERING, not storing. Refusing the
+        // import entirely was the old behaviour, and it blocked every ordinary
+        // file — text, spreadsheets, video, archives — while adding nothing: the
+        // bytes were never going to be rendered either way. What must hold is
+        // that unidentified bytes are not marked safe for inline preview.
         h.fileSystem.registerRegularSource('/ext/blob.bin', unknownBytes);
-        await expectLater(
-          h.store.importAttachment(
-            request(id: 'att-3', source: '/ext/blob.bin'),
-          ),
-          throwsA(
-            isA<AttachmentRejected>().having(
-              (AttachmentRejected e) => e.reason,
-              'reason',
-              AttachmentRejectionReason.unsupportedType,
-            ),
-          ),
+
+        final Attachment saved = await h.store.importAttachment(
+          request(id: 'att-3', source: '/ext/blob.bin'),
+        );
+
+        expect(saved.detectedMime, AttachmentTypePolicy.unknownMime);
+        expect(
+          AttachmentTypePolicy.previewAllowlist.contains(saved.detectedMime),
+          isFalse,
+          reason: 'unidentified bytes must never be rendered inline',
         );
       },
     );
 
     testWithEvidence(
-      secEvidence('ATTACH-DECLARED-MISMATCH-REJECTED', <String>['R-SEC-002']),
-      'a declared MIME that disagrees with the detected magic is rejected',
+      secEvidence('ATTACH-DECLARED-MIME-NOT-TRUSTED', <String>['R-SEC-002']),
+      'a declared MIME never overrides the detected magic bytes',
       () async {
+        // The declared type is attacker- and OS-controlled. It used to VETO the
+        // import on disagreement, which was not a security win — it refused valid
+        // files whenever Android reported application/octet-stream. The property
+        // that matters is that a declared type can never WIDEN what the bytes say:
+        // a PNG declared as PDF is stored, and treated as a PNG.
         h.fileSystem.registerRegularSource('/ext/pic.png', validPngBytes);
-        await expectLater(
-          h.store.importAttachment(
-            request(
-              id: 'att-4',
-              source: '/ext/pic.png',
-              declaredMime: 'application/pdf',
-            ),
+
+        final Attachment saved = await h.store.importAttachment(
+          request(
+            id: 'att-4',
+            source: '/ext/pic.png',
+            declaredMime: 'application/pdf',
           ),
-          throwsA(
-            isA<AttachmentRejected>().having(
-              (AttachmentRejected e) => e.reason,
-              'reason',
-              AttachmentRejectionReason.declaredTypeMismatch,
-            ),
-          ),
+        );
+
+        expect(
+          saved.detectedMime,
+          'image/png',
+          reason: 'the bytes decide the type, never the declaration',
         );
       },
     );

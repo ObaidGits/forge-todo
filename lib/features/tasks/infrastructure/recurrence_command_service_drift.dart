@@ -18,7 +18,9 @@ import 'package:forge/features/tasks/domain/task.dart';
 import 'package:forge/features/tasks/domain/task_due.dart';
 import 'package:forge/features/tasks/domain/task_status.dart';
 import 'package:forge/features/tasks/infrastructure/canonical_request.dart';
+import 'package:forge/features/tasks/infrastructure/recurrence_mapper.dart';
 import 'package:forge/features/tasks/infrastructure/recurrence_write_repository.dart';
+import 'package:forge/features/tasks/infrastructure/task_remote_appliers.dart';
 import 'package:forge/features/tasks/infrastructure/task_write_repository.dart';
 
 // Private control-flow exceptions raised inside a command body. They roll the
@@ -159,6 +161,7 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
     final RecurrenceWriteRepository recur = session.repositories
         .resolve<RecurrenceWriteRepository>();
     final int now = _now;
+    final int epoch = await tasks.currentEpoch(profileId.value);
 
     final Task? task = await tasks.find(profileId.value, taskId.value);
     if (task == null) {
@@ -207,6 +210,16 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
       occurrenceDueAtUtc: due.dueAtUtc,
       occurrenceTimezone: due.timezoneId,
     );
+    final OutboxOperationDraft firstOccurrenceOp = _occurrenceOp(
+      id: occurrenceId,
+      taskId: taskId.value,
+      scheduleVersionId: versionId,
+      originalScheduleVersionId: versionId,
+      occurrenceKey: firstKey,
+      status: OccurrenceStatus.open,
+      occurrenceDueAtUtc: due.dueAtUtc,
+      occurrenceTimezone: due.timezoneId,
+    );
 
     final Task updated = task.copyWith(
       due: due.due,
@@ -226,9 +239,13 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
       recur: recur,
       eventType: 'recurrence_set',
       taskId: taskId.value,
+      epoch: epoch,
+      // Parent-before-child: the rule must exist on the receiving device before
+      // the occurrence that references it.
       operations: <OutboxOperationDraft>[
         _taskOp(updated),
-        _ruleOp(versionId, taskId.value, rule, firstKey),
+        _ruleOp(version, taskId.value),
+        firstOccurrenceOp,
       ],
     );
   }
@@ -243,6 +260,7 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
     final RecurrenceWriteRepository recur = session.repositories
         .resolve<RecurrenceWriteRepository>();
     final int now = _now;
+    final int epoch = await tasks.currentEpoch(profileId.value);
 
     final Task? task = await tasks.find(profileId.value, taskId.value);
     if (task == null) {
@@ -267,15 +285,17 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
     }
 
     // Append immutable completion history for the current occurrence.
+    final String completeEventId = idGenerator.uuidV7();
+    final String completePayload = '{"key":"${open.occurrenceKey.iso}"}';
     await recur.appendOccurrenceEvent(
       profileId: profileId.value,
-      id: idGenerator.uuidV7(),
+      id: completeEventId,
       occurrenceId: open.id,
       eventKind: OccurrenceEventKind.complete,
       payloadVersion: _payloadVersion,
       nowUtc: now,
       commandId: null,
-      payload: '{"key":"${open.occurrenceKey.iso}"}',
+      payload: completePayload,
     );
     await recur.setOccurrenceStatus(
       profileId: profileId.value,
@@ -300,14 +320,36 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
       open.occurrenceKey,
     );
 
-    final List<OutboxOperationDraft> ops = <OutboxOperationDraft>[];
+    // The completed occurrence's new status, then its event, then any newly
+    // materialized successor: parent-before-child within the group.
+    final List<OutboxOperationDraft> ops = <OutboxOperationDraft>[
+      _occurrenceOp(
+        id: open.id,
+        taskId: taskId.value,
+        scheduleVersionId: open.scheduleVersionId,
+        originalScheduleVersionId: open.originalScheduleVersionId,
+        occurrenceKey: open.occurrenceKey,
+        status: OccurrenceStatus.completed,
+        generatedVersion: open.generatedVersion,
+        occurrenceDueAtUtc: open.occurrenceDueAtUtc,
+        occurrenceTimezone: open.occurrenceTimezone,
+      ),
+      _occurrenceEventOp(
+        id: completeEventId,
+        occurrenceId: open.id,
+        eventKind: OccurrenceEventKind.complete,
+        occurredAtUtc: now,
+        payload: completePayload,
+      ),
+    ];
     String resultCode;
     Task updated;
     if (nextKey != null) {
       final _OccurrenceDue due = _dueFor(version.rule, nextKey);
+      final String nextOccurrenceId = idGenerator.uuidV7();
       await recur.insertOccurrence(
         profileId: profileId.value,
-        id: idGenerator.uuidV7(),
+        id: nextOccurrenceId,
         taskId: taskId.value,
         scheduleVersionId: version.id,
         originalScheduleVersionId: open.originalScheduleVersionId,
@@ -316,6 +358,18 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
         nowUtc: now,
         occurrenceDueAtUtc: due.dueAtUtc,
         occurrenceTimezone: due.timezoneId,
+      );
+      ops.add(
+        _occurrenceOp(
+          id: nextOccurrenceId,
+          taskId: taskId.value,
+          scheduleVersionId: version.id,
+          originalScheduleVersionId: open.originalScheduleVersionId,
+          occurrenceKey: nextKey,
+          status: OccurrenceStatus.open,
+          occurrenceDueAtUtc: due.dueAtUtc,
+          occurrenceTimezone: due.timezoneId,
+        ),
       );
       updated = task.copyWith(
         due: due.due,
@@ -348,6 +402,7 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
       recur: recur,
       eventType: resultCode,
       taskId: taskId.value,
+      epoch: epoch,
       operations: ops,
     );
   }
@@ -377,6 +432,7 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
     final RecurrenceWriteRepository recur = session.repositories
         .resolve<RecurrenceWriteRepository>();
     final int now = _now;
+    final int epoch = await tasks.currentEpoch(profileId.value);
 
     final Task? task = await tasks.find(profileId.value, taskId.value);
     if (task == null) {
@@ -420,17 +476,41 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
         bumpGeneratedVersion: true,
       );
     }
+    final String exceptionEventId = idGenerator.uuidV7();
+    final String exceptionPayload = '{"key":"${key.iso}"}';
     await recur.appendOccurrenceEvent(
       profileId: profileId.value,
-      id: idGenerator.uuidV7(),
+      id: exceptionEventId,
       occurrenceId: occurrenceId,
       eventKind: OccurrenceEventKind.exception,
       payloadVersion: _payloadVersion,
       nowUtc: now,
-      payload: '{"key":"${key.iso}"}',
+      payload: exceptionPayload,
     );
 
-    final List<OutboxOperationDraft> ops = <OutboxOperationDraft>[];
+    final List<OutboxOperationDraft> ops = <OutboxOperationDraft>[
+      _occurrenceOp(
+        id: occurrenceId,
+        taskId: taskId.value,
+        scheduleVersionId: occurrence?.scheduleVersionId ?? version.id,
+        originalScheduleVersionId:
+            occurrence?.originalScheduleVersionId ?? version.id,
+        occurrenceKey: key,
+        status: OccurrenceStatus.skipped,
+        generatedVersion: occurrence == null
+            ? 1
+            : occurrence.generatedVersion + 1,
+        occurrenceDueAtUtc: occurrence?.occurrenceDueAtUtc,
+        occurrenceTimezone: occurrence?.occurrenceTimezone,
+      ),
+      _occurrenceEventOp(
+        id: exceptionEventId,
+        occurrenceId: occurrenceId,
+        eventKind: OccurrenceEventKind.exception,
+        occurredAtUtc: now,
+        payload: exceptionPayload,
+      ),
+    ];
     // If the excluded occurrence is the current open one, advance the task.
     final OccurrenceRecord? stillOpen = await recur.findOpenOccurrence(
       profileId.value,
@@ -452,9 +532,10 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
       );
       if (nextKey != null) {
         final _OccurrenceDue due = _dueFor(version.rule, nextKey);
+        final String nextOccurrenceId = idGenerator.uuidV7();
         await recur.insertOccurrence(
           profileId: profileId.value,
-          id: idGenerator.uuidV7(),
+          id: nextOccurrenceId,
           taskId: taskId.value,
           scheduleVersionId: version.id,
           originalScheduleVersionId: version.id,
@@ -471,6 +552,18 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
         );
         await tasks.update(updated);
         ops.add(_taskOp(updated));
+        ops.add(
+          _occurrenceOp(
+            id: nextOccurrenceId,
+            taskId: taskId.value,
+            scheduleVersionId: version.id,
+            originalScheduleVersionId: version.id,
+            occurrenceKey: nextKey,
+            status: OccurrenceStatus.open,
+            occurrenceDueAtUtc: due.dueAtUtc,
+            occurrenceTimezone: due.timezoneId,
+          ),
+        );
       }
     }
 
@@ -481,6 +574,7 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
       recur: recur,
       eventType: 'occurrence_excluded',
       taskId: taskId.value,
+      epoch: epoch,
       operations: ops,
     );
   }
@@ -496,6 +590,7 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
     final RecurrenceWriteRepository recur = session.repositories
         .resolve<RecurrenceWriteRepository>();
     final int now = _now;
+    final int epoch = await tasks.currentEpoch(profileId.value);
     final RecurrenceRule? newRule = input.newRule;
     if (newRule == null) {
       throw const _Validation('recurrence.new_rule_required');
@@ -560,6 +655,7 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
       taskId.value,
       firstSuccessorKey,
     );
+    final List<OutboxOperationDraft> occurrenceOps = <OutboxOperationDraft>[];
     final String occurrenceId;
     if (existingAtKey != null) {
       occurrenceId = existingAtKey.id;
@@ -571,6 +667,19 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
         nowUtc: now,
         occurrenceDueAtUtc: due.dueAtUtc,
         occurrenceTimezone: due.timezoneId,
+      );
+      occurrenceOps.add(
+        _occurrenceOp(
+          id: occurrenceId,
+          taskId: taskId.value,
+          scheduleVersionId: successorId,
+          originalScheduleVersionId: existingAtKey.originalScheduleVersionId,
+          occurrenceKey: firstSuccessorKey,
+          status: OccurrenceStatus.open,
+          generatedVersion: existingAtKey.generatedVersion,
+          occurrenceDueAtUtc: due.dueAtUtc,
+          occurrenceTimezone: due.timezoneId,
+        ),
       );
     } else {
       occurrenceId = idGenerator.uuidV7();
@@ -586,6 +695,18 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
         occurrenceDueAtUtc: due.dueAtUtc,
         occurrenceTimezone: due.timezoneId,
       );
+      occurrenceOps.add(
+        _occurrenceOp(
+          id: occurrenceId,
+          taskId: taskId.value,
+          scheduleVersionId: successorId,
+          originalScheduleVersionId: successorId,
+          occurrenceKey: firstSuccessorKey,
+          status: OccurrenceStatus.open,
+          occurrenceDueAtUtc: due.dueAtUtc,
+          occurrenceTimezone: due.timezoneId,
+        ),
+      );
     }
     // Retire a distinct previously-open occurrence that now belongs to the
     // successor range (on or after the effective key).
@@ -598,17 +719,32 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
         status: OccurrenceStatus.overridden,
         nowUtc: now,
       );
+      occurrenceOps.add(
+        _occurrenceOp(
+          id: oldOpen.id,
+          taskId: taskId.value,
+          scheduleVersionId: oldOpen.scheduleVersionId,
+          originalScheduleVersionId: oldOpen.originalScheduleVersionId,
+          occurrenceKey: oldOpen.occurrenceKey,
+          status: OccurrenceStatus.overridden,
+          generatedVersion: oldOpen.generatedVersion,
+          occurrenceDueAtUtc: oldOpen.occurrenceDueAtUtc,
+          occurrenceTimezone: oldOpen.occurrenceTimezone,
+        ),
+      );
     }
+    final String splitEventId = idGenerator.uuidV7();
+    final String splitPayload =
+        '{"from":"${effectiveKey.iso}","predecessor":"${current.id}",'
+        '"successor":"$successorId"}';
     await recur.appendOccurrenceEvent(
       profileId: profileId.value,
-      id: idGenerator.uuidV7(),
+      id: splitEventId,
       occurrenceId: occurrenceId,
       eventKind: OccurrenceEventKind.split,
       payloadVersion: _payloadVersion,
       nowUtc: now,
-      payload:
-          '{"from":"${effectiveKey.iso}","predecessor":"${current.id}",'
-          '"successor":"$successorId"}',
+      payload: splitPayload,
     );
 
     // Align the task to the earliest still-open occurrence (normally the
@@ -637,9 +773,35 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
       recur: recur,
       eventType: 'recurrence_split',
       taskId: taskId.value,
+      epoch: epoch,
       operations: <OutboxOperationDraft>[
         _taskOp(updated),
-        _ruleOp(successorId, taskId.value, successorRule, firstSuccessorKey),
+        // The predecessor's close must replicate. Without it the receiving
+        // device still sees the predecessor as the OPEN tail version, so
+        // `findOpenScheduleVersion` there resolves to the old rule and the split
+        // silently does not take effect.
+        _ruleOp(
+          RecurrenceScheduleVersion(
+            id: current.id,
+            seriesId: current.seriesId,
+            version: current.version,
+            effectiveOccurrenceKey: current.effectiveOccurrenceKey,
+            predecessorId: current.predecessorId,
+            closedAtOccurrenceKey: effectiveKey,
+            strategyVersion: current.strategyVersion,
+            rule: current.rule,
+          ),
+          taskId.value,
+        ),
+        _ruleOp(split.successor, taskId.value),
+        ...occurrenceOps,
+        _occurrenceEventOp(
+          id: splitEventId,
+          occurrenceId: occurrenceId,
+          eventKind: OccurrenceEventKind.split,
+          occurredAtUtc: now,
+          payload: splitPayload,
+        ),
       ],
     );
   }
@@ -654,6 +816,7 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
     final RecurrenceWriteRepository recur = session.repositories
         .resolve<RecurrenceWriteRepository>();
     final int now = _now;
+    final int epoch = await tasks.currentEpoch(profileId.value);
 
     final Task? task = await tasks.find(profileId.value, taskId.value);
     if (task == null) {
@@ -675,15 +838,17 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
     }
 
     // Append a superseding undo event; the superseded event stays immutable.
+    final String undoEventId = idGenerator.uuidV7();
+    final String undoPayload = '{"restored":"${occurrence.occurrenceKey.iso}"}';
     await recur.appendOccurrenceEvent(
       profileId: profileId.value,
-      id: idGenerator.uuidV7(),
+      id: undoEventId,
       occurrenceId: occurrence.id,
       eventKind: OccurrenceEventKind.undo,
       payloadVersion: _payloadVersion,
       nowUtc: now,
       supersedesId: latest.id,
-      payload: '{"restored":"${occurrence.occurrenceKey.iso}"}',
+      payload: undoPayload,
     );
 
     // Restore the occurrence to open and revert the task's visible state to
@@ -726,7 +891,29 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
       recur: recur,
       eventType: 'occurrence_undone',
       taskId: taskId.value,
-      operations: <OutboxOperationDraft>[_taskOp(updated)],
+      epoch: epoch,
+      operations: <OutboxOperationDraft>[
+        _taskOp(updated),
+        _occurrenceOp(
+          id: occurrence.id,
+          taskId: taskId.value,
+          scheduleVersionId: occurrence.scheduleVersionId,
+          originalScheduleVersionId: occurrence.originalScheduleVersionId,
+          occurrenceKey: occurrence.occurrenceKey,
+          status: OccurrenceStatus.open,
+          generatedVersion: occurrence.generatedVersion + 1,
+          occurrenceDueAtUtc: due.dueAtUtc,
+          occurrenceTimezone: due.timezoneId,
+        ),
+        _occurrenceEventOp(
+          id: undoEventId,
+          occurrenceId: occurrence.id,
+          eventKind: OccurrenceEventKind.undo,
+          occurredAtUtc: now,
+          payload: undoPayload,
+          supersedesId: latest.id,
+        ),
+      ],
     );
   }
 
@@ -781,6 +968,7 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
     required String eventType,
     required String taskId,
     required List<OutboxOperationDraft> operations,
+    required int epoch,
   }) {
     return SemanticWrite(
       resultCode: resultCode,
@@ -803,7 +991,7 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
           ? null
           : OutboxGroupDraft(
               groupId: idGenerator.uuidV7(),
-              snapshotEpoch: 0,
+              snapshotEpoch: epoch,
               operations: operations,
             ),
     );
@@ -889,6 +1077,13 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
     return <String, Object?>{'end': end.toString()};
   }
 
+  /// The replication op for the task row a recurrence command advanced.
+  ///
+  /// Built by [TaskReplicationPayload.encode], the same encoder the ordinary task
+  /// producer uses. The hand-written partial map this replaced carried no
+  /// `life_area_id`, and the receiving applier rejects such a payload as
+  /// unwritable — so every recurrence change was dropped on arrival and the
+  /// other device kept the task's old due date with no link to the rule.
   OutboxOperationDraft _taskOp(Task task) => OutboxOperationDraft(
     operationId: idGenerator.uuidV7(),
     entityType: 'task',
@@ -896,33 +1091,87 @@ final class DriftRecurrenceCommandService implements RecurrenceCommandService {
     opKind: 'patch',
     changedFields: 'due,recurrence_rule_id,recurrence_version,status',
     baseRowVersion: task.revision - 1,
-    payload: CanonicalRequest.encode(<String, Object?>{
-      'id': task.id.value,
-      'due_date': task.due.dueDate,
-      'due_at_utc': task.due.dueAtUtc,
-      'due_timezone': task.due.timezoneId,
-      'recurrence_rule_id': task.recurrenceRuleId,
-      'recurrence_version': task.recurrenceVersion,
-      'status': task.status.wire,
-      'revision': task.revision,
-    }),
+    payload: CanonicalRequest.encode(TaskReplicationPayload.encode(task)),
   );
 
+  /// The replication op for a schedule version. The payload is built by
+  /// [RecurrenceMapper.wirePayload] (column names) — NOT by [_ruleCanonical],
+  /// which is the command's request-hash shape and uses different field names.
   OutboxOperationDraft _ruleOp(
-    String versionId,
+    RecurrenceScheduleVersion version,
     String taskId,
-    RecurrenceRule rule,
-    LocalDate effectiveKey,
   ) => OutboxOperationDraft(
     operationId: idGenerator.uuidV7(),
     entityType: 'recurrence_rule',
-    entityId: versionId,
+    entityId: version.id,
+    opKind: 'insert',
+    payload: CanonicalRequest.encode(
+      RecurrenceMapper.wirePayload(version, taskId: taskId),
+    ),
+  );
+
+  /// The replication op for the mutable occurrence projection.
+  ///
+  /// `task_occurrences` is not append-only: completing, skipping, or splitting
+  /// rewrites `status` and the due projection in place, so this is a whole-row
+  /// upsert and the receiving side converges on the natural
+  /// `(task_id, occurrence_key)` key.
+  ///
+  /// The wire kind is `insert`, not `patch`: the server rejects a patch naming an
+  /// entity it does not have (`23503 patch references unknown entity`) and
+  /// reconciles an insert onto an existing row field by field, exactly as a patch
+  /// does. As a patch, the first replication of an occurrence — and every
+  /// operation grouped with it — was rejected group-atomically (task 3.15,
+  /// R-SYNC-003).
+  OutboxOperationDraft _occurrenceOp({
+    required String id,
+    required String taskId,
+    required String scheduleVersionId,
+    required String originalScheduleVersionId,
+    required LocalDate occurrenceKey,
+    required OccurrenceStatus status,
+    int generatedVersion = 1,
+    int? occurrenceDueAtUtc,
+    String? occurrenceTimezone,
+  }) => OutboxOperationDraft(
+    operationId: idGenerator.uuidV7(),
+    entityType: 'task_occurrence',
+    entityId: id,
     opKind: 'insert',
     payload: CanonicalRequest.encode(<String, Object?>{
-      'id': versionId,
+      'id': id,
       'task_id': taskId,
-      'effective_occurrence_key': effectiveKey.iso,
-      ..._ruleCanonical(rule),
+      'schedule_version_id': scheduleVersionId,
+      'original_schedule_version_id': originalScheduleVersionId,
+      'occurrence_key': occurrenceKey.iso,
+      'status': status.wire,
+      'generated_version': generatedVersion,
+      'occurrence_due_at_utc': occurrenceDueAtUtc,
+      'occurrence_timezone': occurrenceTimezone,
+    }),
+  );
+
+  /// The replication op for an immutable occurrence event.
+  OutboxOperationDraft _occurrenceEventOp({
+    required String id,
+    required String occurrenceId,
+    required OccurrenceEventKind eventKind,
+    required int occurredAtUtc,
+    String? payload,
+    String? supersedesId,
+  }) => OutboxOperationDraft(
+    operationId: idGenerator.uuidV7(),
+    entityType: 'task_occurrence_event',
+    entityId: id,
+    opKind: 'insert',
+    payload: CanonicalRequest.encode(<String, Object?>{
+      'id': id,
+      'occurrence_id': occurrenceId,
+      'event_kind': eventKind.wire,
+      'payload': payload,
+      'payload_version': _payloadVersion,
+      'occurred_at_utc': occurredAtUtc,
+      'supersedes_id': supersedesId,
     }),
   );
 }

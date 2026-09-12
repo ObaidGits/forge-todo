@@ -38,6 +38,26 @@ abstract final class WidgetPlatformContract {
   /// as a device follow-up (MANUAL-WIDGET-SECRET).
   static const String methodPublishSecret = 'publishSecret';
 
+  /// Method: read the text a native capture surface staged for one intent, then
+  /// forget it. Arguments: `{ 'key': <staging key> }`; returns the text or null.
+  ///
+  /// Captured text is staged in the app's own private container rather than
+  /// carried in the intent URI. A `forge://widget/intent?...` link travels
+  /// through a PendingIntent and the OS work queue, so putting the user's words
+  /// in it would write note content into places Forge does not control — and
+  /// would make the signed canonical payload variable-length. The intent instead
+  /// names an opaque one-shot key (R-WIDGET-004 content minimization).
+  static const String methodTakeStagedCapture = 'takeStagedCapture';
+
+  /// Method: mark one row of one surface as having a tap in flight, or clear the
+  /// marker. Arguments: `{ 'surface': <wire>, 'target': <id>|null }`.
+  ///
+  /// A widget tap commits through a background worker, which is fast but not
+  /// instant. Without this the row looks unchanged and the user taps again. The
+  /// marker renders as an explicit in-flight state — never as a completed one,
+  /// because the write has not committed yet (R-WIDGET-003 honesty).
+  static const String methodSetPendingAction = 'setPendingAction';
+
   /// The URI scheme every widget-originated deep link uses.
   static const String deepLinkScheme = 'forge';
 
@@ -71,6 +91,15 @@ abstract final class WidgetPlatformContract {
 
   /// Storage key for the shared bridge secret.
   static const String secretStorageKey = 'forge.widget.secret';
+
+  /// Storage key prefix for text a native capture surface staged for one intent.
+  /// The suffix is the opaque staging key the intent carries as its target.
+  static String stagedCaptureStorageKey(String stagingKey) =>
+      'forge.widget.capture.$stagingKey';
+
+  /// Storage key for the row of [surface] whose tap is currently in flight.
+  static String pendingActionStorageKey(WidgetSurface surface) =>
+      'forge.widget.pending.${surface.wireName}';
 
   /// Android private SharedPreferences file backing the shared container.
   static const String androidPreferencesName = 'forge_widgets';

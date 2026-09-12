@@ -13,12 +13,22 @@ import 'package:forge/features/sync/domain/field_version.dart';
 enum SyncOperationKind {
   insert,
   patch,
-  delete;
+  delete,
+
+  /// The explicit revival of an accepted tombstone (bugfix clause 2.12; task
+  /// 3.15). It carries no field values: the only thing it changes is the
+  /// tombstone, so an ordinary edit can never be smuggled through it.
+  ///
+  /// Outbound only. The server's change feed keeps the three kinds it always
+  /// had, reporting an accepted restore as a `patch` carrying the entity's full
+  /// payload with `tombstone = false`, so a client of any version converges.
+  restore;
 
   static SyncOperationKind fromWire(String value) => switch (value) {
     'insert' => SyncOperationKind.insert,
     'patch' => SyncOperationKind.patch,
     'delete' => SyncOperationKind.delete,
+    'restore' => SyncOperationKind.restore,
     _ => throw ArgumentError.value(value, 'value', 'Unknown operation kind'),
   };
 
@@ -39,6 +49,7 @@ final class SyncOperation {
     this.baseFieldVersions,
     this.changedFields = const <String>[],
     this.clientRevision,
+    this.editedAtUtcMicros,
   }) {
     if (index < 0) {
       throw ArgumentError.value(index, 'index', 'Must be nonnegative.');
@@ -69,6 +80,19 @@ final class SyncOperation {
   final FieldVersionMap? baseFieldVersions;
   final List<String> changedFields;
   final int? clientRevision;
+
+  /// When this edit was actually made on this device, in microseconds UTC.
+  ///
+  /// The server prefers the later EDIT over the later arrival for a same-field
+  /// conflict (ADR-0010). Without it, a device that was offline for two days and
+  /// syncs last overwrites an edit made minutes ago — arrival order is a property
+  /// of the network, not of what the user did.
+  ///
+  /// Null for an operation enqueued by a build that predates this, in which case
+  /// the server falls back to arrival order exactly as before. The value is the
+  /// outbox row's own creation instant, which IS the edit instant: the outbox row
+  /// commits in the same transaction as the domain write it describes.
+  final int? editedAtUtcMicros;
 }
 
 /// Raised when a group violates its structural invariants.
@@ -151,7 +175,25 @@ final class SemanticGroupResult {
   final String? conflictArtifactId;
   final String? rejectionReason;
 
+  /// True when a preserved collision named the durable, pullable artifact that
+  /// holds its losing value.
+  ///
+  /// A `conflict` outcome means the server kept its own accepted value and
+  /// preserved this group's value somewhere recoverable. The artifact id is that
+  /// proof. Without it there is nothing to pull the losing value back from, so
+  /// the group must not be settled (R-SYNC-004, data-model §6 rule 4).
+  bool get hasDurableConflictArtifact {
+    final String? id = conflictArtifactId;
+    return id != null && id.trim().isNotEmpty;
+  }
+
+  /// Whether this result may advance the outbox/journal to a settled state.
+  ///
+  /// An accepted group is always acknowledgeable. A preserved collision is
+  /// acknowledgeable only once its durable artifact is named: acknowledging an
+  /// unproven collision would move the group to `terminal_conflict` and drop the
+  /// user's losing value with no recoverable copy anywhere.
   bool get isAcknowledgeable =>
       outcome == SemanticGroupOutcome.accepted ||
-      outcome == SemanticGroupOutcome.conflict;
+      (outcome == SemanticGroupOutcome.conflict && hasDurableConflictArtifact);
 }

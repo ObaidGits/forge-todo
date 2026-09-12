@@ -28,6 +28,32 @@ abstract interface class FitnessCommandService {
     required LogWorkoutSessionInput input,
   });
 
+  /// Appends one planned exercise to an existing template (R-FIT-001).
+  ///
+  /// Exists because a template was otherwise fixed at creation: a typo or a
+  /// forgotten lift meant building the whole plan again. Refuses when the template
+  /// is missing or deleted rather than creating an orphan child.
+  Future<Result<CommittedCommandResult>> addTemplateExercise({
+    required CommandId commandId,
+    required ProfileId profileId,
+    required WorkoutTemplateId templateId,
+    required AddTemplateExerciseInput input,
+  });
+
+  /// Appends one performed set to an exercise inside an existing session
+  /// (R-FIT-001, R-FIT-002).
+  ///
+  /// Sets arrive one at a time because that is how a workout happens — you finish
+  /// a set, then record it. Requiring the whole session up front would mean either
+  /// logging from memory afterwards or losing everything if the app closed
+  /// mid-workout.
+  Future<Result<CommittedCommandResult>> logSet({
+    required CommandId commandId,
+    required ProfileId profileId,
+    required WorkoutSessionId sessionId,
+    required LogSetInput input,
+  });
+
   /// Records a body-weight measurement, preserving the entered value/unit and
   /// storing a canonical amount for computation (R-FIT-002).
   Future<Result<CommittedCommandResult>> recordBodyMeasurement({

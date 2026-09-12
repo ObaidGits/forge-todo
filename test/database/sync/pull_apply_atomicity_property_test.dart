@@ -1,24 +1,21 @@
-/// Property 4 — Atomic pull progress.
+/// Property 5 / Property 9 — contiguous atomic pull progress.
 ///
 /// A semantic remote transaction group, its durable conflicts, dirty
 /// projections, and cursor advancement commit together or not at all. Applying
 /// one translated, ordered pull page is all-or-nothing: within the single pull
-/// transaction the semantic group's typed applier effects, every durable
-/// conflict artifact, every projection-dirty marker, the applied-operation
-/// records, AND the cursor advance either all commit or all roll back. A
-/// failure injected at any sub-step leaves the cursor unadvanced and no partial
-/// rows, and a subsequent clean re-pull converges. Re-pulling a page the cursor
-/// has already passed is a harmless idempotent no-op.
+/// transaction the page's typed applier effects, every durable conflict
+/// artifact, every projection-dirty marker, applied-operation records, and
+/// cursor advance either all commit or all roll back. Because current wire rows
+/// expose no semantic-group identity, no partial page prefix is guessed.
 ///
-/// This is a generative/property test over a real Drift database: it randomizes
-/// the shape of a pulled page (change count, conflict count, dirty markers,
-/// pre-existing committed state) and the phase at which the pull transaction is
-/// made to fail, then asserts the post-failure state is byte-for-byte identical
-/// to the pre-failure snapshot, that a clean re-pull commits every class
-/// together and advances the cursor, and that replaying the applied page
-/// changes nothing.
+/// This generative test randomizes page shape, pre-existing committed progress,
+/// and every pre/post-commit fault boundary. Pre-commit failures expose exact
+/// old state; post-commit failure exposes exact new state. Clean retry converges,
+/// and replay is a duplicate no-op.
 ///
-/// **Property 4: Atomic pull progress**
+/// **Property 5: Pull Progress - No Cursor Beyond Unapplied Work**
+/// **Property 9: Atomic Replay - Old or New, Never Partial**
+/// **Validates: Requirements 1.6, 2.6, 2.12, 3.3, 3.12**
 /// **Validates: Requirements R-SYNC-003, R-SYNC-004, NFR-REL-002**
 library;
 
@@ -150,8 +147,10 @@ void main() {
           );
           await h.applyClean(spec);
           final _Snapshot before = await h.snapshot();
+          final SyncCursor cursorBefore = await h._readCursor();
           final PullApplyResult replay = await h.applyClean(spec);
           expect(replay.outcome, PullApplyOutcome.duplicate);
+          expect(replay.cursor, cursorBefore);
           final _Snapshot after = await h.snapshot();
           expect(after, before);
         } finally {
@@ -176,8 +175,10 @@ void main() {
             dirtyKeys: const <String>['t-a'],
           );
           final _Snapshot before = await h.snapshot();
+          final SyncCursor cursorBefore = await h._readCursor();
           final PullApplyResult result = await h.applyClean(spec);
           expect(result.outcome, PullApplyOutcome.bootstrapRequired);
+          expect(result.cursor, cursorBefore);
           final _Snapshot after = await h.snapshot();
           expect(after, before);
         } finally {
@@ -197,6 +198,7 @@ enum _FaultChoice {
   afterConflicts,
   afterDirtyMarkers,
   afterCursorAdvance,
+  afterTransactionCommit,
 }
 
 PullApplyPhase _phaseFor(_FaultChoice choice) => switch (choice) {
@@ -206,6 +208,7 @@ PullApplyPhase _phaseFor(_FaultChoice choice) => switch (choice) {
   _FaultChoice.afterConflicts => PullApplyPhase.afterConflicts,
   _FaultChoice.afterDirtyMarkers => PullApplyPhase.afterDirtyMarkers,
   _FaultChoice.afterCursorAdvance => PullApplyPhase.afterCursorAdvance,
+  _FaultChoice.afterTransactionCommit => PullApplyPhase.afterTransactionCommit,
   _FaultChoice.none => throw StateError('no phase for none'),
 };
 
@@ -266,7 +269,8 @@ Future<void> _runCase(int seed) async {
       return;
     }
 
-    // Fault path: the transaction must roll back wholly.
+    // Fault path: a pre-commit fault exposes old state; a post-commit fault
+    // exposes the complete new state. Neither may expose a partial state.
     final _Snapshot before = await h.snapshot();
     await expectLater(
       h.applyFaulty(spec, _phaseFor(fault)),
@@ -274,6 +278,11 @@ Future<void> _runCase(int seed) async {
       reason: '$describe: the faulty pull must throw',
     );
     final _Snapshot afterFault = await h.snapshot();
+    if (fault == _FaultChoice.afterTransactionCommit) {
+      _expectCommitted(before, afterFault, spec, describe);
+      await _expectReplayNoop(h, spec, describe);
+      return;
+    }
     expect(
       afterFault,
       before,
@@ -333,6 +342,11 @@ void _expectCommitted(
     spec.toSeq,
     reason: '$describe: cursor sequence did not advance',
   );
+  expect(
+    after.cursorToken,
+    'next-${spec.epoch}-${spec.toSeq}',
+    reason: '$describe: exact page-end opaque cursor did not commit',
+  );
 }
 
 Future<void> _expectReplayNoop(
@@ -341,11 +355,17 @@ Future<void> _expectReplayNoop(
   String describe,
 ) async {
   final _Snapshot before = await h.snapshot();
+  final SyncCursor cursorBefore = await h._readCursor();
   final PullApplyResult replay = await h.applyClean(spec);
   expect(
     replay.outcome,
     PullApplyOutcome.duplicate,
     reason: '$describe: replaying an applied page must be a duplicate no-op',
+  );
+  expect(
+    replay.cursor,
+    cursorBefore,
+    reason: '$describe: duplicate result lost exact prior cursor',
   );
   expect(
     await h.snapshot(),
@@ -382,6 +402,7 @@ final class _Snapshot {
     required this.dirty,
     required this.cursorEpoch,
     required this.cursorSeq,
+    required this.cursorToken,
   });
 
   final int tags;
@@ -390,6 +411,7 @@ final class _Snapshot {
   final int dirty;
   final int cursorEpoch;
   final int cursorSeq;
+  final String? cursorToken;
 
   @override
   bool operator ==(Object other) =>
@@ -399,16 +421,24 @@ final class _Snapshot {
       other.conflicts == conflicts &&
       other.dirty == dirty &&
       other.cursorEpoch == cursorEpoch &&
-      other.cursorSeq == cursorSeq;
+      other.cursorSeq == cursorSeq &&
+      other.cursorToken == cursorToken;
 
   @override
-  int get hashCode =>
-      Object.hash(tags, applied, conflicts, dirty, cursorEpoch, cursorSeq);
+  int get hashCode => Object.hash(
+    tags,
+    applied,
+    conflicts,
+    dirty,
+    cursorEpoch,
+    cursorSeq,
+    cursorToken,
+  );
 
   @override
   String toString() =>
       'tags=$tags applied=$applied conflicts=$conflicts dirty=$dirty '
-      'cursor=($cursorEpoch,$cursorSeq)';
+      'cursor=($cursorEpoch,$cursorSeq,$cursorToken)';
 }
 
 /// Test wiring: a real in-memory schema DB, a linked profile, the identity
@@ -469,6 +499,7 @@ final class _Harness {
       nextCursor: SyncCursor(
         epoch: SnapshotEpoch(spec.epoch),
         serverSeq: ServerSeq(spec.toSeq),
+        opaqueToken: 'next-${spec.epoch}-${spec.toSeq}',
       ),
     );
   }
@@ -573,6 +604,7 @@ final class _Harness {
       dirty: await _scalar('SELECT COUNT(*) AS n FROM projection_dirty'),
       cursorEpoch: cursor.epoch.value,
       cursorSeq: cursor.serverSeq.value,
+      cursorToken: cursor.opaqueToken,
     );
   }
 }

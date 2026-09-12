@@ -61,6 +61,7 @@ final class DriftFocusCommandService implements FocusCommandService {
   static const int _payloadVersion = 1;
   static const int _microsPerSecond = 1000000;
   static const String _sessionEntity = 'focus_session';
+  static const String _focusEventEntity = 'focus_event';
 
   int get _now => clock.utcNow().microsecondsSinceEpoch;
   int get _monoMicros => monotonic.now().elapsedSinceBoot.inMicroseconds;
@@ -104,7 +105,10 @@ final class DriftFocusCommandService implements FocusCommandService {
         .resolve<FocusWriteRepository>();
     final FocusSession? open = await repo.findOpenSession(profileId.value);
     if (open != null) {
-      throw const _Conflict('focus.session_already_open');
+      // One open session per profile (R-FOCUS-003). The code is shared with the
+      // presentation layer so the surface can explain *this* specific rejection
+      // instead of falling back to the generic conflict copy.
+      throw const _Conflict(focusSessionAlreadyOpenCode);
     }
 
     final FocusMode mode =
@@ -163,24 +167,29 @@ final class DriftFocusCommandService implements FocusCommandService {
         createdAtUtc: now,
       ),
     );
-    await repo.insertEvent(
-      _event(
-        profileId: profileId.value,
-        sessionId: sessionId,
-        kind: FocusEventKind.started,
-        commandId: commandId.value,
-        now: now,
-        mono: mono,
-        boot: boot,
-      ),
+    final FocusEvent startedEvent = _event(
+      profileId: profileId.value,
+      sessionId: sessionId,
+      kind: FocusEventKind.started,
+      commandId: commandId.value,
+      now: now,
+      mono: mono,
+      boot: boot,
     );
+    await repo.insertEvent(startedEvent);
 
     return _write(
       resultCode: 'focus_started',
       resultPayload: '{"session_id":"$sessionId"}',
       activityEntityId: sessionId,
       eventType: 'focus_started',
-      operations: <OutboxOperationDraft>[_sessionOp(focus, insert: true)],
+      // Parent-before-child: the event's composite foreign key points at the
+      // session, so the session row must land first.
+      operations: <OutboxOperationDraft>[
+        _sessionOp(focus, insert: true),
+        _focusEventOp(startedEvent),
+      ],
+      snapshotEpoch: await repo.currentEpoch(profileId.value),
     );
   }
 
@@ -331,18 +340,22 @@ final class DriftFocusCommandService implements FocusCommandService {
             createdAtUtc: now,
           ),
         );
-        await repo.insertEvent(
-          _event(
-            profileId: profileId.value,
-            sessionId: sessionId,
-            kind: FocusEventKind.paused,
-            commandId: commandId.value,
-            now: now,
-            mono: mono,
-            boot: boot,
-          ),
+        final FocusEvent pausedEvent = _event(
+          profileId: profileId.value,
+          sessionId: sessionId,
+          kind: FocusEventKind.paused,
+          commandId: commandId.value,
+          now: now,
+          mono: mono,
+          boot: boot,
         );
-        return _transitionWrite(paused, 'focus_paused');
+        await repo.insertEvent(pausedEvent);
+        return _transitionWrite(
+          paused,
+          'focus_paused',
+          pausedEvent,
+          await repo.currentEpoch(profileId.value),
+        );
 
       case _Transition.resume:
         if (existing.status != FocusSessionStatus.paused) {
@@ -372,18 +385,22 @@ final class DriftFocusCommandService implements FocusCommandService {
             createdAtUtc: now,
           ),
         );
-        await repo.insertEvent(
-          _event(
-            profileId: profileId.value,
-            sessionId: sessionId,
-            kind: FocusEventKind.resumed,
-            commandId: commandId.value,
-            now: now,
-            mono: mono,
-            boot: boot,
-          ),
+        final FocusEvent resumedEvent = _event(
+          profileId: profileId.value,
+          sessionId: sessionId,
+          kind: FocusEventKind.resumed,
+          commandId: commandId.value,
+          now: now,
+          mono: mono,
+          boot: boot,
         );
-        return _transitionWrite(resumed, 'focus_resumed');
+        await repo.insertEvent(resumedEvent);
+        return _transitionWrite(
+          resumed,
+          'focus_resumed',
+          resumedEvent,
+          await repo.currentEpoch(profileId.value),
+        );
 
       case _Transition.end:
       case _Transition.cancel:
@@ -408,20 +425,21 @@ final class DriftFocusCommandService implements FocusCommandService {
           updatedAtUtc: now,
         );
         await repo.updateSession(terminal);
-        await repo.insertEvent(
-          _event(
-            profileId: profileId.value,
-            sessionId: sessionId,
-            kind: cancelling ? FocusEventKind.cancelled : FocusEventKind.ended,
-            commandId: commandId.value,
-            now: now,
-            mono: mono,
-            boot: boot,
-          ),
+        final FocusEvent terminalEvent = _event(
+          profileId: profileId.value,
+          sessionId: sessionId,
+          kind: cancelling ? FocusEventKind.cancelled : FocusEventKind.ended,
+          commandId: commandId.value,
+          now: now,
+          mono: mono,
+          boot: boot,
         );
+        await repo.insertEvent(terminalEvent);
         return _transitionWrite(
           terminal,
           cancelling ? 'focus_cancelled' : 'focus_ended',
+          terminalEvent,
+          await repo.currentEpoch(profileId.value),
         );
     }
   }
@@ -478,22 +496,26 @@ final class DriftFocusCommandService implements FocusCommandService {
       updatedAtUtc: now,
     );
     await repo.updateSession(corrected);
-    await repo.insertEvent(
-      _event(
-        profileId: profileId.value,
-        sessionId: input.sessionId,
-        kind: FocusEventKind.corrected,
-        commandId: commandId.value,
-        now: now,
-        mono: _monoMicros,
-        boot: _bootId,
-        payload: FocusCanonicalRequest.encode(<String, Object?>{
-          'corrected_duration_sec': input.correctedDurationSec,
-          if (input.reason != null) 'reason': input.reason,
-        }),
-      ),
+    final FocusEvent correctedEvent = _event(
+      profileId: profileId.value,
+      sessionId: input.sessionId,
+      kind: FocusEventKind.corrected,
+      commandId: commandId.value,
+      now: now,
+      mono: _monoMicros,
+      boot: _bootId,
+      payload: FocusCanonicalRequest.encode(<String, Object?>{
+        'corrected_duration_sec': input.correctedDurationSec,
+        if (input.reason != null) 'reason': input.reason,
+      }),
     );
-    return _transitionWrite(corrected, 'focus_corrected');
+    await repo.insertEvent(correctedEvent);
+    return _transitionWrite(
+      corrected,
+      'focus_corrected',
+      correctedEvent,
+      await repo.currentEpoch(profileId.value),
+    );
   }
 
   // ---- helpers ------------------------------------------------------------
@@ -580,17 +602,26 @@ final class DriftFocusCommandService implements FocusCommandService {
     occurredAtUtc: now,
   );
 
-  SemanticWrite _transitionWrite(FocusSession session, String eventType) =>
-      _write(
-        resultCode: eventType,
-        resultPayload:
-            '{"session_id":"${session.id.value}",'
-            '"status":"${session.status.wire}",'
-            '"accumulated_duration_sec":${session.accumulatedDurationSec}}',
-        activityEntityId: session.id.value,
-        eventType: eventType,
-        operations: <OutboxOperationDraft>[_sessionOp(session, insert: false)],
-      );
+  SemanticWrite _transitionWrite(
+    FocusSession session,
+    String eventType,
+    FocusEvent event,
+    int snapshotEpoch,
+  ) => _write(
+    resultCode: eventType,
+    resultPayload:
+        '{"session_id":"${session.id.value}",'
+        '"status":"${session.status.wire}",'
+        '"accumulated_duration_sec":${session.accumulatedDurationSec}}',
+    activityEntityId: session.id.value,
+    eventType: eventType,
+    // Session before event: the event's composite foreign key points at it.
+    operations: <OutboxOperationDraft>[
+      _sessionOp(session, insert: false),
+      _focusEventOp(event),
+    ],
+    snapshotEpoch: snapshotEpoch,
+  );
 
   Future<Result<CommittedCommandResult>> _run({
     required ProfileId profileId,
@@ -648,6 +679,7 @@ final class DriftFocusCommandService implements FocusCommandService {
     required String activityEntityId,
     required String eventType,
     required List<OutboxOperationDraft> operations,
+    required int snapshotEpoch,
   }) {
     return SemanticWrite(
       resultCode: resultCode,
@@ -666,11 +698,50 @@ final class DriftFocusCommandService implements FocusCommandService {
           ? null
           : OutboxGroupDraft(
               groupId: idGenerator.uuidV7(),
-              snapshotEpoch: 0,
+              snapshotEpoch: snapshotEpoch,
               operations: operations,
             ),
     );
   }
+
+  /// The replication op for the focus session row.
+  ///
+  /// The entity type must be `focus_session`, matching the payload below. It was
+  /// briefly restamped `_focusEventEntity` to get past the manifest check when
+  /// `focus_session` was not yet a replicated type — but the `focus_event`
+  /// applier reads `session_id` and returns early without it, so that silently
+  /// dropped every session on the receiving device. A type name is not
+  /// interchangeable with the shape it labels.
+  ///
+  /// The device-local timer anchors (`wall_anchor_utc`,
+  /// `monotonic_anchor_micros`, `boot_session_id`) are deliberately absent: they
+  /// are meaningless off this device and are manifest-local-only.
+  /// The replication op for a session lifecycle event.
+  ///
+  /// `focus_events` is the append-only audit trail a session's history is read
+  /// back from (R-FOCUS-005). It had an applier and a manifest entry but no
+  /// producer, so the trail existed only on the device that created it: a
+  /// correction's stated reason, and the fact that a correction happened at all,
+  /// never reached the other device.
+  ///
+  /// `wall_at_utc`, `monotonic_micros` and `boot_session_id` are omitted for the
+  /// same reason as on the session: they measure against a boot that exists only
+  /// on the originating device. The applier derives its own.
+  OutboxOperationDraft _focusEventOp(FocusEvent event) => OutboxOperationDraft(
+    operationId: idGenerator.uuidV7(),
+    entityType: _focusEventEntity,
+    entityId: event.id,
+    opKind: 'insert',
+    payload: FocusCanonicalRequest.encode(<String, Object?>{
+      'id': event.id,
+      'session_id': event.sessionId,
+      'event_kind': event.kind.wire,
+      'payload': event.payload,
+      'payload_version': event.payloadVersion,
+      'occurred_at_utc': event.occurredAtUtc,
+      'supersedes_id': event.supersedesId,
+    }),
+  );
 
   OutboxOperationDraft _sessionOp(
     FocusSession session, {

@@ -82,6 +82,31 @@ final class FitnessReadRepository implements FitnessActivityContract {
     return row == null ? null : FitnessMapper.sessionFromRow(row);
   }
 
+  /// The planned exercises of [templateId], rank-ordered (R-FIT-001).
+  ///
+  /// Soft-deleted rows are excluded: a removed exercise must not reappear in the
+  /// plan, and a tombstone is still a row until it is purged.
+  Future<List<TemplateExercise>> templateExercises(
+    String profileId,
+    String templateId,
+  ) async {
+    final List<TemplateExerciseRow> rows =
+        await (db.select(db.templateExercises)
+              ..where(
+                (TemplateExercises e) =>
+                    e.profileId.equals(profileId) &
+                    e.templateId.equals(templateId),
+              )
+              ..orderBy(<OrderClauseGenerator<TemplateExercises>>[
+                (TemplateExercises e) => OrderingTerm.asc(e.rank),
+                (TemplateExercises e) => OrderingTerm.asc(e.id),
+              ]))
+            .get();
+    return rows
+        .map(FitnessMapper.templateExerciseFromRow)
+        .toList(growable: false);
+  }
+
   /// The exercises performed in [sessionId], rank-ordered. Exposes the
   /// underlying records behind any session summary (R-FIT-004).
   Future<List<ExerciseLog>> exerciseLogs(

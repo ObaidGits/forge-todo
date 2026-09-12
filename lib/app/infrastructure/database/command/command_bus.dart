@@ -85,7 +85,7 @@ final class ForgeCommandBus {
             }
 
             final SemanticWrite write = await body(session);
-            hints = write.afterCommitHints;
+            hints = _afterCommitHints(write);
             await _persist(session, command, write, origin, now);
             return CommittedCommandResult(
               commandId: command.commandId,
@@ -255,6 +255,21 @@ final class ForgeCommandBus {
             createdAtUtc: now,
           );
     }
+  }
+
+  static List<AfterCommitHint> _afterCommitHints(SemanticWrite write) {
+    final OutboxGroupDraft? group = write.outboxGroup;
+    if (group == null || group.isEmpty) {
+      return write.afterCommitHints;
+    }
+    return <AfterCommitHint>[
+      ...write.afterCommitHints,
+      AfterCommitHint(
+        kind: kSyncOutboxCommittedHintKind,
+        entityType: 'outbox_group',
+        entityId: group.groupId,
+      ),
+    ];
   }
 
   static String _originWireName(WriteOrigin origin) => switch (origin) {

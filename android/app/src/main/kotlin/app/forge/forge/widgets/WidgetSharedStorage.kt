@@ -65,4 +65,55 @@ object WidgetSharedStorage {
     fun readSecret(context: Context): String? =
         homeWidgetPrefs(context).getString(WidgetContract.SECRET_STORAGE_KEY, null)
             ?: legacyPrefs(context).getString(WidgetContract.SECRET_STORAGE_KEY, null)
+
+    /**
+     * Stages [text] for one capture intent.
+     *
+     * Written into the `home_widget` container because that is the one the Dart
+     * side reads through `HomeWidget.getWidgetData`. Committed with `commit()`
+     * rather than `apply()`: the signed intent that names this key is broadcast
+     * immediately afterwards, and an `apply()` still in flight would let the
+     * background worker read the key before the value landed.
+     */
+    fun stageCapture(context: Context, stagingKey: String, text: String) {
+        homeWidgetPrefs(context)
+            .edit()
+            .putString(WidgetContract.stagedCaptureStorageKey(stagingKey), text)
+            .commit()
+    }
+
+    /**
+     * Reads and forgets the text staged under [stagingKey].
+     *
+     * One-shot by design: a re-delivered capture intent finds nothing the second
+     * time, so a retried broadcast cannot append the same words twice even before
+     * command idempotency is consulted.
+     */
+    fun takeStagedCapture(context: Context, stagingKey: String): String? {
+        val key = WidgetContract.stagedCaptureStorageKey(stagingKey)
+        val prefs = homeWidgetPrefs(context)
+        val staged = prefs.getString(key, null) ?: return null
+        prefs.edit().remove(key).commit()
+        return staged
+    }
+
+    /** The row of [surfaceWire] with a tap in flight, or null. */
+    fun readPendingAction(context: Context, surfaceWire: String): String? {        val key = WidgetContract.pendingActionStorageKey(surfaceWire)
+        return homeWidgetPrefs(context).getString(key, null)
+            ?: legacyPrefs(context).getString(key, null)
+    }
+
+    /**
+     * Marks [targetEntityId] on [surfaceWire] as in flight, or clears it.
+     *
+     * `commit()` again, and for the same reason: the provider re-renders on the
+     * very next statement, so the value has to be visible by then or the spinner
+     * never appears.
+     */
+    fun writePendingAction(context: Context, surfaceWire: String, targetEntityId: String?) {
+        val key = WidgetContract.pendingActionStorageKey(surfaceWire)
+        val editor = homeWidgetPrefs(context).edit()
+        if (targetEntityId == null) editor.remove(key) else editor.putString(key, targetEntityId)
+        editor.commit()
+    }
 }

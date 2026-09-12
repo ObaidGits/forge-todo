@@ -57,9 +57,11 @@ void main() {
         ),
       );
       // The three column headers are present as navigable text.
-      expect(find.text('Metric'), findsOneWidget);
-      expect(find.text('Value'), findsOneWidget);
-      expect(find.text('Trend'), findsOneWidget);
+      // Column headers are plain words now: 'Metric/Value/Trend' described the
+      // app's data model rather than the user's week.
+      expect(find.text('What'), findsOneWidget);
+      expect(find.text('Amount'), findsOneWidget);
+      expect(find.text('Change'), findsOneWidget);
       // One DataRow per explainable metric (task, habit, time, missed, carried).
       final DataTable table = tester.widget<DataTable>(
         find.byKey(const ValueKey<String>('insight-table')),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/navigation/forge_navigation_safety.dart';
 import 'package:forge/core/ui/components/state_view.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/planner/domain/planning_period.dart';
@@ -34,15 +35,16 @@ final class PlanningPeriodScreen extends ConsumerWidget {
       _,
       PlannerFeedback next,
     ) {
-      final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
       if (next is PlannerFeedbackSaved) {
-        messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(SnackBar(content: Text(l10n.plannerSaved)));
+        showForgeMessage(context, l10n.plannerSaved);
         ref.read(plannerActionsProvider.notifier).dismiss();
         ref.invalidate(plannerRecordProvider(periodId));
       } else if (next is PlannerFeedbackError) {
-        messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(SnackBar(content: Text(l10n.errorUnexpected)));
+        showForgeMessage(
+          context,
+          l10n.errorUnexpected,
+          tier: ForgeMessageTier.blocking,
+        );
         ref.read(plannerActionsProvider.notifier).dismiss();
       }
     });

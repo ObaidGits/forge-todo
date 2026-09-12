@@ -9,6 +9,8 @@ class _RecordingRecurrenceIntents implements RecurrenceEditorIntents {
   final List<int> weekdays = <int>[];
   int? monthDay;
   RecurrenceEndMode? endMode;
+  String? endDateIso;
+  int? endCount;
   RecurrenceEditScope? scope;
   int commits = 0;
 
@@ -26,6 +28,12 @@ class _RecordingRecurrenceIntents implements RecurrenceEditorIntents {
 
   @override
   void endModeChanged(RecurrenceEndMode mode) => endMode = mode;
+
+  @override
+  void endDateChanged(String isoDate) => endDateIso = isoDate;
+
+  @override
+  void endCountChanged(int count) => endCount = count;
 
   @override
   void editScopeChosen(RecurrenceEditScope s) => scope = s;

@@ -8,6 +8,7 @@ import 'package:forge/core/domain/result.dart';
 import 'package:forge/core/ui/components/destructive_preview.dart';
 import 'package:forge/core/ui/components/section.dart';
 import 'package:forge/core/ui/forge_component_tokens.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/core/ui/reachability_slots.dart';
@@ -569,15 +570,11 @@ final class _DetailBody extends ConsumerWidget {
     // rule change is gathered by the editor; here we record the chosen scope so
     // the recurrence service can split "this and future" or exclude "this
     // occurrence". Completed history is never silently rewritten.
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          scope == RecurrenceEditScope.thisOccurrence
-              ? context.l10n.recurrenceEditThisOccurrence
-              : context.l10n.recurrenceEditThisAndFuture,
-        ),
-      ),
+    showForgeMessage(
+      context,
+      scope == RecurrenceEditScope.thisOccurrence
+          ? context.l10n.recurrenceEditThisOccurrence
+          : context.l10n.recurrenceEditThisAndFuture,
     );
     _refresh(ref);
   }

@@ -133,28 +133,45 @@ void main() {
     lock: lock,
   );
 
-  test(
-    'publishes today-tasks then a habit-checklist shell every pass',
-    () async {
-      final _RecordingBridge bridge = _RecordingBridge();
-      final _FakeTaskQuery taskQuery = _FakeTaskQuery();
-      await publisher(
-        bridge: bridge,
-        taskQuery: taskQuery,
-        lock: _gate(),
-      ).publishAll(profile);
+  test('publishes EVERY surface on every pass', () async {
+    // The bug this replaces: only today-tasks and a habits shell were published,
+    // so quick-note, focus-countdown and roadmap-progress had no snapshot in the
+    // shared container. A native provider reading an absent snapshot renders its
+    // "open Forge" placeholder, so those three widgets were permanently blank —
+    // which is exactly what a user saw after adding the Focus widget.
+    final _RecordingBridge bridge = _RecordingBridge();
+    final _FakeTaskQuery taskQuery = _FakeTaskQuery();
+    await publisher(
+      bridge: bridge,
+      taskQuery: taskQuery,
+      lock: _gate(),
+    ).publishAll(profile);
 
-      expect(bridge.published, hasLength(2));
-      expect(
-        bridge.published[0].surfaceWire,
-        WidgetSurface.todayTasks.wireName,
-      );
-      expect(
-        bridge.published[1].surfaceWire,
-        WidgetSurface.habitChecklist.wireName,
-      );
-    },
-  );
+    expect(bridge.published, hasLength(WidgetSurface.values.length));
+    expect(
+      bridge.published.map((WidgetSnapshot s) => s.surfaceWire).toSet(),
+      WidgetSurface.values.map((WidgetSurface s) => s.wireName).toSet(),
+      reason: 'a surface with no snapshot can only ever show "open Forge"',
+    );
+  });
+
+  test('an unwired projection still publishes a valid empty surface', () async {
+    // No habits/notes/goals/focus contracts are supplied here. Each such surface
+    // must still get a snapshot: "nothing to show" is an honest state, whereas no
+    // snapshot at all is indistinguishable from a broken install.
+    final _RecordingBridge bridge = _RecordingBridge();
+    await publisher(
+      bridge: bridge,
+      taskQuery: _FakeTaskQuery(),
+      lock: _gate(),
+    ).publishAll(profile);
+
+    for (final WidgetSurface surface in WidgetSurface.values) {
+      final WidgetSnapshot snapshot = bridge.forSurface(surface);
+      expect(snapshot.redacted, isFalse);
+      expect(snapshot.version, WidgetSnapshot.currentVersion);
+    }
+  });
 
   test(
     'an unlocked session projects overdue-first then due-today content',

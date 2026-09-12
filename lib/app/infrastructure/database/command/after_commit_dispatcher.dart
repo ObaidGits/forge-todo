@@ -14,6 +14,29 @@ abstract interface class AfterCommitHandler {
   Future<void> handle(AfterCommitHint hint);
 }
 
+/// Application-composition callback for one after-commit hint.
+typedef AfterCommitHintCallback = Future<void> Function(AfterCommitHint hint);
+
+/// Small composition adapter for an idempotent callback.
+///
+/// This keeps feature-specific trigger behavior out of the command bus while
+/// preserving the dispatcher's post-commit and failure-containment guarantees.
+final class CallbackAfterCommitHandler implements AfterCommitHandler {
+  CallbackAfterCommitHandler({
+    required Set<String> kinds,
+    required this.callback,
+  }) : _kinds = Set<String>.unmodifiable(kinds);
+
+  final Set<String> _kinds;
+  final AfterCommitHintCallback callback;
+
+  @override
+  Set<String> get kinds => _kinds;
+
+  @override
+  Future<void> handle(AfterCommitHint hint) => callback(hint);
+}
+
 /// Dispatches volatile after-commit hints to registered handlers.
 ///
 /// Dispatch happens strictly after the originating transaction has committed,

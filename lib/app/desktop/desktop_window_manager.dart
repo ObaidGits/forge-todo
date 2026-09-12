@@ -41,6 +41,13 @@ abstract interface class DesktopWindowManager {
   /// Begins an interactive drag of the frameless widget window.
   Future<void> startDragging();
 
+  /// Begins an interactive resize from the window's bottom-right corner.
+  ///
+  /// Required because `setAsFrameless` removes the OS resize border along with
+  /// the title bar: the window reports itself resizable and the user has nothing
+  /// to grab. Forge draws its own grip and hands the gesture to the platform.
+  Future<void> startResizing();
+
   /// Shows and focuses the window.
   Future<void> show();
 
@@ -92,6 +99,12 @@ final class NoopDesktopWindowManager implements DesktopWindowManager {
 
   @override
   Future<void> startDragging() async {}
+
+  @override
+  Future<void> startResizing() async => resizeStarted = true;
+
+  /// Whether an interactive resize was requested.
+  bool resizeStarted = false;
 
   @override
   Future<void> show() async => visible = true;

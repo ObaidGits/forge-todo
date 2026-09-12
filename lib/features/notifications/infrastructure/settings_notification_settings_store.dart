@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:forge/app/infrastructure/database/schema/forge_schema.dart';
+import 'package:forge/app/infrastructure/database/settings/portable_settings_writers.dart';
 import 'package:forge/core/domain/clock.dart';
+import 'package:forge/core/domain/id.dart';
 import 'package:forge/features/notifications/application/notification_settings_writer.dart';
 import 'package:forge/features/notifications/domain/notification_settings.dart';
 import 'package:forge/features/notifications/infrastructure/notification_settings_codec.dart';
@@ -16,10 +18,17 @@ import 'package:forge/features/notifications/infrastructure/notification_setting
 /// the source of truth and the value is fully reconstructible on startup.
 final class SettingsNotificationSettingsStore
     implements MutableNotificationSettingsStore {
-  SettingsNotificationSettingsStore(this._db, this._clock);
+  SettingsNotificationSettingsStore(this._db, this._clock, {this.writer});
 
   final ForgeSchemaDatabase _db;
   final Clock _clock;
+
+  /// How the row is persisted. Null keeps the original device-local upsert, so a
+  /// build with no sync configured — and every test that constructs this store
+  /// with two arguments — behaves exactly as before. The composition root supplies
+  /// the replicating writer, which commits the row and its outbox entry in one
+  /// transaction (R-SYNC-002).
+  final PortableSettingsWriter? writer;
 
   static const String _settingKey = 'notifications.settings.v1';
 
@@ -44,21 +53,11 @@ final class SettingsNotificationSettingsStore
 
   @override
   Future<void> save(String profileId, NotificationSettings settings) async {
-    final int now = _clock.utcNow().microsecondsSinceEpoch;
-    await _db.customStatement(
-      'INSERT INTO settings '
-      '(profile_id, setting_key, schema_version, is_encrypted, value, '
-      'updated_at_utc) VALUES (?, ?, ?, 0, ?, ?) '
-      'ON CONFLICT(profile_id, setting_key) DO UPDATE SET '
-      'value = excluded.value, schema_version = excluded.schema_version, '
-      'updated_at_utc = excluded.updated_at_utc',
-      <Object?>[
-        profileId,
-        _settingKey,
-        NotificationSettingsCodec.schemaVersion,
-        NotificationSettingsCodec.encode(settings),
-        now,
-      ],
+    await (writer ?? DirectPortableSettingsWriter(_db, _clock)).write(
+      profileId: ProfileId(profileId),
+      settingKey: _settingKey,
+      schemaVersion: NotificationSettingsCodec.schemaVersion,
+      value: NotificationSettingsCodec.encode(settings),
     );
   }
 }

@@ -113,6 +113,75 @@ final class LifeAreaWriteRepository {
     );
   }
 
+  /// Applies a replicated area row, inserting or overwriting in one statement
+  /// (R-SYNC-003).
+  ///
+  /// Keyed on the primary key so re-applying the same pulled change is a no-op
+  /// beyond rewriting identical values — the idempotency a pull page requires.
+  ///
+  /// `deleted_at_utc` is cleared, and only the server decides when this runs:
+  /// the applier routes a change the feed marks tombstoned to
+  /// [tombstoneReplicated] instead, and since migration 0010 the server keeps an
+  /// accepted tombstone across an ordinary patch. So reaching this statement for
+  /// a previously deleted row means an accepted explicit restore replayed the
+  /// full payload (bugfix clause 2.12).
+  ///
+  /// [nowUtc] must be derived from the change's server sequence, never from a
+  /// local clock, so every device computes the same value and a replay does not
+  /// drift the timestamps.
+  Future<void> upsertReplicated({
+    required String profileId,
+    required String id,
+    required String name,
+    required String normalizedName,
+    required String rank,
+    required bool isDefault,
+    required int? archivedAtUtc,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'INSERT INTO life_areas '
+      '(id, profile_id, name, normalized_name, rank, is_default, '
+      'archived_at_utc, created_at_utc, updated_at_utc) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      'name = excluded.name, normalized_name = excluded.normalized_name, '
+      'rank = excluded.rank, is_default = excluded.is_default, '
+      'archived_at_utc = excluded.archived_at_utc, '
+      'updated_at_utc = excluded.updated_at_utc, deleted_at_utc = NULL',
+      <Object?>[
+        id,
+        profileId,
+        name,
+        normalizedName,
+        rank,
+        isDefault ? 1 : 0,
+        archivedAtUtc,
+        nowUtc,
+        nowUtc,
+      ],
+    );
+  }
+
+  /// Soft-deletes a replicated area. Idempotent: re-applying writes the same
+  /// deterministic marker.
+  Future<void> tombstoneReplicated({
+    required String profileId,
+    required String id,
+    required int deletedAtUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'UPDATE life_areas SET deleted_at_utc = ?, updated_at_utc = ?, '
+      // The default flag is dropped with the row: `ux_life_areas_default` is
+      // partial on `deleted_at_utc IS NULL`, so leaving it set would let a later
+      // resurrection collide with whichever area became default meanwhile.
+      'is_default = 0 WHERE profile_id = ? AND id = ?',
+      <Object?>[deletedAtUtc, deletedAtUtc, profileId, id],
+    );
+  }
+
   /// Clears the default flag from every area of [profileId] except [keepId].
   /// Used so at most one default area exists after a `makeDefault` (R-GEN-002).
   Future<void> clearDefaultExcept({

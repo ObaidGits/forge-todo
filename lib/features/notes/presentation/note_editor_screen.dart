@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forge/app/appearance/appearance_providers.dart';
 import 'package:forge/app/infrastructure/database/command/command_write.dart';
 import 'package:forge/app/navigation/forge_navigation_safety.dart';
 import 'package:forge/app/routing/uri_policy.dart';
@@ -11,6 +12,7 @@ import 'package:forge/core/ui/components/relationship_inspector_scaffold.dart';
 import 'package:forge/core/ui/components/status_indicator.dart';
 import 'package:forge/core/ui/feedback_timing_constants.dart';
 import 'package:forge/core/ui/forge_component_tokens.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/notes/application/note_commands.dart';
@@ -21,6 +23,7 @@ import 'package:forge/features/notes/presentation/attachment_section.dart';
 import 'package:forge/features/notes/presentation/markdown_editing.dart';
 import 'package:forge/features/notes/presentation/note_labels.dart';
 import 'package:forge/features/notes/presentation/note_link_section.dart';
+import 'package:forge/features/notes/presentation/note_options_sheet.dart';
 import 'package:forge/features/notes/presentation/note_providers.dart';
 import 'package:forge/features/notes/presentation/widgets/markdown_preview.dart';
 import 'package:forge/features/notes/presentation/widgets/markdown_toolbar.dart';
@@ -512,35 +515,13 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
     return ok ?? false;
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  /// Opens the note→entity linking surface (R-NOTE-002) in a modal sheet so the
-  /// user can link this note to a task/goal/roadmap/Learning Resource/habit/
-  /// workout and remove existing links without leaving the editor.
-  Future<void> _openLinks(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (BuildContext sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            ForgeSpacing.md,
-            0,
-            ForgeSpacing.md,
-            ForgeSpacing.md,
-          ),
-          child: SingleChildScrollView(
-            child: NoteLinkSection(noteId: widget.note.id.value),
-          ),
-        ),
-      ),
-    );
-  }
+  /// A blocked / unresolved / failed editor outcome.
+  ///
+  /// Blocking tier: every caller reports something that could not be done (a
+  /// missing title, an unresolved wiki link, a blocked or failed link open), so
+  /// the message must not disappear while it is being read.
+  void _showMessage(String message) =>
+      showForgeMessage(context, message, tier: ForgeMessageTier.blocking);
 
   /// Shows the other (remote) version's content in a read-only dialog. This is
   /// an explicit user action that never overwrites the local editor buffer
@@ -628,10 +609,20 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
                     ),
                   ),
                   const SizedBox(width: ForgeSpacing.xs),
+                  // One entry point for everything that is not writing: links,
+                  // files and the formatting toggle. Replaces a link button, an
+                  // attachment section, a sync notice and a toolbar that together
+                  // had pushed the text field into the bottom third of a phone.
                   IconButton(
-                    onPressed: () => unawaited(_openLinks(context)),
-                    icon: const Icon(Icons.add_link),
-                    tooltip: l10n.noteLinksButton,
+                    key: const Key('note-options-open'),
+                    onPressed: () => unawaited(
+                      showNoteOptionsSheet(
+                        context,
+                        noteId: widget.note.id.value,
+                      ),
+                    ),
+                    icon: const Icon(Icons.tune),
+                    tooltip: l10n.noteOptionsButton,
                   ),
                   const SizedBox(width: ForgeSpacing.xs),
                   FilledButton.icon(
@@ -667,39 +658,35 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
                 children: <Widget>[
                   Flexible(child: _statusIndicator(context, l10n)),
                   const SizedBox(width: ForgeSpacing.sm),
-                  SegmentedButton<_Mode>(
-                    segments: <ButtonSegment<_Mode>>[
-                      ButtonSegment<_Mode>(
-                        value: _Mode.edit,
-                        icon: const Icon(Icons.edit_outlined),
-                        label: Text(l10n.noteEditTab),
-                      ),
-                      ButtonSegment<_Mode>(
-                        value: _Mode.preview,
-                        icon: const Icon(Icons.visibility_outlined),
-                        label: Text(l10n.notePreviewTab),
-                      ),
-                    ],
-                    selected: <_Mode>{_mode},
-                    onSelectionChanged: (Set<_Mode> value) {
+                  // Icon-only. The labelled segmented button cost a full row of
+                  // height on every note to switch between two states the icons
+                  // already say.
+                  IconButton(
+                    key: const Key('note-mode-toggle'),
+                    tooltip: _mode == _Mode.edit
+                        ? l10n.notePreviewTab
+                        : l10n.noteEditTab,
+                    isSelected: _mode == _Mode.preview,
+                    icon: const Icon(Icons.visibility_outlined),
+                    selectedIcon: const Icon(Icons.edit_outlined),
+                    onPressed: () {
                       // Leaving edit mode flushes the current draft (R-NOTE-005).
                       _flushDraft();
-                      setState(() => _mode = value.first);
+                      setState(
+                        () => _mode = _mode == _Mode.edit
+                            ? _Mode.preview
+                            : _Mode.edit,
+                      );
                     },
                   ),
                 ],
               ),
             ),
             const SizedBox(height: ForgeSpacing.xs),
-            // The Post-V1 attachment-sync notice states that attachment import is
-            // local-only for now (`UXR-SCR-005`). At `large` the attachment and
-            // linked-item controls move into the relationship inspector; below
-            // `large` they stay inline so they are never shown twice
-            // (`UXR-SCR-005`, `UXR-SHL-005`).
-            if (!inspectorVisible) ...<Widget>[
-              _AttachmentSyncNotice(),
-              AttachmentSection(noteId: widget.note.id.value),
-            ],
+            // Attachments and links are NOT inline any more. They live in the
+            // options sheet below `large`, so the editor body is writing and
+            // nothing else. At `large` there is room for the inspector, and it
+            // still shows them beside the editor rather than over it.
             Expanded(
               child: _mode == _Mode.edit
                   ? _buildEditor(context, l10n)
@@ -776,6 +763,15 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
   }
 
   Widget _buildEditor(BuildContext context, AppLocalizations l10n) {
+    // Whether the user asked for formatting tools. Read here so flipping the
+    // toggle in the options sheet rebuilds the editor immediately.
+    final bool advanced = ref.watch(advancedNoteFormattingProvider);
+    // On a phone the keyboard already takes half the screen, so the body field
+    // drops its outline box and floating label: a note body needs no label to be
+    // recognisable, and the border plus label cost two lines of writing space for
+    // nothing. The hint still explains the empty field.
+    final bool isCompact =
+        MediaQuery.sizeOf(context).width < ForgeBreakpoints.compact;
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         for (final MapEntry<ShortcutActivator, MarkdownCommand> entry
@@ -785,14 +781,29 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: ForgeSpacing.xs),
-            child: MarkdownToolbar(onCommand: _applyCommand),
-          ),
-          const Divider(height: 1),
+          // The toolbar appears only when the user asked for formatting tools.
+          // A plain page is the right default for a note: the buttons cost a row
+          // of height on every screen to offer syntax most notes never use, and
+          // Markdown still works when typed by hand either way.
+          if (advanced) ...<Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: ForgeSpacing.xs),
+              child: MarkdownToolbar(
+                onCommand: _applyCommand,
+                // Compact keeps four primaries inline and moves the rest into an
+                // overflow menu. Seven 48 dp buttons need 336 dp, so on a 360 dp
+                // screen the row scrolled horizontally with no visible
+                // affordance — the hidden commands were undiscoverable.
+                compact: isCompact,
+              ),
+            ),
+            const Divider(height: 1),
+          ],
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(ForgeSpacing.md),
+              padding: EdgeInsets.all(
+                isCompact ? ForgeSpacing.sm : ForgeSpacing.md,
+              ),
               child: TextField(
                 controller: _body,
                 focusNode: _bodyFocus,
@@ -801,10 +812,13 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
                 textAlignVertical: TextAlignVertical.top,
                 keyboardType: TextInputType.multiline,
                 decoration: InputDecoration(
-                  labelText: l10n.noteBodyLabel,
-                  hintText: l10n.noteBodyHint,
+                  labelText: isCompact ? null : l10n.noteBodyLabel,
+                  hintText: advanced ? l10n.noteBodyHint : l10n.noteWriteHint,
                   alignLabelWithHint: true,
-                  border: const OutlineInputBorder(),
+                  border: isCompact
+                      ? InputBorder.none
+                      : const OutlineInputBorder(),
+                  isCollapsed: isCompact,
                 ),
               ),
             ),

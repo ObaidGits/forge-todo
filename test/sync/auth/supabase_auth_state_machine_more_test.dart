@@ -246,9 +246,12 @@ void main() {
             };
         for (final MapEntry<OAuthGatewayErrorKind, bool> entry
             in expectedRetryable.entries) {
-          final FakeOAuthGateway gateway = FakeOAuthGateway(
-            accountFingerprint: AccountFingerprint('acct-1'),
-          )..exchangeError = OAuthGatewayException(entry.key);
+          final FakeOAuthGateway gateway =
+              FakeOAuthGateway(accountFingerprint: AccountFingerprint('acct-1'))
+                ..exchangeError = OAuthGatewayException(
+                  entry.key,
+                  cause: 'ClientException',
+                );
           final _Fixture fx = _Fixture(gateway: gateway);
           final Result<AuthStatus> result = await fx.authenticate();
           expect(
@@ -265,6 +268,7 @@ void main() {
             entry.value,
             reason: 'kind=${entry.key.name}',
           );
+          expect(result.failureOrNull!.redactedCause, 'ClientException');
           // The phase is reset to signed_out on an exchange failure.
           expect(fx.machine.status.phase, AuthPhase.signedOut);
           expect(await fx.store.readTokens(), isNull);

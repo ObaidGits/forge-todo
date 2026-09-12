@@ -58,7 +58,23 @@ final class DriftRoadmapCommandService implements RoadmapCommandService {
   static const String _roadmapEntity = 'roadmap';
   static const String _sectionEntity = 'roadmap_section';
   static const String _checklistEntity = 'checklist_item';
-  static const String _topicLinkEntity = 'roadmap_topic_link';
+
+  /// The ACTIVITY entity type for a topic→entity link.
+  ///
+  /// Activity is a local audit stream, so it keeps the specific name that reads
+  /// well in the timeline.
+  static const String _topicLinkActivityEntity = 'roadmap_topic_link';
+
+  /// The REPLICATED entity type for a topic→entity link.
+  ///
+  /// A topic link is physically an `entity_links` row (see
+  /// `RoadmapWriteRepository.linkEntity`), and `entity_link` is what the manifest
+  /// replicates and what `EntityLinkApplier` applies. It previously stamped
+  /// `roadmap_topic_link`, which the manifest does not carry at all — so
+  /// `PushEnvelopeBuilder` refused the operation with
+  /// `ReplicationManifestException` and, before push failures were contained, that
+  /// one row wedged sync for the entire installation.
+  static const String _topicLinkEntity = 'entity_link';
 
   int get _now => clock.utcNow().microsecondsSinceEpoch;
 
@@ -992,7 +1008,7 @@ final class DriftRoadmapCommandService implements RoadmapCommandService {
       resultCode: 'topic_linked',
       resultPayload: '{"id":"$linkId","topic_id":"${topicId.value}"}',
       activity: <ActivityDraft>[
-        _activity('topic_linked', _topicLinkEntity, linkId),
+        _activity('topic_linked', _topicLinkActivityEntity, linkId),
       ],
       operations: <OutboxOperationDraft>[
         OutboxOperationDraft(
@@ -1034,7 +1050,7 @@ final class DriftRoadmapCommandService implements RoadmapCommandService {
       resultCode: 'topic_unlinked',
       resultPayload: '{"topic_id":"${topicId.value}"}',
       activity: <ActivityDraft>[
-        _activity('topic_unlinked', _topicLinkEntity, topicId.value),
+        _activity('topic_unlinked', _topicLinkActivityEntity, topicId.value),
       ],
       operations: <OutboxOperationDraft>[
         OutboxOperationDraft(

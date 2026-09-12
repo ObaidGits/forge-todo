@@ -15,8 +15,13 @@
 ///   5. asserts an idempotent push replay is stable and a re-pull is a no-op;
 ///   6. asserts a stale-epoch push is rejected before mutation.
 ///
-/// It SKIPS cleanly when 127.0.0.1:54321 is unreachable so the offline repo
-/// suite stays green, but runs and passes against the running local backend.
+/// It is **selector-gated** (task 3.17): the default hermetic suite skips it and
+/// says why, and a *selected* run fails rather than skips when the backend or
+/// its configuration is missing — a gate that silently passes without a backend
+/// is not evidence. `supabase_local_full_entity_e2e_test.dart` is the
+/// full-entity gate; this file remains the small two-device smoke leg over one
+/// synthetic entity. Both read their configuration from the environment, so no
+/// key is committed. See `docs/support/local-supabase-sync-gate.md`.
 library;
 
 import 'dart:io';
@@ -42,64 +47,65 @@ import 'package:forge/features/sync/infrastructure/supabase_sync_transport.dart'
 
 import '../../database/schema/schema_test_database.dart';
 import '../../helpers/fake_clock.dart';
-
-const String _host = '127.0.0.1';
-const int _port = 54321;
-final Uri _baseUrl = Uri.parse('http://$_host:$_port');
-const String _anonKey = 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH';
-const String _dbContainer = 'supabase_db_forge-todo';
-
-Future<bool> _reachable() async {
-  try {
-    final Socket socket = await Socket.connect(
-      _host,
-      _port,
-      timeout: const Duration(seconds: 1),
-    );
-    socket.destroy();
-    return true;
-  } on Object {
-    return false;
-  }
-}
+import 'local_supabase_gate.dart';
 
 void main() {
   // Two independent in-memory generations are opened intentionally (device A +
   // device B); silence the benign multiple-database debug warning.
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
+  if (!localGateSelected()) {
+    group('Supabase sync end-to-end (live local backend)', () {
+      test('is skipped only because its selector is absent', () {
+        skipUnselectedGate();
+      });
+    });
+    return;
+  }
+
   group('Supabase sync end-to-end (live local backend)', () {
-    late bool reachable;
+    // Nullable so a resolution failure keeps its own actionable message rather
+    // than being buried under a teardown error.
+    LocalSupabaseGateConfig? resolved;
 
     setUpAll(() async {
-      reachable = await _reachable();
+      // Selected: an unreachable backend, missing configuration, or unusable
+      // cleanup path is a failure with the operator action that fixes it.
+      final LocalSupabaseGateConfig gate = await requireSelectedGate();
+      resolved = gate;
+      await cleanupSyntheticAccounts(gate);
+    });
+
+    tearDownAll(() async {
+      final LocalSupabaseGateConfig? gate = resolved;
+      if (gate != null) {
+        await cleanupSyntheticAccounts(gate);
+      }
     });
 
     test(
       'device A push converges on device B; replay + stale-epoch behave',
       () async {
-        if (!reachable) {
-          markTestSkipped('local Supabase at $_host:$_port is unreachable');
-          return;
-        }
+        final LocalSupabaseGateConfig config = resolved!;
+        final Uri baseUrl = config.baseUrl;
+        final String anonKey = config.anonKey;
 
         // 1) Sign up a fresh account through the real GoTrue adapter.
         final GoTrueAuthClient auth = GoTrueAuthClient(
-          baseUrl: _baseUrl,
-          anonKey: _anonKey,
+          baseUrl: baseUrl,
+          anonKey: anonKey,
         );
-        final String email =
-            'e2e_${DateTime.now().microsecondsSinceEpoch}@example.com';
+        final String email = syntheticEmail('smoke');
         final GoTrueSession signedUp = await auth.signUpWithPassword(
           email: email,
-          password: 'password123',
+          password: kSyntheticPassword,
         );
         expect(signedUp.userId, isNotEmpty);
 
         // Signing in again must return a working session for the same subject.
         final GoTrueSession signedIn = await auth.signInWithPassword(
           email: email,
-          password: 'password123',
+          password: kSyntheticPassword,
         );
         expect(signedIn.userId, signedUp.userId);
 
@@ -112,8 +118,8 @@ void main() {
         // 2) Provision the account's remote profile (idempotent).
         final SupabaseRemoteProfileGateway gateway =
             SupabaseRemoteProfileGateway(
-              baseUrl: _baseUrl,
-              anonKey: _anonKey,
+              baseUrl: baseUrl,
+              anonKey: anonKey,
               session: session,
             );
         final RemoteProfileProvision provision = await gateway
@@ -127,8 +133,8 @@ void main() {
         expect(again.created, isFalse);
 
         final SupabaseSyncTransport transport = SupabaseSyncTransport(
-          baseUrl: _baseUrl,
-          anonKey: _anonKey,
+          baseUrl: baseUrl,
+          anonKey: anonKey,
           session: session,
         );
 
@@ -195,41 +201,35 @@ void main() {
         expect(cursorAfter.serverSeq.value, cursorBefore.serverSeq.value);
         expect(await deviceB.tagCount(), 1);
 
-        // 6) Stale-epoch push rejection. Bump the server epoch out-of-band and
-        //    push at the now-stale epoch 0; the transport surfaces stale_epoch
-        //    and nothing mutates. Skipped if the admin bump is unavailable.
-        final bool bumped = await _bumpServerEpoch(ownerUserId, 5);
-        if (bumped) {
-          final SemanticGroup staleGroup = _tagInsertGroup(
-            groupId: _uuid(),
-            operationId: _uuid(),
-            tagId: _uuid(),
-            normalizedName: 'stale',
-            displayName: 'Stale',
-          );
-          final PushBatch staleBatch = deviceA.envelopeBuilder.build(
-            localProfileId: ProfileId(deviceA.localProfile),
-            deviceId: deviceA.deviceId,
-            epoch: SnapshotEpoch.genesis,
-            groups: <SemanticGroup>[staleGroup],
-          );
-          final PushResponse staleResponse = await transport.push(staleBatch);
-          expect(
-            staleResponse.staleEpoch,
-            isTrue,
-            reason: 'a push behind the server epoch must be rejected',
-          );
-          expect(
-            staleResponse.results.single.outcome,
-            SemanticGroupOutcome.staleEpoch,
-          );
-        } else {
-          // ignore: avoid_print
-          print(
-            'NOTE: skipped the stale-epoch assertion (could not bump the '
-            'server epoch via docker/psql).',
-          );
-        }
+        // 6) Stale-epoch push rejection. Bump the server epoch out-of-band, as
+        //    a backend operator would on a retention purge, and push at the
+        //    now-stale epoch 0; the transport surfaces stale_epoch and nothing
+        //    mutates. The selected gate already proved this operator path works,
+        //    so a failure here is a real failure rather than a missing tool.
+        await _bumpServerEpoch(config, ownerUserId, 5);
+        final SemanticGroup staleGroup = _tagInsertGroup(
+          groupId: _uuid(),
+          operationId: _uuid(),
+          tagId: _uuid(),
+          normalizedName: 'stale',
+          displayName: 'Stale',
+        );
+        final PushBatch staleBatch = deviceA.envelopeBuilder.build(
+          localProfileId: ProfileId(deviceA.localProfile),
+          deviceId: deviceA.deviceId,
+          epoch: SnapshotEpoch.genesis,
+          groups: <SemanticGroup>[staleGroup],
+        );
+        final PushResponse staleResponse = await transport.push(staleBatch);
+        expect(
+          staleResponse.staleEpoch,
+          isTrue,
+          reason: 'a push behind the server epoch must be rejected',
+        );
+        expect(
+          staleResponse.results.single.outcome,
+          SemanticGroupOutcome.staleEpoch,
+        );
       },
     );
   });
@@ -432,28 +432,28 @@ SemanticGroup _tagInsertGroup({
   );
 }
 
-/// Bumps the server snapshot epoch for [ownerUserId] out-of-band (as the
-/// backend operator would on a retention purge) so the client's epoch 0 becomes
-/// stale. Returns false when docker/psql is unavailable so the caller can skip.
-Future<bool> _bumpServerEpoch(String ownerUserId, int epoch) async {
-  try {
-    final ProcessResult result = await Process.run('docker', <String>[
-      'exec',
-      '-i',
-      _dbContainer,
-      'psql',
-      '-U',
-      'postgres',
-      '-d',
-      'postgres',
-      '-c',
-      "update forge.remote_profiles set snapshot_epoch = $epoch where id = '$ownerUserId';",
-    ]);
-    return result.exitCode == 0 &&
-        result.stdout.toString().contains('UPDATE 1');
-  } on Object {
-    return false;
-  }
+/// Bumps the server snapshot epoch for [ownerUserId] out-of-band (as the backend
+/// operator would on a retention purge) so the client's epoch 0 becomes stale.
+///
+/// Fails the selected gate when the operator path does not work, rather than
+/// quietly dropping the stale-epoch assertion.
+Future<void> _bumpServerEpoch(
+  LocalSupabaseGateConfig config,
+  String ownerUserId,
+  int epoch,
+) async {
+  final ProcessResult result = await runOperatorSql(
+    config,
+    'update forge.remote_profiles set snapshot_epoch = $epoch '
+    "where owner_user_id = '$ownerUserId';",
+  );
+  expect(
+    result.exitCode,
+    0,
+    reason:
+        'could not bump the server epoch in container ${config.dbContainer}; '
+        'the selected gate must not skip its stale-epoch assertion',
+  );
 }
 
 int _uuidCounter = 0;

@@ -32,10 +32,12 @@ abstract interface class AppearancePreferencesStore {
 abstract final class AppearancePreferencesCodec {
   static const String _themeKey = 'theme';
   static const String _intensityKey = 'intensity';
+  static const String _advancedNotesKey = 'advanced_notes';
 
   static String encode(AppearancePreferences preferences) =>
       '$_themeKey=${preferences.themeChoice.wire};'
-      '$_intensityKey=${preferences.intensity.wire}';
+      '$_intensityKey=${preferences.intensity.wire};'
+      '$_advancedNotesKey=${preferences.advancedNoteFormatting}';
 
   static AppearancePreferences decode(String? raw) {
     if (raw == null || raw.isEmpty) {
@@ -44,6 +46,7 @@ abstract final class AppearancePreferencesCodec {
 
     ForgeThemeChoice? theme;
     ForgeIntensity? intensity;
+    bool? advancedNotes;
     for (final String part in raw.split(';')) {
       final int eq = part.indexOf('=');
       if (eq < 0) {
@@ -56,12 +59,20 @@ abstract final class AppearancePreferencesCodec {
           theme = ForgeThemeChoice.tryParse(value);
         case _intensityKey:
           intensity = ForgeIntensity.tryParse(value);
+        case _advancedNotesKey:
+          // Only an explicit "true" enables it. A row written by an older build
+          // has no such key at all, and must decode to the simple editor rather
+          // than to whatever a loose parse would make of a missing value.
+          advancedNotes = value == 'true';
       }
     }
 
     return AppearancePreferences(
       themeChoice: theme ?? AppearancePreferences.defaults.themeChoice,
       intensity: intensity ?? AppearancePreferences.defaults.intensity,
+      advancedNoteFormatting:
+          advancedNotes ??
+          AppearancePreferences.defaults.advancedNoteFormatting,
     );
   }
 }

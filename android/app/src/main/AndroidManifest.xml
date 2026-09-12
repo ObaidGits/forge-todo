@@ -1,39 +1,74 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Cloud sync and OAuth token exchange run inside Forge after the browser
+             returns. Keep INTERNET in the main manifest: debug/profile manifests
+             grant it for tooling, but release builds do not inherit those files
+             (R-SYNC-001, R-SYNC-007; tasks 9.4, 9.10). -->
+    <uses-permission
+    android:name="android.permission.INTERNET"/>
+
     <!-- Biometric app lock (R-SEC-003). USE_BIOMETRIC is the modern permission;
-         local_auth falls back to the device credential when no biometric is
-         enrolled, so no separate permission is required for that path. -->
-    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+             local_auth falls back to the device credential when no biometric is
+             enrolled, so no separate permission is required for that path. -->
+    <uses-permission
+    android:name="android.permission.USE_BIOMETRIC"/>
 
     <!-- Reminder notifications (R-NOTIFY-002/003). POST_NOTIFICATIONS is a
-         runtime permission on Android 13+ (API 33). Forge requests it
-         contextually only after the user creates or enables a reminder, with a
-         pre-permission explanation in the reminder editor; a denial degrades to
-         an honest diagnostic on the reminder row rather than a silent failure.
-         On Android 12 and below the permission is granted implicitly at
-         install, so this declaration is a no-op there. -->
+             runtime permission on Android 13+ (API 33). Forge requests it
+             contextually only after the user creates or enables a reminder, with a
+             pre-permission explanation in the reminder editor; a denial degrades to
+             an honest diagnostic on the reminder row rather than a silent failure.
+             On Android 12 and below the permission is granted implicitly at
+             install, so this declaration is a no-op there. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
-    <application
-        android:label="Forge"
-        android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+    <!-- Reminders must survive a reboot (R-NOTIFY-003). Android drops every
+             scheduled alarm when the device restarts; without this permission the
+             plugin's boot receiver never runs, so a phone that rebooted overnight
+             silently lost every future reminder and the app had no way to know.
+             Re-placement happens on the next reconcile pass. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+
+    <!-- Exact reminder delivery (R-NOTIFY-003). SCHEDULE_EXACT_ALARM is the
+             API 31/32 form the user can grant in "Alarms & reminders";
+             USE_EXACT_ALARM is the API 33+ form granted at install for an app whose
+             core purpose includes user-set alarms, which a reminder is.
+             Declaring NEITHER is why exact alarms were permanently unavailable and
+             the toggle never appeared in system settings at all: with no
+             declaration there is nothing for the user to grant. Delivery still
+             degrades to inexact when the grant is absent rather than failing. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+
+    <!-- A reminder that arrives silently in a pocket has not arrived. The
+             notification channel requests sound and vibration; without this the
+             vibration is dropped while the notification still posts. -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
+
+    <!-- NO Android backup or device transfer. Forge's database is encrypted at
+         rest under a non-exportable Android Keystore key (R-SEC-002), which is
+         destroyed on uninstall and can never be backed up. With backup left at
+         its default of ON, a reinstall restored the encrypted database without
+         the key that opens it — producing ciphertext nobody can decrypt, which
+         the app reported as "Forge needs to recover" (`recoveryRequired`) after
+         every single reinstall. Clearing app data did not help, because the next
+         reinstall restored the same useless ciphertext again.
+
+         `allowBackup="false"` covers cloud backup up to API 30;
+         `dataExtractionRules` is required in addition because API 31+ governs
+         device-to-device transfer separately. See the two res/xml files for the
+         full reasoning.
+
+         Data moves between installs through cloud sync or an explicit encrypted
+         backup file — paths the user controls, and which carry their own keys. -->
+    <application android:label="Forge" android:name="${applicationName}" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
-            android:name=".MainActivity"
-            android:exported="true"
-            android:launchMode="singleTop"
-            android:taskAffinity=""
-            android:theme="@style/LaunchTheme"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
-            android:hardwareAccelerated="true"
-            android:windowSoftInputMode="adjustResize">
+            android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:taskAffinity="" android:theme="@style/LaunchTheme" android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" android:hardwareAccelerated="true" android:windowSoftInputMode="adjustResize">
             <!-- Specifies an Android theme to apply to this Activity as soon as
-                 the Android process has started. This theme is visible to the user
-                 while the Flutter UI initializes. After that, this theme continues
-                 to determine the Window background behind the Flutter UI. -->
-            <meta-data
-              android:name="io.flutter.embedding.android.NormalTheme"
-              android:resource="@style/NormalTheme"
-              />
+                             the Android process has started. This theme is visible to the user
+                             while the Flutter UI initializes. After that, this theme continues
+                             to determine the Window background behind the Flutter UI. -->
+            <meta-data android:name="io.flutter.embedding.android.NormalTheme" android:resource="@style/NormalTheme"/>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -42,14 +77,11 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data
-                    android:scheme="forge"
-                    android:host="auth"
-                    android:path="/callback"/>
+                <data android:scheme="forge" android:host="auth" android:path="/callback"/>
             </intent-filter>
             <!-- Widget deep links: forge://widget/intent and forge://widget/open.
-                 Widget taps open the app with a signed intent that the Dart
-                 bridge verifies before any command runs (R-WIDGET-003). -->
+                             Widget taps open the app with a signed intent that the Dart
+                             bridge verifies before any command runs (R-WIDGET-003). -->
             <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -57,9 +89,9 @@
                 <data android:scheme="forge" android:host="widget"/>
             </intent-filter>
             <!-- Share-intent capture (task 4.7, R-SEARCH-004). A text/URL shared
-                 into Forge becomes an idempotent quick capture. Handled by the
-                 receive_sharing_intent plugin and routed through the inbound
-                 capture port. -->
+                             into Forge becomes an idempotent quick capture. Handled by the
+                             receive_sharing_intent plugin and routed through the inbound
+                             capture port. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -68,68 +100,102 @@
         </activity>
 
         <!-- Home-screen widgets (R-WIDGET-001). Each surface is a distinct
-             receiver so the launcher offers them independently. -->
-        <receiver
-            android:name=".widgets.TodayTasksWidgetProvider"
-            android:exported="false">
+                     receiver so the launcher offers them independently.
+
+                     android:exported MUST be true. An AppWidgetProvider is driven by
+                     the system AppWidgetHost - the launcher - which is a DIFFERENT
+                     app, so a non-exported receiver is invisible to it: the widget
+                     never appears in the picker and APPWIDGET_UPDATE is never
+                     delivered. Exporting is required by the framework, not a
+                     loosening of it; these receivers accept only the system's
+                     APPWIDGET_* broadcasts and every deep link they emit is signed
+                     (WidgetIntentSigner). -->
+        <receiver android:name=".widgets.TodayTasksWidgetProvider" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_today_tasks_info"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today_tasks_info"/>
         </receiver>
-        <receiver
-            android:name=".widgets.HabitChecklistWidgetProvider"
-            android:exported="false">
+        <receiver android:name=".widgets.HabitChecklistWidgetProvider" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_habit_checklist_info"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_habit_checklist_info"/>
         </receiver>
-        <receiver
-            android:name=".widgets.QuickNoteWidgetProvider"
-            android:exported="false">
+        <receiver android:name=".widgets.QuickNoteWidgetProvider" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_quick_note_info"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_note_info"/>
         </receiver>
-        <receiver
-            android:name=".widgets.StudyFocusWidgetProvider"
-            android:exported="false">
+        <receiver android:name=".widgets.StudyFocusWidgetProvider" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_study_focus_info"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_study_focus_info"/>
         </receiver>
-        <receiver
-            android:name=".widgets.RoadmapProgressWidgetProvider"
-            android:exported="false">
+        <receiver android:name=".widgets.RoadmapProgressWidgetProvider" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_roadmap_progress_info"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_roadmap_progress_info"/>
         </receiver>
+
+        <!-- Widget taps that ACT instead of launching (R-WIDGET-003).
+
+             Every widget action is delivered here as a broadcast rather than to
+             MainActivity. The receiver marks the tapped row in flight, then hands
+             the signed link to a headless Flutter engine that verifies it and
+             commits through the normal command bus. Nothing opens.
+
+             android:exported MUST be false. Unlike the AppWidgetProviders above -
+             which the launcher, a different app, has to be able to reach - this
+             receiver is only ever the target of PendingIntents Forge created for
+             its own widgets. Exporting it would let any app on the device post a
+             forged action; every intent is signed and re-verified anyway, but the
+             attack surface should not exist in the first place. -->
+        <receiver android:name=".widgets.ForgeWidgetActionReceiver" android:exported="false"/>
+
+        <!-- The home_widget plugin's background receiver, which starts the
+             headless Dart engine that applies a widget action.
+
+             Declared HERE because the plugin ships an empty manifest and
+             contributes no receiver of its own, so without this entry the
+             background callback is never invoked and every widget action silently
+             does nothing. Exported=false for the same reason as above: only
+             Forge's own PendingIntents target it. -->
+        <receiver android:name="es.antonborri.home_widget.HomeWidgetBackgroundReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="es.antonborri.home_widget.action.BACKGROUND"/>
+            </intent-filter>
+        </receiver>
+
+        <!-- Quick capture from the home screen (R-WIDGET-001).
+
+             A plain Android dialog, NOT a Flutter activity: an app widget cannot
+             contain a text field, and starting the Flutter engine to show one
+             would be the "it just opens the app" behaviour this replaces.
+
+             Two entries for one class because window translucency is fixed when
+             the window is constructed: the visible composer is a floating dialog,
+             while the voice and clipboard paths need a window with no interface
+             at all (Android 10+ refuses clipboard reads to a background process,
+             and speech recognition returns its result to an activity).
+
+             exported=false - launched only by Forge's own widget PendingIntents.
+             excludeFromRecents keeps a capture box out of the recents list, where
+             it would look like a second Forge window. -->
+        <activity android:name=".widgets.QuickCaptureActivity" android:exported="false" android:theme="@style/ForgeQuickCaptureTheme" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTop" android:windowSoftInputMode="stateVisible|adjustResize"/>
+        <activity android:name=".widgets.QuickCaptureSilentActivity" android:exported="false" android:theme="@style/ForgeInvisibleCaptureTheme" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTop"/>
         <!-- Don't delete the meta-data below.
-             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
-        <meta-data
-            android:name="flutterEmbedding"
-            android:value="2" />
+                     This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data android:name="flutterEmbedding" android:value="2"/>
     </application>
     <!-- Required to query activities that can process text, see:
-         https://developer.android.com/training/package-visibility and
-         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
-
-         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+             https://developer.android.com/training/package-visibility and
+             https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+    
+             In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>

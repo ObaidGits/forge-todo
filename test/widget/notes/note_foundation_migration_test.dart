@@ -237,16 +237,16 @@ void main() {
   // --- Attachment Post-V1 remote-sync notice (UXR-SCR-005) ----------------
 
   group('attachment Post-V1 remote-sync notice (UXR-SCR-005)', () {
-    testWidgets('the editor states remote attachment sync is Post-V1', (
+    testWidgets('the editor no longer claims attachment sync is unbuilt', (
       WidgetTester tester,
     ) async {
+      // Attachment bytes now replicate, so the old "planned after V1" notice was
+      // false — and it sat above the writing area on every note. Both the claim
+      // and the placement are gone: files live in the options sheet.
       final String id = await h.createNote(title: 'Attach', body: 'x');
       await h.pumpApp(tester, initialLocation: '/notes/$id');
 
-      expect(
-        find.textContaining('Remote attachment sync is planned after V1'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('planned after V1'), findsNothing);
     });
   });
 
@@ -259,9 +259,11 @@ void main() {
       final String id = await h.createNote(title: 'Links', body: 'x');
       await h.pumpApp(tester, initialLocation: '/notes/$id');
 
-      // The existing note→entity linking control is preserved unchanged.
-      expect(find.byTooltip('Linked items'), findsOneWidget);
-      await tester.tap(find.byTooltip('Linked items'));
+      // Linking is still reachable, but through the note options sheet rather
+      // than its own button in the title row: the editor's chrome is now writing
+      // plus one entry point for everything else.
+      expect(find.byKey(const Key('note-options-open')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('note-options-open')));
       await tester.pumpAndSettle();
       expect(find.text('Linked items'), findsWidgets);
     });

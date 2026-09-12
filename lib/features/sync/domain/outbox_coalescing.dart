@@ -40,7 +40,21 @@ final class CoalescableMutation {
     Map<String, Object?> payload = const <String, Object?>{},
     Iterable<String> changedFields = const <String>[],
   }) : payload = Map<String, Object?>.unmodifiable(payload),
-       changedFields = Set<String>.unmodifiable(changedFields);
+       changedFields = Set<String>.unmodifiable(changedFields) {
+    if (kind == SyncOperationKind.restore) {
+      // The outbox stores a restore as its `patch` shape (`changed_fields =
+      // deleted_at_utc`, payload `{"deleted_at_utc": null}`); the explicit
+      // `restore` wire kind is derived at the push boundary, after coalescing.
+      // Folding a revival into a field patch would silently drop the revival, so
+      // the queue vocabulary refuses the kind instead of guessing (bugfix clause
+      // 2.12).
+      throw ArgumentError.value(
+        kind,
+        'kind',
+        'A restore is not a coalescable queue kind.',
+      );
+    }
+  }
 
   /// The queue insertion order; lower sequences fold before higher ones.
   final int sequence;
@@ -120,6 +134,12 @@ final class OutboxCoalescer {
     CoalescableMutation next,
   ) {
     switch (next.kind) {
+      case SyncOperationKind.restore:
+        throw ArgumentError.value(
+          next.kind,
+          'kind',
+          'A restore is not a coalescable queue kind.',
+        );
       case SyncOperationKind.delete:
         if (current.kind == SyncOperationKind.insert) {
           // A never-sent insert then delete: nothing to replicate.
@@ -143,6 +163,12 @@ final class OutboxCoalescer {
         );
       case SyncOperationKind.patch:
         switch (current.kind) {
+          case SyncOperationKind.restore:
+            throw ArgumentError.value(
+              current.kind,
+              'kind',
+              'A restore is not a coalescable queue kind.',
+            );
           case SyncOperationKind.delete:
             // Patch after delete is ill-formed for a coalescing queue; keep the
             // patch as the surviving intent rather than silently dropping it.

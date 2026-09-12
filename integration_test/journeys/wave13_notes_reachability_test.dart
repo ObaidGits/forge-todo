@@ -208,7 +208,9 @@ void main() {
         await h.createNote(title: 'Target Note', body: 'destination body');
 
         await h.pumpApp(tester, initialLocation: '/notes/$source');
-        await tester.tap(find.text('Preview'));
+        // Edit/Preview is a single icon toggle now: the labelled segmented button
+        // cost a full row of height on every note.
+        await tester.tap(find.byKey(const Key('note-mode-toggle')));
         await tester.pumpAndSettle();
 
         // Multi-match prompts the deterministic disambiguation picker.

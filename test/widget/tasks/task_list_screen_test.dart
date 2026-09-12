@@ -233,7 +233,7 @@ void main() {
       expect(trashed, 1);
 
       expect(find.text('Tasks moved to Trash'), findsOneWidget);
-      await tester.tap(find.widgetWithText(SnackBarAction, 'Undo'));
+      await tester.tap(find.widgetWithText(TextButton, 'Undo'));
       await tester.pumpAndSettle();
       trashed = await h.scalar(
         'SELECT COUNT(*) FROM tasks WHERE deleted_at_utc IS NOT NULL',

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Forge takes part in NO Android backup or device transfer, on purpose.
+
+  Forge's database is encrypted at rest under a device key held in the Android
+  Keystore (R-SEC-002). A Keystore key is non-exportable and per-install: it is
+  destroyed on uninstall and can never be backed up or transferred. Android Auto
+  Backup, however, happily backs up and restores `files/` — so with backup left
+  at its default of ON, a reinstall restored the encrypted database WITHOUT the
+  key that opens it.
+
+  The result was ciphertext nobody can ever decrypt, which the app correctly
+  reported as:
+
+      Forge needs to recover
+      Forge could not unlock your encrypted data on this device.
+      Technical detail: recoveryRequired
+
+  It reappeared after every reinstall, and clearing app data did not help,
+  because the next reinstall restored the same useless ciphertext again.
+
+  Backing up the database is therefore not merely unhelpful, it is the direct
+  cause of an unrecoverable state. Excluding it means a reinstall gets a genuinely
+  clean slate and lands on onboarding.
+
+  The intended way to carry data to a new install or a new device is **cloud
+  sync** (sign in, and the account's data is pulled down) or an explicit
+  encrypted backup file (FBC1, R-BACKUP-001) — both of which the user controls.
+
+  Everything else here would be actively harmful to back up anyway:
+  `sync_auth_tokens.json` holds account credentials, and `device.key` is the
+  fallback vault key — neither belongs in Google's cloud.
+
+  `allowBackup="false"` in the manifest covers cloud backup on API 30 and below.
+  This file is required as well because on API 31+ device-to-device transfer is
+  governed separately and still runs unless it is excluded here.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </device-transfer>
+</data-extraction-rules>

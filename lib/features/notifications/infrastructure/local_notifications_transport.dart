@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:forge/features/notifications/application/notification_transport.dart';
 import 'package:forge/features/notifications/domain/reminder.dart';
@@ -18,6 +19,12 @@ import 'package:timezone/timezone.dart' as tz;
 /// permission, or any plugin exception degrades to an honest
 /// [SchedulerCapability]/[NotificationTransportException] instead of crashing or
 /// blocking the UI (R-NOTIFY-003).
+/// The Android platform channel that owns the settings intent. Shared with the
+/// document/folder bridge rather than adding a second channel for one method.
+const MethodChannel _documentsChannel = MethodChannel(
+  'app.forge.forge/documents',
+);
+
 final class LocalNotificationsTransport implements NotificationTransport {
   LocalNotificationsTransport({
     FlutterLocalNotificationsPlugin? plugin,
@@ -163,6 +170,37 @@ final class LocalNotificationsTransport implements NotificationTransport {
         actionsSupported: false,
         evidenceId: _noSchedulerEvidence,
       );
+    }
+  }
+
+  @override
+  /// Only Android exposes an app-specific notification settings screen; iOS and
+  /// macOS provide no API to deep-link one, so a surface there must instruct
+  /// rather than offer a button.
+  @override
+  Future<bool> canOpenSystemNotificationSettings() async => _isAndroid;
+
+  /// Opens this app's OS notification settings (Android only).
+  ///
+  /// Android stops presenting the permission dialog after the user denies twice,
+  /// so without this a permanently-denied user has no route back and the feature
+  /// is dead with no explanation. iOS and macOS expose no API to deep-link an
+  /// app's notification settings, so those report `false` and the surface falls
+  /// back to written instructions.
+  @override
+  Future<bool> openSystemNotificationSettings() async {
+    if (!_isAndroid) {
+      return false;
+    }
+    try {
+      return await _documentsChannel.invokeMethod<bool>(
+            'openNotificationSettings',
+          ) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
     }
   }
 
@@ -418,3 +456,82 @@ final class LocalNotificationsTransport implements NotificationTransport {
 }
 
 enum _InitState { pending, ready, failed }
+
+/// Posts an immediate desktop notification through the real plugin.
+///
+/// Separate from [LocalNotificationsTransport] because Linux needs only the
+/// *display* half: the platform package implements `show()` but no
+/// `zonedSchedule()`, so the holding is done by
+/// `DesktopTimerNotificationTransport` and this is what it calls when a timer
+/// fires. Kept in this file because the architecture gate confines the
+/// `flutter_local_notifications` import to it.
+final class LinuxNotificationPresenter {
+  LinuxNotificationPresenter({FlutterLocalNotificationsPlugin? plugin})
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+
+  final FlutterLocalNotificationsPlugin _plugin;
+  bool _initialized = false;
+
+  /// Initializes lazily and defensively: a missing notification daemon must
+  /// degrade to "no toast" rather than throw during a reconcile pass.
+  Future<bool> _ensureInitialized() async {
+    if (_initialized) {
+      return true;
+    }
+    try {
+      final bool? ok = await _plugin.initialize(
+        settings: const InitializationSettings(
+          linux: LinuxInitializationSettings(defaultActionName: 'Open Forge'),
+        ),
+      );
+      _initialized = ok ?? false;
+      return _initialized;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Shows one notification now. Never throws.
+  Future<void> present({
+    required int id,
+    required ReminderCategory category,
+  }) async {
+    if (!await _ensureInitialized()) {
+      return;
+    }
+    try {
+      await _plugin.show(
+        id: id,
+        title: _linuxTitleFor(category),
+        body: _linuxBodyFor(category),
+        // Sound is left to the session: the daemon plays its configured
+        // notification sound unless suppressed, and `suppressSound` is
+        // deliberately NOT set so a reminder is audible by default.
+        notificationDetails: const NotificationDetails(
+          linux: LinuxNotificationDetails(),
+        ),
+      );
+    } on Object {
+      // Daemon refused or vanished mid-session. The reminder remains recorded in
+      // the encrypted store; only the transient toast was lost.
+    }
+  }
+}
+
+/// Content-free titles, matching the privacy rule the scheduler follows: the OS
+/// receives a category, never task or note text.
+String _linuxTitleFor(ReminderCategory category) => switch (category) {
+  ReminderCategory.task => 'Task reminder',
+  ReminderCategory.habit => 'Habit reminder',
+  ReminderCategory.study => 'Study reminder',
+  ReminderCategory.deadline => 'Deadline reminder',
+  ReminderCategory.workout => 'Workout reminder',
+};
+
+String _linuxBodyFor(ReminderCategory category) => switch (category) {
+  ReminderCategory.task => 'A task is due in Forge.',
+  ReminderCategory.habit => 'A habit is due in Forge.',
+  ReminderCategory.study => 'A study session is due in Forge.',
+  ReminderCategory.deadline => 'A deadline is due in Forge.',
+  ReminderCategory.workout => 'A workout is due in Forge.',
+};

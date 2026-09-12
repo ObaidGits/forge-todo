@@ -159,6 +159,14 @@ class _TaskActionRowState extends State<TaskActionRow> {
                                 decoration: completed
                                     ? TextDecoration.lineThrough
                                     : null,
+                                // Even leading centres the glyphs in the line
+                                // box so the strike crosses the text's optical
+                                // centre. With the role's 14/20 line height and
+                                // default proportional leading, the rule sits
+                                // near the ascenders and clips lowercase tops.
+                                leadingDistribution: completed
+                                    ? TextLeadingDistribution.even
+                                    : null,
                                 color: completed
                                     ? colors.onSurfaceVariant
                                     : null,

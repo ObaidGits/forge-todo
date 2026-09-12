@@ -27,21 +27,27 @@ final class InsightLabels {
     required this.pausedSkippedNote,
     required this.missingDataCaveat,
     this.summaryTitle = 'Summary',
-    this.metricsTitle = 'Metrics',
-    this.dataTableTitle = 'Data table',
+    // Plain words wherever these surface. "Metrics" and "Data table" describe how
+    // the app is built, not what the user is looking at.
+    this.metricsTitle = 'Your numbers',
+    this.dataTableTitle = 'All numbers',
     this.rangeLabelPrefix = 'Range',
     this.filterLabelPrefix = 'Filter',
     this.allAreasFilter = 'all Life Areas',
+    this.singleAreaFilter = 'one Life Area',
+    this.headlineNoData =
+        'Nothing logged in this range yet, so there is nothing to summarise.',
     this.detailLabel = 'View details',
+    // These were formulas. A user does not need the arithmetic, and "÷",
+    // "eligible" and "metric-policy-v1" tell them nothing about their week — one
+    // of these strings was a developer's note about a design decision, rendered
+    // into the UI. Each now says what the number MEANS.
     this.taskCompletionFormula =
-        'Completed eligible tasks ÷ eligible tasks, summed over the range '
-        '(metric-policy-v1).',
+        'How many of the tasks you planned you actually finished.',
     this.habitConsistencyFormula =
-        'Completed eligible occurrences ÷ eligible (non-paused) occurrences '
-        'over the range (metric-policy-v1).',
+        'How often you kept your habits, ignoring any you paused.',
     this.noDataBehavior =
-        'Shows "no data" — never a misleading 0% — when nothing is eligible '
-        'in this range.',
+        'Shows nothing rather than 0% when there was nothing to do.',
   });
 
   final String weeklyTitle;
@@ -87,6 +93,9 @@ final class InsightLabels {
   /// The unscoped (all Life Areas) filter value.
   final String allAreasFilter;
 
+  /// The filter value used when the metrics are scoped to a single Life Area.
+  final String singleAreaFilter;
+
   /// The reachable "view details" action label on each metric.
   final String detailLabel;
 
@@ -102,14 +111,14 @@ final class InsightLabels {
   static const InsightLabels en = InsightLabels(
     weeklyTitle: 'Weekly insights',
     monthlyTitle: 'Monthly insights',
-    metricColumn: 'Metric',
-    valueColumn: 'Value',
-    trendColumn: 'Trend',
-    taskCompletion: 'Task completion',
-    habitConsistency: 'Habit consistency',
-    combinedTime: 'Focus + study time',
+    metricColumn: 'What',
+    valueColumn: 'Amount',
+    trendColumn: 'Change',
+    taskCompletion: 'Tasks finished',
+    habitConsistency: 'Habits kept',
+    combinedTime: 'Focus time',
     missed: 'Missed tasks',
-    carried: 'Carried forward',
+    carried: 'Moved to later',
     noData: 'No data',
     noComparison: 'No comparison',
     pausedSkippedNote:
@@ -120,9 +129,50 @@ final class InsightLabels {
         'metrics.',
   );
 
+  /// The one-sentence headline answering "how did I do?" before any gauge, table,
+  /// or formula (`UXR-FND-007`, R-INSIGHT-002).
+  ///
+  /// The screen previously opened on a period toggle and a metadata caption, then
+  /// presented the same two metrics three times over (a gauge, an inline fraction,
+  /// and a table row) with every formula and exclusion spelled out inline. Full
+  /// explanation given equal weight to the number means the number has no weight.
+  /// This states the headline fact plainly and lets the detail follow.
+  ///
+  /// Honest about absence: with no closed data it says so rather than reporting
+  /// zero, and it omits the trend clause when there is nothing to compare against.
+  String headline(PeriodInsightComparison comparison) {
+    final MetricRatio tasks = comparison.current.taskCompletion;
+    if (tasks.ratio == null) {
+      return headlineNoData;
+    }
+    final String base =
+        'You completed ${tasks.numerator} of ${tasks.denominator} '
+        '${tasks.denominator == 1 ? 'task' : 'tasks'}';
+    final InsightTrend trend = comparison.taskCompletionTrend;
+    final double? delta = trend.present ? trend.delta : null;
+    if (delta == null || delta.abs() < 0.005) {
+      return '$base.';
+    }
+    final int points = (delta.abs() * 100).round();
+    final String direction = delta > 0 ? 'up' : 'down';
+    return '$base, $direction $points '
+        '${points == 1 ? 'point' : 'points'} on the period before.';
+  }
+
+  /// The headline used when nothing has been logged in range.
+  final String headlineNoData;
+
   /// The already-formatted active-filter value for [lifeAreaId].
+  ///
+  /// A scoped filter reads as "one Life Area", never as `area <uuid>`. Printing
+  /// the id told the user nothing — a uuid is not something a person can map back
+  /// to one of their own Life Areas — while making a caption meant to explain the
+  /// numbers look like debug output. Naming the specific area needs an areas
+  /// lookup this label helper has no access to; until it does, the honest
+  /// statement is that the numbers are scoped rather than which identifier they
+  /// are scoped by.
   String filterValue(String? lifeAreaId) =>
-      lifeAreaId == null ? allAreasFilter : 'area $lifeAreaId';
+      lifeAreaId == null ? allAreasFilter : singleAreaFilter;
 
   String titleFor(InsightPeriodKind kind) => switch (kind) {
     InsightPeriodKind.weekly => weeklyTitle,
@@ -251,9 +301,13 @@ abstract final class InsightFormat {
     final InsightPeriod p = insight.period;
     final String first = p.dayKeys.first;
     final String last = p.dayKeys.last;
+    // Scope is stated, the identifier is not: `area <uuid>` was unreadable and
+    // unmappable for a user (see InsightLabels.filterValue). The metric policy
+    // version stays — R-INSIGHT-002 requires the caption to name the formula
+    // version so a number is never an unattributable score.
     final String filter = insight.lifeAreaId == null
         ? 'all areas'
-        : 'area ${insight.lifeAreaId}';
+        : 'one Life Area';
     return '$first – $last · ${p.timezoneId} · $filter · '
         '${insight.metricPolicyVersion}';
   }

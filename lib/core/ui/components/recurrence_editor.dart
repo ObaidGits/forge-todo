@@ -98,6 +98,9 @@ final class RecurrenceEditorLabels {
     this.endNeverLabel = 'Never',
     this.endOnDateLabel = 'On date',
     this.endAfterLabel = 'After',
+    this.endDateLabel = 'End date',
+    this.endDatePickLabel = 'Choose end date',
+    this.endCountLabel = 'Occurrences',
     this.decreaseTooltip = 'Decrease',
     this.increaseTooltip = 'Increase',
     this.nextOccurrencesLabel = 'Next occurrences',
@@ -145,6 +148,17 @@ final class RecurrenceEditorLabels {
   final String endOnDateLabel;
   final String endAfterLabel;
 
+  /// Label for the end-date value shown when [RecurrenceEndMode.onDate] is
+  /// selected.
+  final String endDateLabel;
+
+  /// Label of the affordance that opens the end-date picker.
+  final String endDatePickLabel;
+
+  /// Label for the occurrence-count stepper shown when
+  /// [RecurrenceEndMode.afterCount] is selected.
+  final String endCountLabel;
+
   /// Stepper affordance tooltips.
   final String decreaseTooltip;
   final String increaseTooltip;
@@ -176,6 +190,8 @@ final class RecurrenceEditorViewState {
     this.monthDay,
     this.endMode = RecurrenceEndMode.never,
     this.endLabel,
+    this.endDateIso,
+    this.endCount,
     this.timezoneLabel,
     this.previewOccurrences = const <String>[],
     this.impactMessage,
@@ -206,6 +222,18 @@ final class RecurrenceEditorViewState {
 
   /// Already-localized end description (e.g. "until 2025-12-31" or "10 times").
   final String? endLabel;
+
+  /// The chosen end date as `YYYY-MM-DD` when [endMode] is
+  /// [RecurrenceEndMode.onDate], or null when none has been chosen yet.
+  ///
+  /// The editor previously exposed the "On date" option with nowhere to put the
+  /// date, so callers had to discard the choice — the option looked available
+  /// and silently behaved as "never".
+  final String? endDateIso;
+
+  /// The chosen occurrence count when [endMode] is
+  /// [RecurrenceEndMode.afterCount]. Null falls back to the caller's default.
+  final int? endCount;
 
   /// Already-localized timezone label the rule is anchored to.
   final String? timezoneLabel;
@@ -246,6 +274,14 @@ abstract interface class RecurrenceEditorIntents {
 
   /// The user changed how the recurrence ends.
   void endModeChanged(RecurrenceEndMode mode);
+
+  /// The user chose the inclusive end date (`YYYY-MM-DD`) for
+  /// [RecurrenceEndMode.onDate].
+  void endDateChanged(String isoDate);
+
+  /// The user changed the occurrence count for
+  /// [RecurrenceEndMode.afterCount].
+  void endCountChanged(int count);
 
   /// The user made the edit-scope choice in the impact-choice state.
   void editScopeChosen(RecurrenceEditScope scope);
@@ -365,6 +401,29 @@ final class RecurrenceEditor extends StatelessWidget {
             onSelectionChanged: (Set<RecurrenceEndMode> value) =>
                 intents.endModeChanged(value.first),
           ),
+          // The selected end mode now carries its value. Each mode reveals only
+          // its own control, so the form never shows a bound the rule will not
+          // actually apply.
+          if (state.endMode == RecurrenceEndMode.onDate) ...<Widget>[
+            const SizedBox(height: ForgeSpacing.sm),
+            _label(theme, labels.endDateLabel),
+            _EndDateField(
+              isoDate: state.endDateIso,
+              pickLabel: labels.endDatePickLabel,
+              onChanged: intents.endDateChanged,
+            ),
+          ],
+          if (state.endMode == RecurrenceEndMode.afterCount) ...<Widget>[
+            const SizedBox(height: ForgeSpacing.sm),
+            _label(theme, labels.endCountLabel),
+            _IntervalStepper(
+              interval: state.endCount ?? 1,
+              min: 1,
+              onChanged: intents.endCountChanged,
+              decreaseTooltip: labels.decreaseTooltip,
+              increaseTooltip: labels.increaseTooltip,
+            ),
+          ],
           if (state.endLabel != null && state.endLabel!.isNotEmpty) ...<Widget>[
             const SizedBox(height: ForgeSpacing.xxs),
             Text(state.endLabel!, style: theme.textTheme.bodySmall),
@@ -650,5 +709,85 @@ class _EditorMessage extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The inclusive end-date value for [RecurrenceEndMode.onDate].
+///
+/// Presents the chosen date as text with a single affordance that opens the
+/// platform date picker. It deliberately does **not** ask the user to type an ISO
+/// string: a free-text date field puts the burden of a machine format on the
+/// person, and a typo either blocks the save or is silently dropped.
+final class _EndDateField extends StatelessWidget {
+  const _EndDateField({
+    required this.isoDate,
+    required this.pickLabel,
+    required this.onChanged,
+  });
+
+  /// The currently chosen date as `YYYY-MM-DD`, or null when unset.
+  final String? isoDate;
+
+  /// Already-localized label for the picker affordance.
+  final String pickLabel;
+
+  final void Function(String isoDate) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final String? current = isoDate;
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            current ?? pickLabel,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: current == null
+                  ? theme.colorScheme.onSurfaceVariant
+                  : theme.colorScheme.onSurface,
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: pickLabel,
+          icon: const Icon(Icons.event_outlined),
+          constraints: const BoxConstraints(
+            minWidth: ForgeSizes.minimumInteractiveDimension,
+            minHeight: ForgeSizes.minimumInteractiveDimension,
+          ),
+          onPressed: () => _pick(context, current),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _pick(BuildContext context, String? current) async {
+    final DateTime now = DateTime.now();
+    final DateTime initial = _parse(current) ?? now;
+    final DateTime? chosen = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      // A recurrence can only end at or after the day it is being set up, and a
+      // decade of headroom covers any realistic series.
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 10),
+      helpText: pickLabel,
+    );
+    if (chosen == null) {
+      return;
+    }
+    final String iso =
+        '${chosen.year.toString().padLeft(4, '0')}-'
+        '${chosen.month.toString().padLeft(2, '0')}-'
+        '${chosen.day.toString().padLeft(2, '0')}';
+    onChanged(iso);
+  }
+
+  static DateTime? _parse(String? iso) {
+    if (iso == null || iso.isEmpty) {
+      return null;
+    }
+    return DateTime.tryParse(iso);
   }
 }

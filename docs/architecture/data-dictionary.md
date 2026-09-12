@@ -31,8 +31,8 @@ Ownership classes (data-model.md §1):
 | `outbox_mutations` | Area-free | `profile_id` | Transactional outbox; `idx_outbox_ready` drives the send loop. |
 | `sync_profile_links` | Area-free | `local_profile_id` | Local↔remote identity link (R-SYNC-001); ownership keyed on the existing local profile. |
 | `replication_manifest` | Area-free | *(database-global)* | Protocol registry; not profile-scoped. |
-| `sync_cursors` | Area-free | `profile_id` | Per-backend pull/push cursor and bootstrap state. |
-| `sync_conflicts` | Area-free | `profile_id` | Durable, pullable conflict artifacts. |
+| `sync_cursors` | Area-free | `profile_id` | Per-backend pull/push cursor and bootstrap state; `bootstrap_state` also carries the durable pull-recovery record a non-success pull writes and reaching head clears, which is what convergence status reads (R-SYNC-003, R-SYNC-005). |
+| `sync_conflicts` | Area-free | `profile_id` | Durable, pullable conflict artifacts; written both when a local push preserves a losing value and when a pulled page delivers the server's open artifacts, in the same remote-apply transaction as the page (R-SYNC-004). |
 | `applied_operations` | Area-free | `profile_id` | Inbound idempotent dedupe. |
 | `aggregate_cache` | Area-free | `profile_id` | Reproducible derived-aggregate cache. |
 | `schema_metadata` | Area-free | *(database-global)* | Singleton-per-generation migration/cipher/build bookkeeping. |

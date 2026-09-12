@@ -221,6 +221,15 @@ enum ForgeIconToken {
     ),
     outlined: Icons.tune,
     filled: Icons.tune,
+  ),
+  widgets(
+    symbol: 'widgets',
+    symbolsIcon: IconData(
+      0xe1bd,
+      fontFamily: MaterialSymbolsManifest.familyName,
+    ),
+    outlined: Icons.widgets_outlined,
+    filled: Icons.widgets,
   );
 
   const ForgeIconToken({

@@ -111,6 +111,23 @@ final class TrashRepository extends CrossCuttingRepository {
     );
   }
 
+  /// The current sync snapshot epoch for [profileId].
+  ///
+  /// Returns 0 when the device has no sync_cursors row (unlinked or epoch 0).
+  /// Used by [DeletionService] command bodies to stamp the live epoch on
+  /// outbox groups, matching the pattern used by feature command services.
+  Future<int> currentEpoch(String profileId) async {
+    scope.ensureActive();
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT COALESCE(MAX(epoch), 0) AS e FROM sync_cursors '
+          'WHERE profile_id = ?',
+          variables: <Variable<Object>>[Variable<String>(profileId)],
+        )
+        .get();
+    return rows.single.data['e'] as int;
+  }
+
   /// Returns the ids of rows whose trash retention elapsed at or before
   /// [purgeBeforeUtc]. Reporting only — never deletes (R-GEN-003).
   Future<List<String>> eligibleForPurge(

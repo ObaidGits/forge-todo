@@ -90,6 +90,20 @@ final class ElapsedKnown extends ElapsedResolution {
 /// A best-effort [lowerBound] (never negative) and the raw [wallEstimate] are
 /// carried so the UI can pre-fill a correction prompt, but neither is recorded
 /// as truth until the user confirms.
+/// The longest single running segment treated as real focused work when the
+/// monotonic clock is unusable (R-FOCUS-002).
+///
+/// After a reboot the monotonic anchor belongs to a previous boot, so the only
+/// available measure is the wall-clock delta — which is also exactly what a clock
+/// change or a long-dead process inflates. Twelve hours is the boundary: a
+/// session genuinely left running overnight still resolves, while a multi-day
+/// delta is reported as ambiguous and explained to the user instead of being
+/// recorded as focused time.
+///
+/// A business rule, not a motion token, so it lives in the domain and the
+/// presentation references it by name.
+const Duration kMaxPlausibleFocusSegment = Duration(hours: 12);
+
 final class ElapsedAmbiguous extends ElapsedResolution {
   const ElapsedAmbiguous({
     required this.reason,

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Quick Note capture bar (R-WIDGET-001).
+
+  Three affordances because Android widgets have no text field, and each one is
+  the fastest possible route to a saved note:
+
+    speak  - no window the user has to look at; dictate and it is filed
+    write  - a floating box over the launcher, not the app
+    paste  - clipboard straight in; no window, no confirmation step
+
+  Every button is 48dp so it is reliably hittable on a home screen.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="start|center_vertical">
+
+    <ImageButton
+        android:id="@+id/widget_capture_voice"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:padding="12dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:src="@android:drawable/ic_btn_speak_now"
+        android:contentDescription="@string/widget_capture_voice" />
+
+    <ImageButton
+        android:id="@+id/widget_capture_write"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:padding="12dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:src="@android:drawable/ic_menu_edit"
+        android:contentDescription="@string/widget_capture_write" />
+
+    <ImageButton
+        android:id="@+id/widget_capture_paste"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:padding="12dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:src="@android:drawable/ic_menu_agenda"
+        android:contentDescription="@string/widget_capture_paste" />
+</LinearLayout>

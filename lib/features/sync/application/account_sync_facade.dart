@@ -10,6 +10,7 @@
 library;
 
 import 'package:flutter/foundation.dart';
+import 'package:forge/features/sync/application/sync_inventory.dart';
 import 'package:forge/features/sync/domain/sync_state.dart';
 
 /// The account/sync actions the UI drives and the status it observes. Sync is
@@ -18,21 +19,6 @@ import 'package:forge/features/sync/domain/sync_state.dart';
 abstract interface class AccountSyncFacade {
   /// The observable sync status the UI renders (R-SYNC-005).
   ValueListenable<SyncStatus> get status;
-
-  /// The configured backend id (shown in the trust disclosure / diagnostics).
-  String get backendId;
-
-  /// The link-preview details compared before adoption/merge, or null when no
-  /// preview is pending (`UXR-SCR-008`). It carries the local/remote record
-  /// counts the UI shows so a user can choose between creating a remote profile
-  /// and merging into an existing one; resolving it never rekeys local IDs.
-  SyncLinkPreview? get linkPreview;
-
-  /// Resolves the pending link preview by [choice] — create a remote profile,
-  /// merge into the existing one, or cancel (`UXR-SCR-008`). It reuses the
-  /// existing link path and NEVER rekeys local profile/entity IDs; Cancel
-  /// signs out without deleting any local data.
-  Future<Result<void>> resolveLinkPreview(SyncLinkChoice choice);
 
   /// Starts Google OAuth in the system browser. Completion arrives through
   /// the registered app callback and is reflected by [status].
@@ -53,46 +39,48 @@ abstract interface class AccountSyncFacade {
   /// Runs a manual push+pull cycle (R-SYNC-005 "Sync now").
   Future<Result<void>> syncNow();
 
+  /// Per-category record counts and how much of each is still queued
+  /// (R-SYNC-005).
+  ///
+  /// Read on demand rather than pushed through [status] because it is a
+  /// several-table count: recomputing it on every status tick would run 40
+  /// aggregate queries for a field the surface only shows while the screen is
+  /// open. Returns the empty inventory when no counter is wired.
+  Future<SyncInventory> readInventory();
+
   /// Signs out; local data is never deleted.
   Future<void> signOut();
+
+  /// The account this device is durably linked to, or null when it has never
+  /// linked (R-SYNC-001).
+  ///
+  /// Survives sign-out on purpose. It is what lets the app tell "signed out of
+  /// account A" apart from "never linked", and therefore what lets a **different**
+  /// account signing in be recognised as an account change rather than silently
+  /// adopting this device's data.
+  Future<LinkedAccount?> linkedAccount();
+
+  /// Forgets the durable link to the current account, so a different account may
+  /// link this device (R-SYNC-001 `account_changed`).
+  ///
+  /// Signs out first, then clears the link and every piece of per-account sync
+  /// bookkeeping (pull cursor, applied-operation dedupe markers). **Local data is
+  /// never deleted** — but note that data already uploaded to the previous account
+  /// is not re-uploaded to the next one, so this is a deliberate, confirmed action
+  /// rather than something the app should do on its own.
+  Future<Result<void>> unlinkAccount();
 }
 
-/// The user's decision when reviewing a link preview (`UXR-SCR-008`). Each
-/// choice maps onto the existing link path; none rekeys a local ID.
-enum SyncLinkChoice {
-  /// Create a new remote profile for this account and link this device.
-  createRemote,
-
-  /// Merge this device into the account's existing remote profile.
-  merge,
-
-  /// Abandon linking; sign out without deleting any local data.
-  cancel,
-}
-
-/// An immutable, presentation-safe snapshot of what a link preview compares
-/// before adoption/merge (`UXR-SCR-008`, R-SYNC-001). It exposes the local and
-/// remote record counts the UI shows and whether a remote profile already
-/// exists (which determines whether the natural choice is "create remote" or
-/// "merge"). It intentionally carries no opaque profile/entity IDs, and
-/// resolving a preview never rekeys them.
+/// A presentation-safe description of the durably linked account.
+///
+/// Carries no tokens and no remote profile id — only what a surface needs to say
+/// *which* account this device is bound to.
 @immutable
-final class SyncLinkPreview {
-  const SyncLinkPreview({
-    required this.localRecordCount,
-    required this.remoteRecordCount,
-    required this.remoteProfileExists,
-  });
+final class LinkedAccount {
+  const LinkedAccount({required this.accountFingerprint});
 
-  /// The number of local records staged on this device.
-  final int localRecordCount;
-
-  /// The number of records already present in the account's remote profile.
-  final int remoteRecordCount;
-
-  /// Whether the account already owns a remote profile. When false the only
-  /// safe choice is to create one; when true the device may merge.
-  final bool remoteProfileExists;
+  /// The opaque account subject the server derived from authentication.
+  final String accountFingerprint;
 }
 
 /// A tiny result type the UI branches on without leaking transport detail. It

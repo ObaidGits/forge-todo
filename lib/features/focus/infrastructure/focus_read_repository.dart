@@ -49,6 +49,7 @@ final class FocusReadRepository
       statusWire: session.status.wire,
       modeWire: session.mode.wire,
       accumulatedDurationSec: session.accumulatedDurationSec,
+      wallAnchorUtc: session.wallAnchorUtc,
       plannedDurationSec: session.plannedDurationSec,
       linkLabel: session.link?.type.wire,
       startedAtUtc: session.startedAtUtc,
@@ -85,6 +86,11 @@ final class FocusReadRepository
       statusWire: session.status.wire,
       modeWire: session.mode.wire,
       accumulatedDurationSec: session.accumulatedDurationSec,
+      // The running segment's durable anchor. Reported so every surface can
+      // derive true elapsed time without depending on when it read the row
+      // (R-FOCUS-002).
+      wallAnchorUtc: session.wallAnchorUtc,
+      startedAtUtc: session.startedAtUtc,
       plannedDurationSec: session.plannedDurationSec,
       linkLabel: _linkLabel(session.link),
     );

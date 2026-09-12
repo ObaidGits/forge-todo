@@ -1,5 +1,3 @@
-import 'package:forge/features/notes/domain/attachments/attachment_rejection.dart';
-
 /// A content type detected from a file's leading magic bytes.
 final class DetectedContentType {
   const DetectedContentType({required this.mime, required this.safeForPreview});
@@ -38,14 +36,28 @@ final class AttachmentTypePolicy {
     'application/pdf',
   };
 
-  /// All accepted managed-attachment content types.
-  static const Set<String> acceptedMimes = <String>{
+  /// The types whose signature the pipeline can positively identify.
+  ///
+  /// Not an allowlist any more. Attachments used to be REFUSED unless they were
+  /// one of these five, so a text file, a spreadsheet, a video or a zip could not
+  /// be attached at all — the user saw only "Forge couldn't import that
+  /// attachment". A note-taking app that accepts five formats is not an
+  /// attachment feature.
+  static const Set<String> recognisedMimes = <String>{
     'image/png',
     'image/jpeg',
     'image/gif',
     'image/webp',
     'application/pdf',
   };
+
+  /// The content type recorded for a file whose bytes match no known signature.
+  ///
+  /// Deliberately generic rather than a guess from the filename: an extension is
+  /// attacker-controlled and would be a lie stored in the database. The file is
+  /// still encrypted, still hashed, and still openable through the OS handler —
+  /// it simply cannot be previewed inline, which [safeForPreview] says.
+  static const String unknownMime = 'application/octet-stream';
 
   /// Detects the content type from [header] (the file's leading bytes), or null
   /// when the bytes match no accepted signature.
@@ -76,28 +88,41 @@ final class AttachmentTypePolicy {
     if (_isWebp(header)) {
       return _accepted('image/webp');
     }
-    return null;
+    // Unrecognised is NOT rejected. Anything may be attached; only what may be
+    // rendered inline is restricted, because rendering untrusted bytes is the
+    // actual risk — storing them is not.
+    return _accepted(unknownMime);
   }
 
-  /// Validates [header] against the accepted set and, if [declaredMime] is
-  /// non-empty, confirms it agrees with the detected type. Returns the detected
-  /// type or throws [AttachmentRejected].
+  /// Resolves the content type for [header].
+  ///
+  /// [declaredMime] is the type the file picker advertised. It is **advisory
+  /// only**: it used to veto the import when it disagreed with the detected
+  /// bytes, and Android routinely reports `application/octet-stream` for files it
+  /// has not indexed — so a perfectly valid PNG was refused because the OS was
+  /// vague about it. Detection from magic bytes decides; a disagreement is simply
+  /// the picker being unhelpful.
+  ///
+  /// The declared value is still used in one direction: when the bytes are
+  /// unrecognised but the picker named a type, that name is recorded so a
+  /// spreadsheet does not display as "unknown file". It never widens what may be
+  /// previewed inline.
   DetectedContentType validate({
     required List<int> header,
     required String declaredMime,
   }) {
-    final DetectedContentType? detected = detect(header);
-    if (detected == null) {
-      throw const AttachmentRejected(AttachmentRejectionReason.unsupportedType);
+    final DetectedContentType detected =
+        detect(header) ?? _accepted(unknownMime);
+    if (detected.mime != unknownMime) {
+      return detected;
     }
     final String declared = declaredMime.trim().toLowerCase();
-    if (declared.isNotEmpty && declared != detected.mime) {
-      throw AttachmentRejected(
-        AttachmentRejectionReason.declaredTypeMismatch,
-        'declared=$declared detected=${detected.mime}',
-      );
+    if (declared.isEmpty || declared == unknownMime) {
+      return detected;
     }
-    return detected;
+    // Recorded for display, never trusted for rendering: safeForPreview stays
+    // false because nothing about the bytes was actually identified.
+    return DetectedContentType(mime: declared, safeForPreview: false);
   }
 
   DetectedContentType _accepted(String mime) => DetectedContentType(

@@ -13,11 +13,22 @@ library;
 /// Where a recovery point came from, so the UI can label it honestly.
 enum RecoverySource {
   /// A backup the user exported deliberately.
-  userBackup('user_backup'),
+  userBackup('user_backup');
 
-  /// An automatic safety backup taken before a destructive operation such as
-  /// replace-restore or an incompatible migration (`R-BACKUP-004`).
-  safetyBackup('safety_backup');
+  // A `safetyBackup` source was declared here and could never be produced.
+  //
+  // The Recovery Center discovers recovery points by scanning for encrypted
+  // archive *files* (`.fbc1`/`.forgebackup`). Nothing in the app writes such an
+  // archive automatically: the only automatic safety copies are the schema
+  // migrator's `safety-v<n>-…` **directories**, which the scan cannot match, and
+  // the staged restore retains the prior generation directory without archiving
+  // it. So the value was unreachable in production while the UI carried a label,
+  // an icon branch, and a scanned directory for it.
+  //
+  // It is removed rather than faked. Restoring a retained generation directory is
+  // a pointer switch, not an archive decode — a different flow through the atomic
+  // activation path — so it belongs in a change that can be verified on its own
+  // rather than being implied by an enum value.
 
   const RecoverySource(this.id);
 
@@ -79,6 +90,20 @@ abstract interface class RecoveryCenter {
   /// the atomic switch; any failure leaves (or rolls back to) it active.
   Future<RecoveryRestoreOutcome> restore({
     required RecoveryPoint point,
+    required List<int> passphrase,
+  });
+
+  /// Restores directly from [archive] bytes the user supplied from outside the
+  /// app's own storage.
+  ///
+  /// This is the counterpart to exporting a copy to user-chosen storage: after a
+  /// reinstall the app's directories are empty, so the only archive that can exist
+  /// is one the user kept elsewhere. It runs the same staged restore — bounded
+  /// authenticated validation, verification in an unexposed generation, one atomic
+  /// pointer switch, rollback on failure — so nothing about the safety of the
+  /// operation changes with where the bytes came from.
+  Future<RecoveryRestoreOutcome> restoreArchive({
+    required List<int> archive,
     required List<int> passphrase,
   });
 }

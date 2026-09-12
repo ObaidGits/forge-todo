@@ -21,6 +21,7 @@ final class HabitOccurrenceRecord {
     required this.normalizedTotal,
     required this.isPaused,
     this.closedAtUtc,
+    this.sourceCommitSeq,
   });
 
   final String id;
@@ -32,21 +33,60 @@ final class HabitOccurrenceRecord {
   final int normalizedTotal;
   final bool isPaused;
   final int? closedAtUtc;
+
+  /// The commit that last advanced this projection. Carried so a replication
+  /// producer can describe the row it just wrote rather than guessing the value,
+  /// which is what keeps two converged devices agreeing on the column.
+  final int? sourceCommitSeq;
 }
 
 /// A current (non-superseded) check-in row projection.
+///
+/// Carries the whole replicated row, not just the projection inputs, because a
+/// correction has to enqueue the superseded record's flipped `is_current` as a
+/// replication op. The applier rejects a payload without `habit_id`,
+/// `occurrence_id` and `logical_id`, so a producer holding only the projection
+/// fields could not describe that row and the other device would keep counting a
+/// retracted observation.
 final class HabitCheckinRecord {
   const HabitCheckinRecord({
     required this.id,
     required this.logicalId,
     required this.kind,
     required this.normalizedValue,
+    required this.habitId,
+    required this.occurrenceId,
+    required this.rawValue,
+    required this.rawUnit,
+    required this.rawNormalizedValue,
+    required this.note,
+    required this.recordedAtUtc,
+    required this.version,
+    required this.supersedesId,
+    required this.isCurrent,
   });
 
   final String id;
   final String logicalId;
   final HabitCheckinKind kind;
+
+  /// The normalized amount with null read as zero, which is what the projection
+  /// policy consumes.
   final int normalizedValue;
+
+  final String habitId;
+  final String occurrenceId;
+  final double? rawValue;
+  final String? rawUnit;
+
+  /// The stored normalized amount, preserving null so replication does not
+  /// invent a zero for a boolean observation.
+  final int? rawNormalizedValue;
+  final String? note;
+  final int recordedAtUtc;
+  final int version;
+  final String? supersedesId;
+  final bool isCurrent;
 }
 
 /// Transaction-scoped write access to the habit tables (R-HABIT-001..007).
@@ -398,16 +438,7 @@ final class HabitWriteRepository {
                 (HabitCheckins c) => OrderingTerm.asc(c.recordedAtUtc),
               ]))
             .get();
-    return rows
-        .map(
-          (HabitCheckinRow r) => HabitCheckinRecord(
-            id: r.id,
-            logicalId: r.logicalId,
-            kind: HabitCheckinKind.fromWire(r.eventKind),
-            normalizedValue: r.normalizedValue ?? 0,
-          ),
-        )
-        .toList(growable: false);
+    return rows.map(_toCheckinRecord).toList(growable: false);
   }
 
   /// The current check-in for a logical observation id, or null.
@@ -424,14 +455,7 @@ final class HabitWriteRepository {
                   c.isCurrent.equals(true),
             ))
             .getSingleOrNull();
-    return row == null
-        ? null
-        : HabitCheckinRecord(
-            id: row.id,
-            logicalId: row.logicalId,
-            kind: HabitCheckinKind.fromWire(row.eventKind),
-            normalizedValue: row.normalizedValue ?? 0,
-          );
+    return row == null ? null : _toCheckinRecord(row);
   }
 
   /// The occurrence a logical observation's current check-in belongs to, or
@@ -504,6 +528,24 @@ final class HabitWriteRepository {
     return row != null;
   }
 
+  HabitCheckinRecord _toCheckinRecord(HabitCheckinRow row) =>
+      HabitCheckinRecord(
+        id: row.id,
+        logicalId: row.logicalId,
+        kind: HabitCheckinKind.fromWire(row.eventKind),
+        normalizedValue: row.normalizedValue ?? 0,
+        habitId: row.habitId,
+        occurrenceId: row.occurrenceId,
+        rawValue: row.rawValue,
+        rawUnit: row.rawUnit,
+        rawNormalizedValue: row.normalizedValue,
+        note: row.note,
+        recordedAtUtc: row.recordedAtUtc,
+        version: row.version,
+        supersedesId: row.supersedesId,
+        isCurrent: row.isCurrent,
+      );
+
   HabitOccurrenceRecord _toOccurrenceRecord(HabitOccurrenceRow row) =>
       HabitOccurrenceRecord(
         id: row.id,
@@ -515,5 +557,487 @@ final class HabitWriteRepository {
         normalizedTotal: row.normalizedTotal,
         isPaused: row.isPaused,
         closedAtUtc: row.closedAtUtc,
+        sourceCommitSeq: row.sourceCommitSeq,
       );
+
+  Future<int> currentEpoch(String profileId) async {
+    scope.ensureActive();
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT COALESCE(MAX(epoch), 0) AS e FROM sync_cursors '
+          'WHERE profile_id = ?',
+          variables: <Variable<Object>>[Variable<String>(profileId)],
+        )
+        .get();
+    return rows.single.data['e'] as int;
+  }
+
+  // ---- replication writers -----------------------------------------------
+
+  /// Upserts a replicated habit row (last-writer-wins).
+  ///
+  /// `current_schedule_version_id` is owned by the schedule applier; this
+  /// method does not touch it on conflict update so a schedule change arriving
+  /// on a different page does not stomp the habit's pointer.
+  Future<void> upsertReplicatedHabit({
+    required String profileId,
+    required String id,
+    required String lifeAreaId,
+    required String title,
+    required String status,
+    required int? pausedAtUtc,
+    required String rank,
+    required int revision,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    // On insert: current_schedule_version_id is set to '' as a placeholder;
+    // the schedule applier will set it via insertReplicatedSchedule.
+    // On conflict update: leave current_schedule_version_id unchanged.
+    await db.customStatement(
+      'INSERT INTO habits '
+      '(id, profile_id, life_area_id, title, current_schedule_version_id, '
+      'status, paused_at_utc, rank, revision, created_at_utc, updated_at_utc)'
+      " VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?) "
+      'ON CONFLICT(id) DO UPDATE SET '
+      'life_area_id = excluded.life_area_id, '
+      'title = excluded.title, '
+      'status = excluded.status, '
+      'paused_at_utc = excluded.paused_at_utc, '
+      'rank = excluded.rank, '
+      'revision = excluded.revision, '
+      'updated_at_utc = excluded.updated_at_utc, '
+      'deleted_at_utc = NULL',
+      <Object?>[
+        id,
+        profileId,
+        lifeAreaId,
+        title,
+        status,
+        pausedAtUtc,
+        rank,
+        revision,
+        nowUtc,
+        nowUtc,
+      ],
+    );
+  }
+
+  /// Soft-deletes a replicated habit. Idempotent.
+  Future<void> tombstoneHabit({
+    required String profileId,
+    required String id,
+    required int deletedAtUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'UPDATE habits SET deleted_at_utc = ?, updated_at_utc = ? '
+      'WHERE profile_id = ? AND id = ?',
+      <Object?>[deletedAtUtc, deletedAtUtc, profileId, id],
+    );
+  }
+
+  /// Writes a replicated habit_schedule row. Also sets the owning habit's
+  /// `current_schedule_version_id` when this is an open (non-closed) version and
+  /// the habit row exists.
+  ///
+  /// A schedule version is immutable except for one transition: editing "this and
+  /// future" closes it. The conflict clause therefore accepts exactly that — an
+  /// open row learning its close key — and nothing else, so the pattern that
+  /// generated past occurrences can never be rewritten. Pure `INSERT OR IGNORE`
+  /// would drop the close, and the receiving device would keep resolving the
+  /// superseded version as the live one and go on generating the old cadence.
+  Future<void> insertReplicatedSchedule({
+    required String profileId,
+    required String id,
+    required String habitId,
+    required int version,
+    required String effectiveOccurrenceKey,
+    required String? closedAtOccurrenceKey,
+    required String frequency,
+    required String scheduleKind,
+    required int interval,
+    required String? weekdays,
+    required String? monthDays,
+    required int weekStart,
+    required String timezoneId,
+    required String startDate,
+    required String targetKind,
+    required int? targetValue,
+    required String? unit,
+    required String? displayUnit,
+    required int ruleVersion,
+    required String? predecessorId,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'INSERT OR IGNORE INTO habit_schedules '
+      '(id, profile_id, habit_id, version, predecessor_id, '
+      'effective_occurrence_key, closed_at_occurrence_key, frequency, '
+      'schedule_kind, interval, weekdays, month_days, week_start, '
+      'timezone_id, start_date, target_kind, target_value, unit, '
+      'display_unit, rule_version, created_at_utc, updated_at_utc) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '
+      '?, ?, ?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      'closed_at_occurrence_key = excluded.closed_at_occurrence_key, '
+      'updated_at_utc = excluded.updated_at_utc '
+      'WHERE habit_schedules.closed_at_occurrence_key IS NULL '
+      'AND excluded.closed_at_occurrence_key IS NOT NULL',
+      <Object?>[
+        id,
+        profileId,
+        habitId,
+        version,
+        predecessorId,
+        effectiveOccurrenceKey,
+        closedAtOccurrenceKey,
+        frequency,
+        scheduleKind,
+        interval,
+        weekdays,
+        monthDays,
+        weekStart,
+        timezoneId,
+        startDate,
+        targetKind,
+        targetValue,
+        unit,
+        displayUnit,
+        ruleVersion,
+        nowUtc,
+        nowUtc,
+      ],
+    );
+    // Re-derive the habit's pointer from the chain rather than from this one
+    // row: it must name the open TAIL version, which is what
+    // `findOpenScheduleVersion` resolves and what occurrence generation reads.
+    //
+    // Naming the row just written was wrong for the replay a schedule edit
+    // produces — predecessor-close then successor-insert. The close leaves the
+    // pointer on the now-closed predecessor, and the successor's insert could not
+    // move it because the previous condition only matched an empty pointer or one
+    // already equal to the tail. The habit stayed pinned to the superseded
+    // version, so the receiving device kept generating the old cadence.
+    //
+    // The `EXISTS` guard keeps the pointer untouched while every known version is
+    // closed: overwriting it with NULL would violate the NOT NULL column, and
+    // pointing at a closed version is not something this writer may invent.
+    await db.customStatement(
+      'UPDATE habits SET current_schedule_version_id = '
+      '  (SELECT id FROM habit_schedules '
+      '   WHERE profile_id = ? AND habit_id = ? '
+      '   AND closed_at_occurrence_key IS NULL '
+      '   ORDER BY version DESC, id DESC LIMIT 1), '
+      'updated_at_utc = ? '
+      'WHERE profile_id = ? AND id = ? AND EXISTS '
+      '  (SELECT 1 FROM habit_schedules '
+      '   WHERE profile_id = ? AND habit_id = ? '
+      '   AND closed_at_occurrence_key IS NULL)',
+      <Object?>[
+        profileId,
+        habitId,
+        nowUtc,
+        profileId,
+        habitId,
+        profileId,
+        habitId,
+      ],
+    );
+  }
+
+  /// True when the owning habit row exists locally. Every other habit table
+  /// carries a composite FK onto `(profile_id, habit_id)`.
+  /// True when the owning life area exists locally. Composite FK onto
+  /// `life_areas (profile_id, id)`, not covered by `OR IGNORE`.
+  Future<bool> lifeAreaExists(String profileId, String lifeAreaId) =>
+      _exists('life_areas', profileId, lifeAreaId);
+
+  Future<bool> habitExists(String profileId, String habitId) =>
+      _exists('habits', profileId, habitId);
+
+  /// True when the referenced schedule version exists locally.
+  /// `habit_occurrences.schedule_version_id` carries a composite FK onto it.
+  Future<bool> scheduleVersionExists(String profileId, String versionId) =>
+      _exists('habit_schedules', profileId, versionId);
+
+  /// True when a replicated check-in may reference [occurrenceId].
+  Future<bool> occurrenceExists(String profileId, String occurrenceId) =>
+      _exists('habit_occurrences', profileId, occurrenceId);
+
+  /// True when the superseded check-in a correction links to exists locally.
+  /// `habit_checkins.supersedes_id` is a composite FK onto the same table.
+  Future<bool> checkinExists(String profileId, String checkinId) =>
+      _exists('habit_checkins', profileId, checkinId);
+
+  /// Row-presence probe for the habit FK parents.
+  ///
+  /// SQLite's `OR IGNORE` conflict algorithm does **not** apply to FOREIGN KEY
+  /// constraints, so a child row written before its parent raises and rolls back
+  /// the whole pull page instead of skipping one row. The appliers check first.
+  /// [table] is only ever one of this class's own private literals, never
+  /// caller-supplied, so no identifier interpolation reaches user input.
+  Future<bool> _exists(String table, String profileId, String id) async {
+    scope.ensureActive();
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT 1 FROM $table WHERE profile_id = ? AND id = ? LIMIT 1',
+          variables: <Variable<Object>>[
+            Variable<String>(profileId),
+            Variable<String>(id),
+          ],
+        )
+        .get();
+    return rows.isNotEmpty;
+  }
+
+  /// Writes a replicated habit_occurrence row, converging on the occurrence's
+  /// NATURAL key `(profile_id, habit_id, occurrence_key)`.
+  ///
+  /// The row is a mutable projection, not a fact: `updateOccurrenceProjection`
+  /// rewrites `status`, `normalized_total` and `closed_at_utc` in place every
+  /// time a check-in lands. `INSERT OR IGNORE` would therefore keep the very
+  /// first snapshot forever — a habit ticked on the phone would stay `open` on
+  /// the laptop even though the check-in row itself arrived. Hence a real
+  /// `DO UPDATE` (last-writer-wins on the projection columns).
+  ///
+  /// The id-keyed upsert alone is not enough either. `habit_occurrences` carries
+  /// a second unique index on `(profile_id, habit_id, occurrence_key)`, and two
+  /// devices that materialize the same day while offline mint different uuids for
+  /// it, so an id-keyed insert violates `ux_habit_occurrences_key`. The surviving
+  /// id is `min(localId, remoteId)`: comparing lexicographically is what makes
+  /// this converge, because every device applies the same rule to the same pair
+  /// no matter which order the two ids reach it. Dependent `habit_checkins` rows
+  /// are carried across to the surviving id so their composite FK never dangles.
+  Future<void> upsertReplicatedOccurrence({
+    required String profileId,
+    required String id,
+    required String habitId,
+    required String scheduleVersionId,
+    required String occurrenceKey,
+    required String anchorDate,
+    required String status,
+    required int normalizedTotal,
+    required bool isPaused,
+    required int? closedAtUtc,
+    required int? sourceCommitSeq,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    final String? existingId = await _occurrenceIdForKey(
+      profileId,
+      habitId,
+      occurrenceKey,
+    );
+    if (existingId != null && existingId != id) {
+      final String winner = existingId.compareTo(id) <= 0 ? existingId : id;
+      if (winner != existingId) {
+        // The remote id wins, so the local row has to hand its check-in history
+        // over. Foreign keys are immediate, so the surviving parent must exist
+        // BEFORE the children are re-pointed and the loser may only go once it has
+        // no children: renaming the row in place (either statement first) raises
+        // instead. The loser's natural key is parked on its own id first, because
+        // `ux_habit_occurrences_key` would otherwise reject the second row for the
+        // same day.
+        await db.customStatement(
+          'UPDATE habit_occurrences SET occurrence_key = ? '
+          'WHERE profile_id = ? AND id = ?',
+          <Object?>[existingId, profileId, existingId],
+        );
+        await db.customStatement(
+          'INSERT INTO habit_occurrences '
+          '(id, profile_id, habit_id, schedule_version_id, occurrence_key, '
+          'anchor_date, status, normalized_total, is_paused, closed_at_utc, '
+          'source_commit_seq, created_at_utc, updated_at_utc) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          <Object?>[
+            winner,
+            profileId,
+            habitId,
+            scheduleVersionId,
+            occurrenceKey,
+            anchorDate,
+            status,
+            normalizedTotal,
+            isPaused ? 1 : 0,
+            closedAtUtc,
+            sourceCommitSeq,
+            nowUtc,
+            nowUtc,
+          ],
+        );
+        await db.customStatement(
+          'UPDATE habit_checkins SET occurrence_id = ? '
+          'WHERE profile_id = ? AND occurrence_id = ?',
+          <Object?>[winner, profileId, existingId],
+        );
+        await db.customStatement(
+          'DELETE FROM habit_occurrences WHERE profile_id = ? AND id = ?',
+          <Object?>[profileId, existingId],
+        );
+        return;
+      }
+      await db.customStatement(
+        'UPDATE habit_occurrences SET schedule_version_id = ?, '
+        'anchor_date = ?, status = ?, normalized_total = ?, is_paused = ?, '
+        'closed_at_utc = ?, source_commit_seq = ?, updated_at_utc = ? '
+        'WHERE profile_id = ? AND id = ?',
+        <Object?>[
+          scheduleVersionId,
+          anchorDate,
+          status,
+          normalizedTotal,
+          isPaused ? 1 : 0,
+          closedAtUtc,
+          sourceCommitSeq,
+          nowUtc,
+          profileId,
+          winner,
+        ],
+      );
+      return;
+    }
+    await db.customStatement(
+      'INSERT INTO habit_occurrences '
+      '(id, profile_id, habit_id, schedule_version_id, occurrence_key, '
+      'anchor_date, status, normalized_total, is_paused, closed_at_utc, '
+      'source_commit_seq, created_at_utc, updated_at_utc) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      'schedule_version_id = excluded.schedule_version_id, '
+      'anchor_date = excluded.anchor_date, '
+      'status = excluded.status, '
+      'normalized_total = excluded.normalized_total, '
+      'is_paused = excluded.is_paused, '
+      'closed_at_utc = excluded.closed_at_utc, '
+      'source_commit_seq = excluded.source_commit_seq, '
+      'updated_at_utc = excluded.updated_at_utc',
+      <Object?>[
+        id,
+        profileId,
+        habitId,
+        scheduleVersionId,
+        occurrenceKey,
+        anchorDate,
+        status,
+        normalizedTotal,
+        isPaused ? 1 : 0,
+        closedAtUtc,
+        sourceCommitSeq,
+        nowUtc,
+        nowUtc,
+      ],
+    );
+  }
+
+  Future<String?> _occurrenceIdForKey(
+    String profileId,
+    String habitId,
+    String occurrenceKey,
+  ) async {
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT id FROM habit_occurrences '
+          'WHERE profile_id = ? AND habit_id = ? AND occurrence_key = ?',
+          variables: <Variable<Object>>[
+            Variable<String>(profileId),
+            Variable<String>(habitId),
+            Variable<String>(occurrenceKey),
+          ],
+        )
+        .get();
+    return rows.isEmpty ? null : rows.single.data['id'] as String;
+  }
+
+  /// Writes a replicated habit_checkin row.
+  ///
+  /// An observation is an immutable fact, so on conflict the insert leaves every
+  /// observed column alone and updates only `is_current` — the one column the
+  /// local writer rewrites, when a correction supersedes this record. Plain
+  /// `INSERT OR IGNORE` would drop that flip and both records would stay current,
+  /// so the corrected value and the value it replaced would both be counted.
+  ///
+  /// Writing `is_current = 1` first clears any other current record for the same
+  /// logical observation. `ux_habit_checkins_current` is unique per
+  /// `(profile_id, logical_id)` where `is_current = 1`, and unlike a foreign key
+  /// a unique-index violation IS suppressed by `OR IGNORE` — which is exactly how
+  /// a duplicate current record used to be dropped in silence.
+  Future<void> upsertReplicatedCheckin({
+    required String profileId,
+    required String id,
+    required String habitId,
+    required String occurrenceId,
+    required String logicalId,
+    required String eventKind,
+    required double? rawValue,
+    required String? rawUnit,
+    required int? normalizedValue,
+    required String? note,
+    required int recordedAtUtc,
+    required int version,
+    required String? supersedesId,
+    required bool isCurrent,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    if (isCurrent) {
+      await db.customStatement(
+        'UPDATE habit_checkins SET is_current = 0 '
+        'WHERE profile_id = ? AND logical_id = ? AND id <> ?',
+        <Object?>[profileId, logicalId, id],
+      );
+    }
+    await db.customStatement(
+      'INSERT INTO habit_checkins '
+      '(id, profile_id, habit_id, occurrence_id, logical_id, event_kind, '
+      'raw_value, raw_unit, normalized_value, note, recorded_at_utc, '
+      'version, supersedes_id, is_current, created_at_utc) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(id) DO UPDATE SET is_current = excluded.is_current',
+      <Object?>[
+        id,
+        profileId,
+        habitId,
+        occurrenceId,
+        logicalId,
+        eventKind,
+        rawValue,
+        rawUnit,
+        normalizedValue,
+        note,
+        recordedAtUtc,
+        version,
+        supersedesId,
+        isCurrent ? 1 : 0,
+        nowUtc,
+      ],
+    );
+  }
+
+  /// Writes a replicated habit_pause row. Idempotent (INSERT OR IGNORE).
+  ///
+  /// `INSERT OR IGNORE` and not an upsert because a pause span is genuinely
+  /// append-only: [insertPause] is the only writer in this class and no code path
+  /// updates a span once written. A span decides which occurrences were
+  /// ineligible for a streak, so accepting a later rewrite would retroactively
+  /// change past consistency numbers.
+  Future<void> insertReplicatedPause({
+    required String profileId,
+    required String id,
+    required String habitId,
+    required String startDate,
+    required String? endDate,
+    required String? reason,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'INSERT OR IGNORE INTO habit_pauses '
+      '(id, profile_id, habit_id, start_date, end_date, reason, '
+      'created_at_utc) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      <Object?>[id, profileId, habitId, startDate, endDate, reason, nowUtc],
+    );
+  }
 }

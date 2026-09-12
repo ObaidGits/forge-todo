@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/capture/global_capture_shortcut_providers.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/global_capture_shortcut.dart';
 import 'package:forge/core/ui/localization.dart';
@@ -97,10 +98,12 @@ final class GlobalCaptureShortcutSettingTile extends ConsumerWidget {
     if (outcome case CaptureReassignRejectedDuplicate(
       :final String conflictingCommand,
     )) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.captureShortcutDuplicate(conflictingCommand)),
-        ),
+      // Blocking: the chord was rejected, so the user has to read why before
+      // trying another combination.
+      showForgeMessage(
+        context,
+        l10n.captureShortcutDuplicate(conflictingCommand),
+        tier: ForgeMessageTier.blocking,
       );
     }
   }

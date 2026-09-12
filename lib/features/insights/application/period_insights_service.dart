@@ -4,6 +4,7 @@ import 'package:forge/core/domain/clock.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/features/insights/application/combined_time_metrics_service.dart';
 import 'package:forge/features/insights/application/period_insight_codec.dart';
+import 'package:forge/features/insights/application/weekly_recap.dart';
 import 'package:forge/features/insights/domain/aggregate_cache_store.dart';
 import 'package:forge/features/insights/domain/combined_time_metrics.dart';
 import 'package:forge/features/insights/domain/insight_period.dart';
@@ -50,6 +51,61 @@ final class PeriodInsightsService {
   static const String _statusMissed = 'missed';
   static const String _statusSkipped = 'skipped';
   static const String _statusPaused = 'paused';
+
+  /// The per-day task breakdown for [period], one entry per day in calendar
+  /// order, including days with no record.
+  ///
+  /// Feeds the Insights day strip. Days the user never closed are returned as
+  /// unlogged rather than omitted or zeroed: omitting them would silently reshape
+  /// the week, and a zero bar would claim the user finished nothing on a day
+  /// nothing is known about.
+  Future<List<RecapDay>> dailyBreakdown(
+    ProfileId profileId,
+    InsightPeriod period, {
+    required LifeAreaId lifeAreaId,
+  }) async {
+    final List<PlannerDailyCloseSnapshot> closes = await plannerSummary
+        .dailyCloses(
+          profileId,
+          lifeAreaId: lifeAreaId,
+          dayKeys: period.dayKeys,
+        );
+    final Map<String, PlannerDailyCloseSnapshot> byDay =
+        <String, PlannerDailyCloseSnapshot>{
+          for (final PlannerDailyCloseSnapshot close in closes)
+            close.periodId: close,
+        };
+
+    final List<RecapDay> out = <RecapDay>[];
+    for (final String dayKey in period.dayKeys) {
+      final int weekday = _weekdayOf(dayKey);
+      final PlannerDailyCloseSnapshot? close = byDay[dayKey];
+      if (close == null) {
+        out.add(RecapDay.unlogged(dayKey: dayKey, weekdayIndex: weekday));
+        continue;
+      }
+      out.add(
+        RecapDay(
+          dayKey: dayKey,
+          weekdayIndex: weekday,
+          completed: close.tasks.completedCount,
+          planned: close.tasks.eligibleCount,
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// 1 = Monday … 7 = Sunday for an ISO `yyyy-MM-dd` day key.
+  ///
+  /// Parsed rather than counted from the period start so a partial or reordered
+  /// day list still labels correctly.
+  static int _weekdayOf(String dayKey) {
+    final DateTime? parsed = DateTime.tryParse(dayKey);
+    // An unparseable key cannot be placed on a weekday; the first slot is the
+    // least misleading fallback because a wrong weekday label is worse.
+    return parsed?.weekday ?? DateTime.monday;
+  }
 
   /// The weekly/monthly Insight for [period] scoped to [lifeAreaId].
   ///

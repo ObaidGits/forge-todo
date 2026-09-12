@@ -2,7 +2,9 @@
 
 A concise map of how Forge is built. For the persisted data model, see
 [docs/architecture/data-dictionary.md](docs/architecture/data-dictionary.md);
-architecture decision records live in [docs/adr/](docs/adr/).
+architecture decision records are kept in `docs/adr/`, which is deliberately
+excluded from the published repository (see `.gitignore`) — they are internal
+working records, so a clone will not contain them.
 
 ## Shape
 

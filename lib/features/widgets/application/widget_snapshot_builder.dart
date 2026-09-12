@@ -81,6 +81,7 @@ final class WidgetSnapshotBuilder {
       subtitle: item.subtitle == null ? null : _clampText(item.subtitle!),
       isComplete: item.isComplete,
       countdownRemainingSeconds: item.countdownRemainingSeconds,
+      countdownCountsDown: item.countdownCountsDown,
     );
   }
 

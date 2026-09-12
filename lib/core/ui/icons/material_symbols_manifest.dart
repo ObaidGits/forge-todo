@@ -142,9 +142,10 @@ final class MaterialSymbolsManifest {
     metadataOpticalSize: 20,
     licenseFile: 'assets/fonts/material_symbols/OFL-Apache-2.0.txt',
     fontFileSha256:
-        'e937022594201c84d81331db29108e1b22ff32cc09914f095b63db8bb39adfaa',
+        'f30c4773540a16c4623913cc48bd7583e5392a882c47853cf99d97cc0ef8eb95',
     bundledFontAvailable: true,
     codepoints: <String, int>{
+      'widgets': 0xe1bd,
       'keyboard': 0xe312,
       'timer': 0xe425,
       'tune': 0xe429,

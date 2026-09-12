@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/navigation/forge_navigation_safety.dart';
 import 'package:forge/core/ui/components/state_view.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/notes/domain/note.dart';
@@ -168,24 +169,20 @@ final class NoteListScreen extends ConsumerWidget {
     NoteFeedback feedback,
   ) {
     final AppLocalizations l10n = context.l10n;
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     switch (feedback) {
       case NoteFeedbackNone():
         return;
       case NoteFeedbackUndo(offer: final NoteUndo offer):
-        messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(l10n.noteUndoDeleted),
-            action: SnackBarAction(
-              label: l10n.actionUndo,
-              onPressed: () => unawaited(offer.undo()),
-            ),
-          ),
+        showForgeUndoMessage(
+          context,
+          l10n.noteUndoDeleted,
+          onUndo: () => unawaited(offer.undo()),
         );
       case NoteFeedbackError(failure: final failure):
-        messenger.showSnackBar(
-          SnackBar(content: Text(NoteLabels.failure(l10n, failure.code))),
+        showForgeMessage(
+          context,
+          NoteLabels.failure(l10n, failure.code),
+          tier: ForgeMessageTier.blocking,
         );
     }
     ref.read(noteActionsProvider.notifier).dismiss();

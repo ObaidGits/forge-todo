@@ -72,22 +72,36 @@ class ForgeWidgetHostPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 result.success(null)
             }
 
+            WidgetContract.METHOD_TAKE_STAGED_CAPTURE -> {
+                val key = call.argument<String>("key")
+                if (key == null) {
+                    result.error("bad_args", "key is required", null)
+                    return
+                }
+                result.success(WidgetSharedStorage.takeStagedCapture(context, key))
+            }
+
+            WidgetContract.METHOD_SET_PENDING_ACTION -> {
+                val surface = call.argument<String>(WidgetContract.PARAM_SURFACE)
+                if (surface == null) {
+                    result.error("bad_args", "surface is required", null)
+                    return
+                }
+                WidgetSharedStorage.writePendingAction(
+                    context,
+                    surface,
+                    call.argument<String>(WidgetContract.PARAM_TARGET),
+                )
+                refresh(context, surface)
+                result.success(null)
+            }
+
             else -> result.notImplemented()
         }
     }
 
     private fun refresh(context: Context, surfaceWire: String) {
-        val provider = providerFor(surfaceWire) ?: return
+        val provider = SurfaceWidgetProviders.providerFor(surfaceWire) ?: return
         ForgeAppWidgetProvider.requestUpdate(context, provider)
     }
-
-    private fun providerFor(surfaceWire: String): Class<out ForgeAppWidgetProvider>? =
-        when (surfaceWire) {
-            WidgetContract.SURFACE_TODAY_TASKS -> TodayTasksWidgetProvider::class.java
-            WidgetContract.SURFACE_HABIT_CHECKLIST -> HabitChecklistWidgetProvider::class.java
-            WidgetContract.SURFACE_QUICK_NOTE -> QuickNoteWidgetProvider::class.java
-            WidgetContract.SURFACE_STUDY_FOCUS -> StudyFocusWidgetProvider::class.java
-            WidgetContract.SURFACE_ROADMAP_PROGRESS -> RoadmapProgressWidgetProvider::class.java
-            else -> null
-        }
 }

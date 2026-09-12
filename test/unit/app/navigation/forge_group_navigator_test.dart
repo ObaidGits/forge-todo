@@ -31,7 +31,7 @@ void main() {
       }
     });
 
-    test('More on compact/medium lists all eight members in order', () {
+    test('More on compact/medium lists all nine members in order', () {
       final List<ForgeGroupItem> items = ForgeNavGroup.more.items(
         isLarge: false,
       );
@@ -40,6 +40,10 @@ void main() {
         ForgeGroupItem.focus,
         ForgeGroupItem.dashboard,
         ForgeGroupItem.insights,
+        // Widgets sits beside Insights, not inside Settings: it is a surface a
+        // user visits to read and arrange their home screen, not a preference
+        // they set once (R-WIDGET-001).
+        ForgeGroupItem.widgets,
         ForgeGroupItem.fitness,
         ForgeGroupItem.settings,
         ForgeGroupItem.accountSync,
@@ -56,6 +60,7 @@ void main() {
       expect(items, <ForgeGroupItem>[
         ForgeGroupItem.dashboard,
         ForgeGroupItem.insights,
+        ForgeGroupItem.widgets,
         ForgeGroupItem.fitness,
         ForgeGroupItem.settings,
         ForgeGroupItem.accountSync,

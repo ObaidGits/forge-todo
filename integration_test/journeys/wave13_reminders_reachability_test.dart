@@ -305,6 +305,12 @@ final class _FakeTransport implements NotificationTransport {
   Future<SchedulerCapability> capability() async => _capability;
 
   @override
+  Future<bool> canOpenSystemNotificationSettings() async => false;
+
+  @override
+  Future<bool> openSystemNotificationSettings() async => false;
+
+  @override
   Future<PermissionStatus> requestPermission() async {
     requestCount += 1;
     _capability = SchedulerCapability(

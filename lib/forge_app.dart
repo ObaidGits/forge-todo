@@ -4,6 +4,7 @@ import 'package:forge/app/appearance/appearance_providers.dart';
 import 'package:forge/app/composition_root.dart';
 import 'package:forge/app/routing/app_router.dart';
 import 'package:forge/config/app_config.dart';
+import 'package:forge/core/ui/forge_keyboard_capability.dart';
 import 'package:forge/core/ui/forge_theme.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +14,7 @@ final class ForgeApp extends StatefulWidget {
     required this.config,
     this.router,
     this.initialLocation,
+    this.onWidgetLink,
     super.key,
   });
 
@@ -24,6 +26,11 @@ final class ForgeApp extends StatefulWidget {
   /// so the retained first-run flow is presented (`UXR-SCR-010`). When a router
   /// is supplied externally this is ignored (that router carries its own).
   final String? initialLocation;
+
+  /// Resolves an inbound widget deep link to a route (and starts its command).
+  /// Only used when [ForgeApp] owns the router. Without it a widget tap would
+  /// fall through to the invalid-link page, which is what shipped.
+  final WidgetLinkRoute? onWidgetLink;
 
   @override
   State<ForgeApp> createState() => _ForgeAppState();
@@ -54,7 +61,10 @@ final class _ForgeAppState extends State<ForgeApp> {
     _ownsRouter = router == null;
     _router =
         router ??
-        createForgeRouter(initialLocation: widget.initialLocation ?? '/today');
+        createForgeRouter(
+          initialLocation: widget.initialLocation ?? '/today',
+          onWidgetLink: widget.onWidgetLink,
+        );
   }
 
   @override
@@ -87,6 +97,14 @@ final class _ForgeAppState extends State<ForgeApp> {
           highContrastDarkTheme: ForgeTheme.dark(highContrast: true),
           themeMode: ref.watch(forgeThemeModeProvider),
           routerConfig: _router,
+          // Publishes physical-keyboard availability to every routed surface, so
+          // keyboard-only affordances (the command palette, the shortcuts
+          // cheatsheet, chord hints) are advertised only where they can be used.
+          // The shortcuts themselves stay bound on every platform.
+          builder: (BuildContext context, Widget? child) =>
+              ForgeKeyboardCapabilityScope(
+                child: child ?? const SizedBox.shrink(),
+              ),
         ),
       ),
     );

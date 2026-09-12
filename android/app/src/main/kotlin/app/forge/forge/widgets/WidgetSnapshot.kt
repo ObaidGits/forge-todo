@@ -9,6 +9,14 @@ data class WidgetSnapshotItem(
     val subtitle: String?,
     val isComplete: Boolean,
     val countdownRemainingSeconds: Long?,
+    /**
+     * Whether [countdownRemainingSeconds] runs down to zero (a timed interval)
+     * rather than up from it (an open-ended stopwatch). Absent in a version-1
+     * payload, where counting up is the safe default: a `Chronometer` pointed the
+     * wrong way is visibly wrong, but counting up from a number is at worst
+     * uninformative.
+     */
+    val countdownCountsDown: Boolean,
 )
 
 /**
@@ -67,6 +75,10 @@ data class WidgetSnapshot(
                             } else {
                                 null
                             },
+                            countdownCountsDown = item.optBoolean(
+                                "countdown_counts_down",
+                                false,
+                            ),
                         ),
                     )
                 }

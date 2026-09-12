@@ -46,6 +46,113 @@ final class TaskWriteRepository {
         .write(TaskMapper.toUpdate(task));
   }
 
+  /// Applies a replicated task row (R-SYNC-003).
+  ///
+  /// Keyed on the primary key so replaying a pulled change is a no-op beyond
+  /// rewriting identical values.
+  ///
+  /// `recurrence_rule_id` and `recurrence_version` are deliberately NOT in the
+  /// update list. The task payload does not carry them — the recurrence engine
+  /// owns those columns and patches them through its own operation — so copying
+  /// `excluded` (which would be NULL) would silently detach a recurring task from
+  /// its rule every time an unrelated title edit replicated.
+  ///
+  /// `deleted_at_utc` is cleared, and the server decides when that is allowed:
+  /// the applier routes a change the feed marks tombstoned to the tombstone
+  /// write, and since migration 0010 an ordinary patch never clears an accepted
+  /// tombstone, so this statement runs for a deleted row only after an accepted
+  /// explicit restore (bugfix clause 2.12).
+  Future<void> upsertReplicated({
+    required String profileId,
+    required String id,
+    required String lifeAreaId,
+    required String? parentTaskId,
+    required String title,
+    required String status,
+    required String priority,
+    required String? scheduledDate,
+    required String? dueDate,
+    required int? dueAtUtc,
+    required String? dueTimezone,
+    required int? estimateMinutes,
+    required String? noteId,
+    required String rank,
+    required int? completedAtUtc,
+    required int revision,
+    required int nowUtc,
+    String? recurrenceRuleId,
+    int? recurrenceVersion,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'INSERT INTO tasks '
+      '(id, profile_id, life_area_id, parent_task_id, title, status, priority, '
+      'scheduled_date, due_date, due_at_utc, due_timezone, estimate_minutes, '
+      'note_id, rank, completed_at_utc, revision, recurrence_rule_id, '
+      'recurrence_version, created_at_utc, updated_at_utc) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      // COALESCE, not plain assignment: a payload that says nothing about
+      // recurrence must leave the linkage intact (a title edit from another
+      // device must not detach a recurring task from its rule), while the
+      // recurrence engine's own operation — which does carry both — must be able
+      // to establish it. Excluding the columns outright, as this once did, meant
+      // recurrence linkage never replicated at all.
+      'recurrence_rule_id = '
+      'COALESCE(excluded.recurrence_rule_id, tasks.recurrence_rule_id), '
+      'recurrence_version = '
+      'COALESCE(excluded.recurrence_version, tasks.recurrence_version), '
+      'life_area_id = excluded.life_area_id, '
+      'parent_task_id = excluded.parent_task_id, '
+      'title = excluded.title, status = excluded.status, '
+      'priority = excluded.priority, '
+      'scheduled_date = excluded.scheduled_date, '
+      'due_date = excluded.due_date, due_at_utc = excluded.due_at_utc, '
+      'due_timezone = excluded.due_timezone, '
+      'estimate_minutes = excluded.estimate_minutes, '
+      'note_id = excluded.note_id, rank = excluded.rank, '
+      'completed_at_utc = excluded.completed_at_utc, '
+      'revision = excluded.revision, '
+      'updated_at_utc = excluded.updated_at_utc, deleted_at_utc = NULL',
+      <Object?>[
+        id,
+        profileId,
+        lifeAreaId,
+        parentTaskId,
+        title,
+        status,
+        priority,
+        scheduledDate,
+        dueDate,
+        dueAtUtc,
+        dueTimezone,
+        estimateMinutes,
+        noteId,
+        rank,
+        completedAtUtc,
+        revision,
+        recurrenceRuleId,
+        recurrenceVersion,
+        nowUtc,
+        nowUtc,
+      ],
+    );
+  }
+
+  /// Soft-deletes a replicated task. Idempotent.
+  Future<void> tombstoneReplicated({
+    required String profileId,
+    required String id,
+    required int deletedAtUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'UPDATE tasks SET deleted_at_utc = ?, updated_at_utc = ? '
+      'WHERE profile_id = ? AND id = ?',
+      <Object?>[deletedAtUtc, deletedAtUtc, profileId, id],
+    );
+  }
+
   /// The highest existing sibling rank under [parentTaskId] (or among
   /// top-level tasks when null), used to append a new task at the end.
   Future<TaskRank?> lastSiblingRank(
@@ -168,5 +275,49 @@ final class TaskWriteRepository {
         )
         .get();
     return rows.single.data['e'] as int;
+  }
+
+  /// True when the owning life area exists locally.
+  ///
+  /// This table carries a composite FK onto `life_areas (profile_id, id)`, and
+  /// SQLite's `OR IGNORE` conflict algorithm does not cover foreign keys — so a
+  /// row that outran its area raises a bare `SqliteException` and rolls back the
+  /// whole page instead of deferring one row. In a first-device staged merge that
+  /// rollback aborts the entire bootstrap, permanently, because the same row is
+  /// replayed on every retry (measured on-device as
+  /// `sync.bootstrap.activate.RemoteChangeApplyException.<type>.SqliteException`).
+  Future<bool> lifeAreaExists(String profileId, String lifeAreaId) async {
+    scope.ensureActive();
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT 1 FROM life_areas WHERE profile_id = ? AND id = ? LIMIT 1',
+          variables: <Variable<Object>>[
+            Variable<String>(profileId),
+            Variable<String>(lifeAreaId),
+          ],
+        )
+        .get();
+    return rows.isNotEmpty;
+  }
+
+  /// True when a replicated subtask's parent row exists locally.
+  ///
+  /// `tasks` carries a composite SELF foreign key on
+  /// `(profile_id, life_area_id, parent_task_id)`. The file's header argued the
+  /// server feed's causal order made this safe, but `RemoteApplierRegistry.applyAll`
+  /// iterates changes in `server_seq` order and knows nothing of applier
+  /// registration order, so nothing guaranteed the parent landed first.
+  Future<bool> taskRowExists(String profileId, String taskId) async {
+    scope.ensureActive();
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT 1 FROM tasks WHERE profile_id = ? AND id = ? LIMIT 1',
+          variables: <Variable<Object>>[
+            Variable<String>(profileId),
+            Variable<String>(taskId),
+          ],
+        )
+        .get();
+    return rows.isNotEmpty;
   }
 }

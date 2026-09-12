@@ -104,6 +104,12 @@ final class _FakeFitnessQuery implements FitnessQueryService {
       (session != null && session!.id.value == sessionId) ? session : null;
 
   @override
+  Future<List<TemplateExercise>> templateExercises(
+    String profileId,
+    String templateId,
+  ) async => const <TemplateExercise>[];
+
+  @override
   Future<List<ExerciseLog>> sessionExercises(
     String profileId,
     String sessionId,

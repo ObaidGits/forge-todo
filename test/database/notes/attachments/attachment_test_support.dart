@@ -1,6 +1,9 @@
 import 'package:drift/drift.dart';
 import 'package:forge/app/infrastructure/database/schema/forge_schema.dart';
 import 'package:forge/app/infrastructure/database/transaction/drift_unit_of_work.dart';
+import 'package:forge/features/notes/application/attachments/attachment_crypto.dart';
+import 'package:forge/features/notes/application/attachments/managed_file_system.dart';
+import 'package:forge/features/notes/domain/attachments/attachment_quota.dart';
 import 'package:forge/features/notes/infrastructure/attachment_repository.dart';
 import 'package:forge/features/notes/infrastructure/note_repository_factories.dart';
 import 'package:forge/features/notes/infrastructure/staged_attachment_store.dart';
@@ -185,4 +188,94 @@ Future<void> _insertNote(
     'VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 1, 0, 0)',
     <Object?>[noteId, profileId, areaId, 'Note', 'note', 'body', 'hash', 'm'],
   );
+}
+
+/// A harness wired to the REAL filesystem and cipher.
+///
+/// Separate from [AttachmentHarness.open] because the fake-backed harness exposes
+/// fake-only controls (`registerSparseSource`, `published`) that several tests
+/// depend on. Widening those fields to their interfaces would break them, so the
+/// real-component variant is its own type: it carries only what a test of the
+/// genuine pipeline needs.
+final class RealAttachmentHarness {
+  RealAttachmentHarness._(
+    this.db,
+    this.profileId,
+    this.noteId,
+    this.store,
+    this.reads,
+  );
+
+  static Future<RealAttachmentHarness> open({
+    required ManagedFileSystem fileSystem,
+    required AttachmentCrypto crypto,
+    AttachmentQuota quota = AttachmentQuota.defaults,
+    List<int> kek = const <int>[
+      9,
+      8,
+      7,
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      0,
+      1,
+      2,
+    ],
+  }) async {
+    final ForgeSchemaDatabase db = openSchemaDatabase();
+    final String profileId = await insertProfile(db);
+    await insertLifeArea(db, profileId, id: 'area-1');
+    await _insertNote(db, profileId, noteId: 'note-1', areaId: 'area-1');
+
+    final DriftUnitOfWork unitOfWork = DriftUnitOfWork(
+      db,
+      activeProfileResolver: () => profileId,
+      repositoryFactories: noteRepositoryFactories,
+    );
+    final AttachmentReadRepository reads = AttachmentReadRepository(db);
+    int tick = 0;
+    final StagedAttachmentStore store = StagedAttachmentStore(
+      unitOfWork: unitOfWork,
+      reads: reads,
+      fileSystem: fileSystem,
+      crypto: crypto,
+      // A real 32-byte key: the production cipher refuses any other width, which
+      // the fake cipher did not, so the short fake kek would fail here.
+      keyVault: FakeKeyVault.available(kek),
+      now: () => DateTime.utc(2024, 6, 1).add(Duration(seconds: tick++)),
+      quota: quota,
+    );
+    return RealAttachmentHarness._(db, profileId, 'note-1', store, reads);
+  }
+
+  final ForgeSchemaDatabase db;
+  final String profileId;
+  final String noteId;
+  final StagedAttachmentStore store;
+  final AttachmentReadRepository reads;
+
+  Future<void> close() => db.close();
 }

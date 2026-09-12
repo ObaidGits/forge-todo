@@ -52,6 +52,7 @@ final class AppearancePreferences {
   const AppearancePreferences({
     required this.themeChoice,
     required this.intensity,
+    this.advancedNoteFormatting = false,
   });
 
   /// The theme the user chose.
@@ -60,8 +61,29 @@ final class AppearancePreferences {
   /// The visual intensity the user chose.
   final ForgeIntensity intensity;
 
+  /// Whether the note editor shows its Markdown formatting controls.
+  ///
+  /// Off by default, deliberately. A note editor's job is writing, and the
+  /// toolbar plus attachment and status chrome had pushed the writing area into
+  /// the bottom third of a phone screen. Someone who wants bold, lists, links and
+  /// code can turn them on; everyone else gets a plain page.
+  ///
+  /// Carried on appearance preferences rather than as its own settings row
+  /// because it is the same kind of thing — a choice about how dense the UI is —
+  /// and appearance already replicates, so the preference follows the user to
+  /// their other devices without new plumbing.
+  final bool advancedNoteFormatting;
+
   /// The Forge identity defaults — dark theme, full intensity — and the value a
   /// missing or unreadable preference resolves to.
+  /// Returns a copy with [advancedNoteFormatting] replaced.
+  AppearancePreferences copyWithAdvancedNoteFormatting(bool enabled) =>
+      AppearancePreferences(
+        themeChoice: themeChoice,
+        intensity: intensity,
+        advancedNoteFormatting: enabled,
+      );
+
   static const AppearancePreferences defaults = AppearancePreferences(
     themeChoice: ForgeThemeChoice.fallback,
     intensity: ForgeIntensity.fallback,

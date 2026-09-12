@@ -3,7 +3,7 @@
 ///
 /// `SyncStatusPanel` presents the canonical auth/sync state for the optional
 /// Account & Sync surface: the current phase (signed out / authenticating /
-/// link preview / linked / expired / revoked / account changed / remote-delete
+/// automatic setup / linked / expired / revoked / account changed / remote-delete
 /// reauthentication), last success, pending count, error, open conflicts, and a
 /// manual retry. It is presentation-only: it receives an immutable
 /// [SyncStatusPanelViewState] and emits typed [SyncStatusPanelIntents], and it
@@ -16,6 +16,8 @@
 /// pairs text with a semantic icon and a shape, so meaning is never carried by
 /// color alone (`UXR-CMP-004`).
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:forge/core/ui/forge_component_tokens.dart';
@@ -31,8 +33,8 @@ enum SyncPanelPhase {
   /// A redirect auth flow is in progress.
   authenticating,
 
-  /// Counts/manifests are being compared before adoption or merge.
-  linkPreview,
+  /// Same-account setup or staged adoption is progressing automatically.
+  settingUp,
 
   /// The account is linked and sync may push/pull.
   linked,
@@ -66,6 +68,9 @@ final class SyncStatusPanelViewState {
     this.backendLabel,
     this.canRetry = false,
     this.retryLabel = 'Retry sync',
+    this.isSyncing = false,
+    this.progressLabel,
+    this.progressFraction,
   });
 
   /// The current auth/link/sync phase.
@@ -102,6 +107,22 @@ final class SyncStatusPanelViewState {
 
   /// Already-localized retry action label.
   final String retryLabel;
+
+  /// Whether a sync is running right now, which is what turns the header icon
+  /// into a live spinner and reveals the progress row.
+  final bool isSyncing;
+
+  /// Already-localized description of the running stage, e.g.
+  /// "Uploading 3 of 7 changes…".
+  final String? progressLabel;
+
+  /// Upload progress in `0.0..1.0`, or null for an indeterminate stage.
+  ///
+  /// Null is deliberately distinct from `0.0`: a bar pinned at zero reads as
+  /// stalled, whereas an indeterminate bar correctly says "working, length
+  /// unknown" — which is the truth while pulling, because the server reveals
+  /// `hasMore` only page by page.
+  final double? progressFraction;
 
   /// Whether there is pending work to report.
   bool get hasPending => pendingCount > 0;
@@ -197,7 +218,9 @@ final class SyncStatusPanel extends StatelessWidget {
               Row(
                 children: <Widget>[
                   ExcludeSemantics(
-                    child: Icon(visual.icon, color: visual.foreground),
+                    child: state.isSyncing
+                        ? _SpinningSyncIcon(color: colors.primary)
+                        : Icon(visual.icon, color: visual.foreground),
                   ),
                   const SizedBox(width: ForgeSpacing.sm),
                   Expanded(
@@ -209,6 +232,13 @@ final class SyncStatusPanel extends StatelessWidget {
                   ),
                 ],
               ),
+              if (state.isSyncing) ...<Widget>[
+                const SizedBox(height: ForgeSpacing.sm),
+                _SyncProgressRow(
+                  label: state.progressLabel,
+                  fraction: state.progressFraction,
+                ),
+              ],
               if (details.isNotEmpty) ...<Widget>[
                 const SizedBox(height: ForgeSpacing.sm),
                 for (final Widget line in details)
@@ -287,8 +317,8 @@ final class SyncStatusPanel extends StatelessWidget {
         icon: Icons.hourglass_top_outlined,
         foreground: colors.onSurfaceVariant,
       ),
-      SyncPanelPhase.linkPreview => _PhaseVisual(
-        icon: Icons.compare_arrows_outlined,
+      SyncPanelPhase.settingUp => _PhaseVisual(
+        icon: Icons.sync_outlined,
         foreground: colors.onSurfaceVariant,
       ),
       SyncPanelPhase.linked => _PhaseVisual(
@@ -311,6 +341,102 @@ class _PhaseVisual {
   const _PhaseVisual({required this.icon, required this.foreground});
   final IconData icon;
   final Color foreground;
+}
+
+/// A continuously rotating sync glyph, shown only while a sync is running.
+///
+/// Honours `MediaQuery.disableAnimations` (`UXR-A11Y-*`): with reduced motion the
+/// glyph is drawn static rather than spinning, because a persistent rotation is
+/// exactly the kind of motion that triggers vestibular discomfort. The state is
+/// still legible without it — the status label and progress row carry the meaning,
+/// so motion is never the only channel.
+class _SpinningSyncIcon extends StatefulWidget {
+  const _SpinningSyncIcon({required this.color});
+
+  final Color color;
+
+  @override
+  State<_SpinningSyncIcon> createState() => _SpinningSyncIconState();
+}
+
+class _SpinningSyncIconState extends State<_SpinningSyncIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: ForgeDurations.indeterminateCycle,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_controller.repeat());
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Icon icon = Icon(Icons.sync, color: widget.color);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return icon;
+    }
+    // Keyed so a test can assert on THIS rotation. `find.byType` cannot:
+    // Scaffold builds its own `RotationTransition` for the floating-action-button
+    // transition, so a type-based finder matches framework internals and passes
+    // whether or not this widget spins.
+    return RotationTransition(
+      key: const Key('account-sync-spinner'),
+      turns: _controller,
+      child: icon,
+    );
+  }
+}
+
+/// The progress row shown while a sync runs: a bar plus the stage description.
+class _SyncProgressRow extends StatelessWidget {
+  const _SyncProgressRow({required this.label, required this.fraction});
+
+  final String? label;
+
+  /// Determinate progress, or null for an indeterminate stage.
+  final double? fraction;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colors = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        ClipRRect(
+          borderRadius: BorderRadius.circular(ForgeRadii.control),
+          child: LinearProgressIndicator(
+            key: const Key('account-sync-progress'),
+            // Null drives the indeterminate animation; a real value animates
+            // toward the new fraction so the bar advances smoothly between the
+            // discrete per-group reports instead of jumping.
+            value: fraction,
+            minHeight: 6,
+            backgroundColor: colors.surfaceContainerHighest,
+          ),
+        ),
+        if (label != null) ...<Widget>[
+          const SizedBox(height: ForgeSpacing.xxs),
+          Text(
+            label!,
+            key: const Key('account-sync-progress-label'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 /// One detail line pairing a decorative icon with an already-localized string.

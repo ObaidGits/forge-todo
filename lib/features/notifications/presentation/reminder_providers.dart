@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/core/domain/clock.dart';
 import 'package:forge/core/domain/id.dart';
+import 'package:forge/features/notifications/application/notification_permission.dart';
 import 'package:forge/features/notifications/application/notification_settings_writer.dart';
 import 'package:forge/features/notifications/application/reminder_command_service.dart';
 import 'package:forge/features/notifications/application/reminder_read_service.dart';
@@ -205,3 +206,31 @@ final class _SystemUtcClock implements Clock {
   @override
   String timezoneId() => 'UTC';
 }
+
+/// The notification-permission controller, derived from the wired reminder
+/// service's transport.
+///
+/// Null when reminders are not composed, so a surface renders no permission
+/// banner rather than a banner about a feature that does not exist here.
+final Provider<NotificationPermissionController?>
+notificationPermissionControllerProvider =
+    Provider<NotificationPermissionController?>((Ref ref) {
+      final ReminderService? service = ref.watch(reminderServiceProvider);
+      if (service == null) {
+        return null;
+      }
+      return NotificationPermissionController(transport: service.transport);
+    });
+
+/// The current permission view. Auto-disposes so returning to a reminder surface
+/// re-reads the OS state — which is required, not merely tidy: the user may have
+/// changed the setting in system settings while Forge was backgrounded, and a
+/// cached "blocked" would keep nagging after they had already fixed it.
+final FutureProvider<NotificationPermissionView?>
+notificationPermissionViewProvider =
+    FutureProvider.autoDispose<NotificationPermissionView?>((Ref ref) async {
+      final NotificationPermissionController? controller = ref.watch(
+        notificationPermissionControllerProvider,
+      );
+      return controller?.read();
+    });

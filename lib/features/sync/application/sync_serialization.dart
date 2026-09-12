@@ -124,7 +124,12 @@ final class PushEnvelopeBuilder {
         'Refusing to serialize a non-replicated entity type: ${op.entityType}.',
       );
     }
-    if (op.kind == SyncOperationKind.delete) {
+    // A delete and a restore both carry operation intent rather than field
+    // values, so there is nothing to project. This is what lets a restore
+    // replicate for an entity whose `deleted_at_utc` is manifest local-only: the
+    // tombstone state is a server column, never a mirrored field.
+    if (op.kind == SyncOperationKind.delete ||
+        op.kind == SyncOperationKind.restore) {
       return op;
     }
     final Map<String, Object?> projected = manifest.project(
@@ -165,12 +170,36 @@ final class TranslatedPullPage {
     required this.decision,
     required this.changes,
     required this.page,
+    this.previousCursor,
   });
 
   final ProfileId localProfileId;
   final CursorAdvanceDecision decision;
   final List<RemoteChange> changes;
   final PullPage page;
+
+  /// Exact durable cursor used to classify [page], including its opaque token.
+  ///
+  /// Optional only for source compatibility with direct test constructors.
+  /// Production pages created by [PullTranslator] always carry this value. A
+  /// direct constructor that exercises a non-applied outcome should supply it.
+  final SyncCursor? previousCursor;
+
+  /// Cursor to retain when this page does not commit.
+  ///
+  /// [PullTranslator] always supplies the exact value. Legacy direct
+  /// constructors remain source-compatible for clean apply tests, but any path
+  /// that can return a non-applied result must provide [previousCursor]; a page
+  /// cannot reconstruct a prior opaque token safely.
+  SyncCursor get cursorBeforePage {
+    final SyncCursor? cursor = previousCursor;
+    if (cursor == null) {
+      throw StateError(
+        'An exact previousCursor is required for a non-applied pull result.',
+      );
+    }
+    return cursor;
+  }
 }
 
 /// Translates and classifies an inbound [PullPage] before it is applied.
@@ -209,6 +238,7 @@ final class PullTranslator {
       decision: decision,
       changes: page.changes,
       page: page,
+      previousCursor: cursor,
     );
   }
 

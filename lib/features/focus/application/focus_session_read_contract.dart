@@ -37,17 +37,23 @@ final class FocusIntervalView {
 /// A presentation-safe read projection of a single focus session (R-FOCUS-003).
 ///
 /// It reports the durable facts a read-only detail surface needs — the visible
-/// status/mode wire values, the anchored accumulated work seconds, the optional
-/// planned length and linked-entity label, the start/end instants, and the
-/// projected work/pause intervals — without exposing the focus domain. Elapsed
-/// time is reported as the durable [accumulatedDurationSec] anchor; a read-only
-/// detail never ticks a live segment (R-FOCUS-002).
+/// status/mode wire values, the anchored accumulated work seconds, the running
+/// segment's wall anchor, the optional planned length and linked-entity label,
+/// the start/end instants, and the projected work/pause intervals — without
+/// exposing the focus domain.
+///
+/// Elapsed time is *derived*, never stored as a ticking value (R-FOCUS-002):
+/// [elapsedSecAt] adds the wall time since [wallAnchorUtc] while the session
+/// runs. Reporting only [accumulatedDurationSec] is not sufficient, because that
+/// anchor stays zero until the first pause — a running session would read
+/// `00:00`.
 final class FocusSessionDetail {
   const FocusSessionDetail({
     required this.sessionId,
     required this.statusWire,
     required this.modeWire,
     required this.accumulatedDurationSec,
+    required this.wallAnchorUtc,
     required this.startedAtUtc,
     required this.intervals,
     this.plannedDurationSec,
@@ -65,6 +71,10 @@ final class FocusSessionDetail {
 
   /// Whole seconds of work completed by closed segments (the durable anchor).
   final int accumulatedDurationSec;
+
+  /// The wall-clock anchor (UTC micros) of the current running segment
+  /// (R-FOCUS-002). Only meaningful while [isRunning].
+  final int wallAnchorUtc;
 
   /// The planned length in whole seconds for an interval session; null for a
   /// count-up session.
@@ -88,6 +98,18 @@ final class FocusSessionDetail {
   bool get isCompleted => statusWire == 'completed';
   bool get isCancelled => statusWire == 'cancelled';
   bool get isInterval => modeWire == 'interval';
+
+  /// True elapsed whole seconds at wall instant [nowUtcMicros] (R-FOCUS-002).
+  ///
+  /// A running session adds the wall time since [wallAnchorUtc]; any other
+  /// status reports the durable accumulated anchor alone. Never negative.
+  int elapsedSecAt(int nowUtcMicros) {
+    if (!isRunning) {
+      return accumulatedDurationSec;
+    }
+    final int deltaSec = (nowUtcMicros - wallAnchorUtc) ~/ 1000000;
+    return accumulatedDurationSec + (deltaSec < 0 ? 0 : deltaSec);
+  }
 }
 
 /// The exported focus application contract that surfaces a single session's

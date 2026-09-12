@@ -135,6 +135,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'This item has conflicting changes that need review.';
 
   @override
+  String get errorCommandReplayMismatch =>
+      'This action was already saved with different details. Reopen the item to see the current version.';
+
+  @override
+  String get errorPurgeBlocked => 'Some tasks can\'t be deleted yet.';
+
+  @override
   String get errorCapability => 'This feature is not available on this device.';
 
   @override
@@ -252,6 +259,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeFocusOpenSession => 'Open focus session';
 
   @override
+  String get homeFocusStop => 'Stop focus session';
+
+  @override
+  String get homeFocusStopped => 'Focus session ended.';
+
+  @override
   String get focusTitle => 'Focus';
 
   @override
@@ -324,6 +337,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get focusEnd => 'End session';
+
+  @override
+  String get focusDiscard => 'Discard session';
+
+  @override
+  String get focusDiscardTitle => 'Discard this focus session?';
+
+  @override
+  String get focusDiscardConsequence =>
+      'The time tracked in this session will not be counted as focused work.';
+
+  @override
+  String get focusDiscardBackupImplication =>
+      'Ending the session instead keeps the time it recorded.';
+
+  @override
+  String get focusDiscarded => 'Focus session discarded.';
+
+  @override
+  String get focusEnded => 'Focus session ended.';
+
+  @override
+  String get focusAlreadyRunning => 'A focus session is already running.';
+
+  @override
+  String get focusViewRunningSession => 'View session';
 
   @override
   String get focusTimeCorrectionTitle => 'Check this session\'s time';
@@ -1116,7 +1155,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskEditorEstimate => 'Estimate (minutes)';
 
   @override
-  String get taskEditorTags => 'Tags (comma separated)';
+  String get taskEditorTags => 'Tags';
+
+  @override
+  String get taskEditorTagsUnavailable =>
+      'No tags yet. Tags you create elsewhere appear here.';
+
+  @override
+  String taskEditorEstimatePreset(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get taskEditorEstimateInvalid => 'Enter a number of minutes.';
+
+  @override
+  String get taskEditorEstimatePositive => 'Use at least 1 minute.';
+
+  @override
+  String get taskEditorInvalidId =>
+      'That id isn\'t valid, so the link can\'t be saved.';
+
+  @override
+  String get taskEditorRelationHelper => 'Optional. Leave empty for no link.';
+
+  @override
+  String get taskEditorParentFixed => 'The parent task can\'t be changed here.';
+
+  @override
+  String get taskEditorParentLabel => 'Parent task';
+
+  @override
+  String get taskEditorNoteLabel => 'Linked note';
+
+  @override
+  String get taskRelationNone => 'None';
+
+  @override
+  String get taskRelationChoose => 'Choose';
+
+  @override
+  String get taskRelationChange => 'Change';
+
+  @override
+  String get taskRelationClear => 'Remove link';
+
+  @override
+  String get taskRelationResolving => 'Loading…';
+
+  @override
+  String get taskRelationUnresolved => 'This item is no longer available.';
+
+  @override
+  String get taskRelationPickParent => 'Choose a parent task';
+
+  @override
+  String get taskRelationPickNote => 'Choose a note to link';
+
+  @override
+  String get taskRelationSearchLabel => 'Search by title';
+
+  @override
+  String get taskRelationRecentHeading => 'Recent';
+
+  @override
+  String get taskRelationNoneYet => 'Nothing to choose from yet.';
+
+  @override
+  String get taskRelationNoMatches => 'No matching items found.';
+
+  @override
+  String get taskRelationUnavailable =>
+      'Choosing an item isn\'t available in this build.';
 
   @override
   String get taskEditorNoteId => 'Linked note ID';
@@ -1310,6 +1420,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String recurrenceSummaryEndDate(String date) {
+    return ', until $date';
+  }
+
+  @override
+  String get recurrenceSummaryEndDateMissing => ', until a date you choose';
+
+  @override
   String recurrenceTimezone(String timezone) {
     return 'Times shown in $timezone';
   }
@@ -1345,9 +1463,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorTaskHierarchy =>
       'That would create an invalid task hierarchy.';
-
-  @override
-  String get errorPurgeBlocked => 'Some tasks can\'t be deleted yet.';
 
   @override
   String get errorPurgeReconfirm =>
@@ -1510,6 +1625,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noteFormatLink => 'Link';
+
+  @override
+  String get noteFormatMoreOptions => 'More formatting';
 
   @override
   String get noteFormattingToolbar => 'Formatting';
@@ -1691,6 +1809,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noteLinkRemove => 'Remove link';
 
   @override
+  String noteLinkOpenTarget(String type) {
+    return 'Open this $type';
+  }
+
+  @override
+  String get noteLinkTargetUnavailable =>
+      'That item isn\'t available in this profile.';
+
+  @override
   String get noteLinkAdded => 'Link added';
 
   @override
@@ -1698,10 +1825,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noteLinkFailed => 'This link couldn\'t be completed.';
-
-  @override
-  String get noteLinkTargetUnavailable =>
-      'That item isn\'t available in this profile.';
 
   @override
   String get noteLinkTypeTask => 'Task';
@@ -1732,6 +1855,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noteLinkPickerSearchHint => 'Search for an item to link';
+
+  @override
+  String get noteLinkPickerRecentHeading => 'Recent';
+
+  @override
+  String get noteLinkPickerNoneYet => 'Nothing of this kind to link to yet.';
 
   @override
   String get noteLinkPickerNoMatches => 'No matching items found.';
@@ -2358,7 +2487,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recoveryStaleInstallExplanation =>
-      'This can happen when Forge is reinstalled and the previous installation\'s encrypted data was not fully removed. The data cannot be decrypted without the original encryption key, which was cleared during uninstall.';
+      'This happens when Forge is reinstalled: Android restored the old encrypted data, but the key that unlocks it is created fresh for each install and cannot be restored. The old data can never be opened again. If you use cloud sync, starting fresh is safe — sign in afterwards and your tasks and notes come back from your account.';
 
   @override
   String get recoveryActionStartFresh => 'Start fresh — erase all local data';
@@ -3072,9 +3201,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recoveryCenterSourceUserBackup => 'Backup you saved';
 
   @override
-  String get recoveryCenterSourceSafetyBackup => 'Automatic safety backup';
-
-  @override
   String recoveryCenterSize(int size) {
     return '$size bytes';
   }
@@ -3131,11 +3257,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recoveryCenterReplaceBackupImplication =>
-      'Your current data is saved as an automatic safety backup before the switch.';
+      'Export a backup of your current data first if you might still need it.';
 
   @override
-  String get recoveryCenterReplaceUndo =>
-      'You can restore your current data from that automatic safety backup.';
+  String get recoveryCenterReplaceNoUndo =>
+      'Once the switch completes, the restored data becomes the active copy and this cannot be undone from Forge.';
 
   @override
   String get settingsBackup => 'Backup & recovery';
@@ -3938,6 +4064,45 @@ class AppLocalizationsEn extends AppLocalizations {
       'Quiet hours and reminder categories';
 
   @override
+  String get widgetSettingsTitle => 'Home screen widgets';
+
+  @override
+  String get widgetSettingsHowTo =>
+      'Add a Forge widget from your home screen: touch and hold an empty area, choose Widgets, then pick Forge.';
+
+  @override
+  String get widgetSettingsUnavailable =>
+      'Home screen widgets aren\'t available in this build.';
+
+  @override
+  String get widgetSettingsAvailableHeading => 'Available widgets';
+
+  @override
+  String get widgetSettingsRefresh => 'Refresh widgets now';
+
+  @override
+  String get widgetSettingsRefreshed => 'Widgets refreshed.';
+
+  @override
+  String get widgetSurfaceTodayTasks =>
+      'Today\'s tasks — overdue and due today';
+
+  @override
+  String get widgetSurfaceHabitChecklist =>
+      'Habit checklist — tick habits off without opening Forge';
+
+  @override
+  String get widgetSurfaceQuickNote => 'Quick note — your most recent note';
+
+  @override
+  String get widgetSurfaceStudyFocusCountdown =>
+      'Focus countdown — the running or next focus session';
+
+  @override
+  String get widgetSurfaceRoadmapProgress =>
+      'Roadmap progress — a pinned goal\'s progress';
+
+  @override
   String get desktopWidgetTabRoadmap => 'Roadmap';
 
   @override
@@ -3970,6 +4135,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navInsights => 'Insights';
+
+  @override
+  String get navWidgets => 'Widgets';
 
   @override
   String get navFitness => 'Fitness';
@@ -4064,7 +4232,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attachmentRemoteSyncPostV1 =>
-      'Attachments stay on this device. Remote attachment sync is planned after V1.';
+      'Files are encrypted on this device and sync to your other devices when you are signed in.';
 
   @override
   String get onboardingTitle => 'Welcome to Forge';
@@ -4082,6 +4250,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingSignIn => 'Sign in to sync (optional)';
+
+  @override
+  String get onboardingRestoreBackup => 'Restore from a backup';
 
   @override
   String get onboardingRemindersSetup => 'Set up reminders';
@@ -4163,6 +4334,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recurrenceEditorEndAfter => 'After';
 
   @override
+  String get recurrenceEditorEndDateLabel => 'End date';
+
+  @override
+  String get recurrenceEditorEndDatePick => 'Choose end date';
+
+  @override
+  String get recurrenceEditorEndCountLabel => 'Occurrences';
+
+  @override
   String get recurrenceEditorDecrease => 'Decrease';
 
   @override
@@ -4206,4 +4386,695 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get destructiveBlocked => 'Blocked';
+
+  @override
+  String get accountChipSignedOutLabel => 'Sign in';
+
+  @override
+  String get accountChipSignedOutTooltip => 'Sign in to sync across devices';
+
+  @override
+  String get accountChipSigningInLabel => 'Signing in';
+
+  @override
+  String accountChipLinkedLabel(String name) {
+    return 'Account: $name';
+  }
+
+  @override
+  String accountChipAttentionLabel(String name) {
+    return 'Account: $name — needs attention';
+  }
+
+  @override
+  String accountChipLocalOnlyLabel(String name) {
+    return '$name — this device only';
+  }
+
+  @override
+  String get accountChipSettingUpLabel => 'Setting up sync';
+
+  @override
+  String get accountSyncSettingUpTitle => 'Setting up sync';
+
+  @override
+  String get accountSyncBringingUpToDate => 'Bringing this device up to date';
+
+  @override
+  String get accountSyncSetupBody =>
+      'Forge is safely bringing together work saved on this device and work already in your account. This happens automatically. Your local data is safe.';
+
+  @override
+  String get accountSyncSignOut => 'Sign out';
+
+  @override
+  String get accountSyncManualRetry => 'Sync now';
+
+  @override
+  String get accountSyncManualRetryHint =>
+      'If updates seem delayed, you can ask Forge to try again.';
+
+  @override
+  String get backupExportTitle => 'Create a backup';
+
+  @override
+  String get backupExportIntro =>
+      'This saves an encrypted copy of everything on this device to a file. You can restore it later from the Recovery Center, on this device or another one.';
+
+  @override
+  String get backupExportPassphraseWarning =>
+      'The backup is protected only by the passphrase you choose. Nothing else can open it — if you lose the passphrase, the backup cannot be recovered.';
+
+  @override
+  String get backupExportSettingsTitle => 'Create a backup';
+
+  @override
+  String get backupExportSettingsSubtitle =>
+      'Save an encrypted copy you can restore later';
+
+  @override
+  String get backupExportAction => 'Create backup';
+
+  @override
+  String get backupExportPassphraseLabel => 'Backup passphrase';
+
+  @override
+  String get backupExportPassphraseConfirmLabel => 'Repeat passphrase';
+
+  @override
+  String backupExportPassphraseHint(int count) {
+    return 'At least $count characters. A long phrase is stronger than a short complicated one.';
+  }
+
+  @override
+  String get backupExportIssueEmpty => 'Enter a passphrase.';
+
+  @override
+  String backupExportIssueTooShort(int count) {
+    return 'Use at least $count characters.';
+  }
+
+  @override
+  String get backupExportIssueMismatch => 'The two passphrases do not match.';
+
+  @override
+  String get backupExportRunning => 'Creating backup…';
+
+  @override
+  String backupExportDone(String fileName) {
+    return 'Backup saved as $fileName.';
+  }
+
+  @override
+  String get backupExportSaveCopy => 'Save a copy outside Forge…';
+
+  @override
+  String backupExportCopySaved(String fileName) {
+    return 'Copy saved as $fileName.';
+  }
+
+  @override
+  String get backupExportCopyFailed =>
+      'The copy couldn\'t be saved. The original backup is unchanged.';
+
+  @override
+  String get backupExportCopyMissing =>
+      'That backup is no longer on this device.';
+
+  @override
+  String get recoveryCenterOpenFile => 'Open a backup file…';
+
+  @override
+  String get recoveryCenterOpenedFileLabel => 'Backup file you chose';
+
+  @override
+  String get backupExportCopyOffDevice =>
+      'Copy it somewhere outside this device — uninstalling Forge deletes it.';
+
+  @override
+  String get backupExportFailedSnapshot =>
+      'The backup could not be created. Your data is unchanged.';
+
+  @override
+  String get backupExportFailedWrite =>
+      'The backup could not be saved to disk. The incomplete file was removed and your data is unchanged.';
+
+  @override
+  String get backupExportFailedNoStore => 'There is no data to back up yet.';
+
+  @override
+  String get backupExportUnavailable =>
+      'Backup is not available in this build.';
+
+  @override
+  String get backupExportOpenRecovery => 'Go to Recovery Center';
+
+  @override
+  String get settingsResetTitle => 'Delete data & reset';
+
+  @override
+  String get settingsResetSubtitle =>
+      'Permanently delete backups, local data, or your cloud copy';
+
+  @override
+  String get resetIntro =>
+      'Each option below is a separate, permanent deletion. Nothing is deleted until you confirm it, and choosing one never deletes the others.';
+
+  @override
+  String get resetBackupsTitle => 'Delete automatic backups';
+
+  @override
+  String get resetBackupsBody =>
+      'Deletes the backup files Forge made automatically, along with the keys that open them. Copies you moved somewhere else stay as files, but nothing will be able to open them again.';
+
+  @override
+  String get resetBackupsAction => 'Delete backups';
+
+  @override
+  String get resetBackupsNone => 'There are no automatic backups to delete.';
+
+  @override
+  String resetBackupsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count backups deleted.',
+      one: '1 backup deleted.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get resetBackupsFailed =>
+      'Could not delete the backups. Nothing was changed.';
+
+  @override
+  String get resetAppDataTitle => 'Reset app data';
+
+  @override
+  String get resetAppDataBody =>
+      'Erases everything stored on this device: tasks, notes, habits, goals, learning, planner entries and settings. Choose below whether your backups and your cloud copy go too.';
+
+  @override
+  String get resetScopeLocalData => 'Erase data on this device';
+
+  @override
+  String get resetScopeLocalBackups => 'Also delete automatic backups';
+
+  @override
+  String get resetScopeCloudCopy => 'Also delete my cloud copy';
+
+  @override
+  String get resetScopeCloudCopyHint =>
+      'Your other signed-in devices will sync to empty as well.';
+
+  @override
+  String get resetScopeCloudUnavailable =>
+      'You are not signed in, so there is no cloud copy to delete.';
+
+  @override
+  String get resetKeepBackupsNote =>
+      'Your automatic backups are kept unless you tick that box, so this can still be undone.';
+
+  @override
+  String get resetNoBackupsWarning =>
+      'This cannot be undone: you have no automatic backups to restore from.';
+
+  @override
+  String get resetAppDataAction => 'Reset app data';
+
+  @override
+  String get resetRestartRequired =>
+      'Forge will close so the reset can finish. Open it again to start fresh.';
+
+  @override
+  String get resetConfirmTitle => 'Delete permanently?';
+
+  @override
+  String get resetConfirmAction => 'Delete permanently';
+
+  @override
+  String get resetConfirmCancel => 'Keep my data';
+
+  @override
+  String get resetTypeToConfirm => 'Type DELETE to confirm';
+
+  @override
+  String get resetTypeToConfirmWord => 'DELETE';
+
+  @override
+  String get resetCompletedTitle => 'Reset finished';
+
+  @override
+  String get resetCompletedBody =>
+      'Your data on this device was erased as you asked.';
+
+  @override
+  String get resetCloudPending =>
+      'Your cloud copy will be cleared the next time you sign in.';
+
+  @override
+  String get backupFolderTitle => 'Backup folder';
+
+  @override
+  String get backupFolderWhy =>
+      'Android deletes anything Forge stores privately when the app is uninstalled — which is exactly when you would need a backup. Choose a folder once and Forge can keep backups there without asking again.';
+
+  @override
+  String get backupFolderChoose => 'Choose folder';
+
+  @override
+  String get backupFolderChange => 'Change folder';
+
+  @override
+  String get backupFolderForget => 'Stop using this folder';
+
+  @override
+  String backupFolderGranted(String folder) {
+    return 'Automatic backups are saved to: $folder';
+  }
+
+  @override
+  String get backupFolderNotSet =>
+      'No folder chosen. Automatic backups are stored privately and will be lost if you uninstall Forge.';
+
+  @override
+  String get backupFolderLost =>
+      'Forge no longer has access to the backup folder. Choose it again to keep making backups.';
+
+  @override
+  String get backupFolderUnsupported =>
+      'This device stores automatic backups in a normal folder, so no permission is needed.';
+
+  @override
+  String get fitnessTemplateTitle => 'Workout plan';
+
+  @override
+  String get fitnessTemplateEmpty =>
+      'No exercises in this plan yet. Add the exercises you want to do, then start a workout from it.';
+
+  @override
+  String get fitnessAddExercise => 'Add exercise';
+
+  @override
+  String get fitnessExerciseNameLabel => 'Exercise';
+
+  @override
+  String get fitnessExerciseNameHint => 'Bench press';
+
+  @override
+  String get fitnessTargetSetsLabel => 'Sets';
+
+  @override
+  String get fitnessTargetRepsLabel => 'Reps';
+
+  @override
+  String get fitnessExerciseNameRequired => 'Enter an exercise name.';
+
+  @override
+  String fitnessPlanTarget(int sets, int reps) {
+    return '$sets sets × $reps reps';
+  }
+
+  @override
+  String get fitnessPlanNoTarget => 'No target set';
+
+  @override
+  String get fitnessStartWorkout => 'Start workout';
+
+  @override
+  String get fitnessStartWorkoutNeedsExercise =>
+      'Add at least one exercise before starting a workout.';
+
+  @override
+  String get fitnessAddSet => 'Add set';
+
+  @override
+  String get fitnessSetRepsLabel => 'Reps';
+
+  @override
+  String get fitnessSetWeightLabel => 'Weight';
+
+  @override
+  String get fitnessSetEmpty => 'Enter reps, a weight, or both.';
+
+  @override
+  String get fitnessWeightDateLabel => 'Date';
+
+  @override
+  String get fitnessNoSetsYet => 'No sets recorded yet.';
+
+  @override
+  String get settingsShortcutsSubtitle =>
+      'See every keyboard shortcut and the key assigned to Quick capture';
+
+  @override
+  String get permissionNotificationsBlockedTitle =>
+      'Notifications are not allowed';
+
+  @override
+  String get permissionNotificationsBlockedBody =>
+      'Reminders cannot reach you until notifications are allowed for Forge.';
+
+  @override
+  String get permissionAllow => 'Allow';
+
+  @override
+  String get permissionOpenSettings => 'Open settings';
+
+  @override
+  String get permissionBlockedManualHint =>
+      'Open your system settings and allow notifications for Forge.';
+
+  @override
+  String get permissionRequestingLabel => 'Requesting…';
+
+  @override
+  String get permissionRemindersNeedAppOpen =>
+      'On this device reminders only arrive while Forge is open.';
+
+  @override
+  String get permissionOnboardingTitle => 'Let Forge remind you';
+
+  @override
+  String get permissionOnboardingBody =>
+      'Forge can send a reminder for tasks, habits and deadlines you schedule. Nothing else is ever sent, and you can change this later in Settings.';
+
+  @override
+  String get permissionOnboardingAllow => 'Turn on reminders';
+
+  @override
+  String get permissionOnboardingSkip => 'Not now';
+
+  @override
+  String get permissionGrantedConfirmation => 'Reminders are on.';
+
+  @override
+  String get permissionStillBlocked =>
+      'Notifications are still blocked in system settings.';
+
+  @override
+  String get recapTitleWeek => 'Your week';
+
+  @override
+  String get recapTitleMonth => 'Your month';
+
+  @override
+  String get recapEmptyTitle => 'Nothing to show yet';
+
+  @override
+  String get recapEmptyBody =>
+      'Finish a few tasks or log some focus time, then come back. This page fills in from the work you record.';
+
+  @override
+  String get recapEmptyBody2 => 'Nothing was recorded for this period.';
+
+  @override
+  String recapHeadlineGood(int done, int planned) {
+    return 'A solid stretch. You finished $done of $planned tasks.';
+  }
+
+  @override
+  String recapHeadlinePlain(int done, int planned) {
+    return 'You finished $done of $planned tasks.';
+  }
+
+  @override
+  String recapHabitsSentence(int kept, int planned) {
+    return 'You kept $kept of $planned habits.';
+  }
+
+  @override
+  String recapFocusSentence(String duration) {
+    return 'You focused for $duration.';
+  }
+
+  @override
+  String recapDurationHoursMinutes(int hours, int minutes) {
+    return '${hours}h ${minutes}m';
+  }
+
+  @override
+  String recapDurationMinutes(int minutes) {
+    return '${minutes}m';
+  }
+
+  @override
+  String get recapOneThingTitle => 'The one thing to change';
+
+  @override
+  String recapWorstDayBody(int planned, int done, String day) {
+    return 'You planned $planned tasks for $day and finished $done. Try spreading them across the week.';
+  }
+
+  @override
+  String get recapDayStripTitle => 'Tasks finished each day';
+
+  @override
+  String get recapDayStripEmpty => 'No days recorded yet.';
+
+  @override
+  String recapDayNotLogged(String day) {
+    return '$day: not recorded';
+  }
+
+  @override
+  String recapDayLogged(String day, int done, int planned) {
+    return '$day: $done of $planned finished';
+  }
+
+  @override
+  String get recapCompareTitleWeek => 'Compared with last week';
+
+  @override
+  String get recapCompareTitleMonth => 'Compared with last month';
+
+  @override
+  String get recapRowTasks => 'Tasks finished';
+
+  @override
+  String get recapRowHabits => 'Habits kept';
+
+  @override
+  String get recapRowFocus => 'Focus time';
+
+  @override
+  String get recapRowMoved => 'Moved to next week';
+
+  @override
+  String get recapRowMovedMonth => 'Moved to next month';
+
+  @override
+  String recapChangeBetter(int count) {
+    return 'up $count';
+  }
+
+  @override
+  String recapChangeWorse(int count) {
+    return 'down $count';
+  }
+
+  @override
+  String get recapChangeSame => 'no change';
+
+  @override
+  String get recapChangeFirstPeriod => 'first time';
+
+  @override
+  String get recapChangeUp => 'up';
+
+  @override
+  String get recapChangeDown => 'down';
+
+  @override
+  String get recapFullNumbers => 'See the full numbers';
+
+  @override
+  String get weekdayMonday => 'Monday';
+
+  @override
+  String get weekdayTuesday => 'Tuesday';
+
+  @override
+  String get weekdayWednesday => 'Wednesday';
+
+  @override
+  String get weekdayThursday => 'Thursday';
+
+  @override
+  String get weekdayFriday => 'Friday';
+
+  @override
+  String get weekdaySaturday => 'Saturday';
+
+  @override
+  String get weekdaySunday => 'Sunday';
+
+  @override
+  String get noteOptionsTitle => 'Note options';
+
+  @override
+  String get noteOptionsButton => 'Note options';
+
+  @override
+  String get noteOptionsAdvancedTitle => 'Formatting tools';
+
+  @override
+  String get noteOptionsAdvancedBody =>
+      'Show bold, lists, links and code buttons while writing.';
+
+  @override
+  String get noteOptionsLinksTitle => 'Linked items';
+
+  @override
+  String get noteOptionsFilesTitle => 'Files';
+
+  @override
+  String noteOptionsFilesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+      zero: 'No files',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get noteOptionsDone => 'Done';
+
+  @override
+  String get noteWriteHint => 'Start writing…';
+
+  @override
+  String get widgetsTitle => 'Widgets';
+
+  @override
+  String get widgetsIntroTitle => 'Check Forge without opening it';
+
+  @override
+  String get widgetsIntroBody =>
+      'A widget puts one part of Forge straight on your home screen or desktop, so you can see what is happening at a glance.';
+
+  @override
+  String get widgetsAvailableTitle => 'Home screen widgets';
+
+  @override
+  String get widgetsDesktopTitle => 'Desktop widget';
+
+  @override
+  String get widgetsRefreshed => 'Widgets updated.';
+
+  @override
+  String get widgetsPreviewNotPublished =>
+      'Nothing published yet. Tap Refresh to fill this in.';
+
+  @override
+  String get widgetsPreviewEmpty => 'Nothing to show right now.';
+
+  @override
+  String get widgetsEmptyTodayTasks =>
+      'Nothing overdue or due today. The widget will say so too.';
+
+  @override
+  String get widgetsEmptyHabits => 'No habits are scheduled for today.';
+
+  @override
+  String get widgetsEmptyQuickNote =>
+      'No notes yet. Capture one from the widget and it lands in your Quick Note.';
+
+  @override
+  String get widgetsEmptyFocus =>
+      'No focus session is running. You can start one from the widget.';
+
+  @override
+  String get widgetsEmptyRoadmap =>
+      'None of your goals has a roadmap yet, so there is no progress to show.';
+
+  @override
+  String get widgetsActionsLabel => 'On the widget you can:';
+
+  @override
+  String get widgetsActionCompleteTask =>
+      'Tick a task off — without opening Forge';
+
+  @override
+  String get widgetsActionCheckHabit =>
+      'Check a habit in — without opening Forge';
+
+  @override
+  String get widgetsActionCapture =>
+      'Speak, write or paste a note — without opening Forge';
+
+  @override
+  String get widgetsActionFocusControls =>
+      'Start, pause and stop a session — without opening Forge';
+
+  @override
+  String get widgetsActionOpenOnly => 'Tap to open this list in Forge';
+
+  @override
+  String get widgetsCaptureNoTextField =>
+      'Android widgets cannot contain a text box, so Forge gives you three one-tap ways to capture instead. Nothing opens the app.';
+
+  @override
+  String get widgetsPreviewHidden => 'Hidden while previews are turned off.';
+
+  @override
+  String get widgetsPreviewLoading => 'Loading preview…';
+
+  @override
+  String get widgetsPreviewUnavailable => 'Preview unavailable.';
+
+  @override
+  String get widgetsRowsFewer => 'Show fewer rows';
+
+  @override
+  String get widgetsRowsMore => 'Show more rows';
+
+  @override
+  String get widgetSurfaceTodayTasksTitle => 'Today\'s tasks';
+
+  @override
+  String get widgetSurfaceTodayTasksBody =>
+      'Anything overdue, then what is due today.';
+
+  @override
+  String get widgetSurfaceHabitsTitle => 'Habit checklist';
+
+  @override
+  String get widgetSurfaceHabitsBody =>
+      'Tick today\'s habits off without opening Forge.';
+
+  @override
+  String get widgetSurfaceQuickNoteTitle => 'Quick note';
+
+  @override
+  String get widgetSurfaceQuickNoteBody =>
+      'Your most recent note, ready to read or open.';
+
+  @override
+  String get widgetSurfaceFocusTitle => 'Focus countdown';
+
+  @override
+  String get widgetSurfaceFocusBody =>
+      'The focus session that is running, or the next one.';
+
+  @override
+  String get widgetSurfaceRoadmapTitle => 'Roadmap progress';
+
+  @override
+  String get widgetSurfaceRoadmapBody => 'How far along your active goals are.';
+
+  @override
+  String widgetsRowsLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Showing $count rows',
+      one: 'Showing 1 row',
+    );
+    return '$_temp0';
+  }
 }

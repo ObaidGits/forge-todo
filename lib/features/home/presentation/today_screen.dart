@@ -11,6 +11,7 @@ import 'package:forge/core/ui/components/section.dart';
 import 'package:forge/core/ui/components/status_indicator.dart';
 import 'package:forge/core/ui/forge_component_tokens.dart';
 import 'package:forge/core/ui/forge_empty_state.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_surfaces.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/forge_typography.dart';
@@ -971,13 +972,18 @@ class _ReorderPanelState extends ConsumerState<_ReorderPanel> {
         .toList(growable: false);
 
     void announceMove(HomeSectionKind kind, int newIndex) {
-      setState(() {
-        _announcement = l10n.homeSectionMoved(
-          _titleFor(context, kind),
-          newIndex.clamp(0, kinds.length - 1) + 1,
-          kinds.length,
-        );
-      });
+      final String announcement = l10n.homeSectionMoved(
+        _titleFor(context, kind),
+        newIndex.clamp(0, kinds.length - 1) + 1,
+        kinds.length,
+      );
+      setState(() => _announcement = announcement);
+      // The same confirmation, visibly. Previously the only feedback was the
+      // polite live region below, so a sighted user got no acknowledgement that
+      // the new order had been saved — which is why a working, durably persisted
+      // feature read as a placeholder. The messenger keeps one message at a
+      // time, so a run of moves does not stack toasts.
+      showForgeMessage(context, announcement);
     }
 
     return Column(
@@ -1114,12 +1120,22 @@ final class _ReorderRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: ForgeSpacing.xxs),
       child: Row(
         children: <Widget>[
+          // The handle is a plain, fully-opaque icon inside the drag listener —
+          // NOT a disabled IconButton. As a button with `onPressed: null` it
+          // rendered at the disabled opacity and did nothing when tapped, so the
+          // whole reorder mode read as unimplemented even though dragging worked
+          // and persisted. Keyboard and screen-reader users move sections with
+          // the explicit up/down buttons beside it, so the handle itself is
+          // legitimately drag-only; it keeps its 48 dp target and its tooltip.
           ReorderableDragStartListener(
             index: index,
-            child: IconButton(
-              icon: const Icon(Icons.drag_handle),
-              tooltip: l10n.homeReorderDragHandle(title),
-              onPressed: null,
+            child: Tooltip(
+              message: l10n.homeReorderDragHandle(title),
+              child: const SizedBox(
+                width: ForgeSizes.minimumInteractiveDimension,
+                height: ForgeSizes.minimumInteractiveDimension,
+                child: Center(child: Icon(Icons.drag_handle)),
+              ),
             ),
           ),
           Expanded(

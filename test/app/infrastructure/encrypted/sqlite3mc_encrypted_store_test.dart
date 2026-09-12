@@ -68,7 +68,7 @@ void main() {
         final EncryptedStore fresh = await opener.open(
           EncryptedStoreRequest(
             generationDirectory: dir.path,
-            schemaVersion: 14,
+            schemaVersion: 19,
             keyLease: _RawKeyLease(_key(1)),
             expectFreshStore: true,
           ),
@@ -92,7 +92,7 @@ void main() {
         final EncryptedStore reopened = await opener2.open(
           EncryptedStoreRequest(
             generationDirectory: dir.path,
-            schemaVersion: 14,
+            schemaVersion: 19,
             keyLease: _RawKeyLease(_key(1)),
             expectFreshStore: false,
           ),
@@ -112,7 +112,7 @@ void main() {
           await opener.open(
                 EncryptedStoreRequest(
                   generationDirectory: dir.path,
-                  schemaVersion: 14,
+                  schemaVersion: 19,
                   keyLease: _RawKeyLease(_key(1)),
                   expectFreshStore: true,
                 ),
@@ -129,7 +129,7 @@ void main() {
       final EncryptedStore wrong = await opener2.open(
         EncryptedStoreRequest(
           generationDirectory: dir.path,
-          schemaVersion: 14,
+          schemaVersion: 19,
           keyLease: _RawKeyLease(_key(99)),
           expectFreshStore: false,
         ),
@@ -147,7 +147,7 @@ void main() {
       final EncryptedStore recovered = await opener3.open(
         EncryptedStoreRequest(
           generationDirectory: dir.path,
-          schemaVersion: 14,
+          schemaVersion: 19,
           keyLease: _RawKeyLease(_key(1)),
           expectFreshStore: false,
         ),

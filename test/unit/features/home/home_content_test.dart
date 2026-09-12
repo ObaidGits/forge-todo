@@ -2,6 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forge/features/home/application/home_content.dart';
 import 'package:forge/features/tasks/application/task_query_service.dart';
 
+/// A fixed wall anchor (UTC micros) for the focus-slot fixtures, so derived
+/// elapsed values are deterministic and independent of the machine clock.
+const int _anchorUtc = 1718452800000000; // 2024-06-15T12:00:00Z
+
 /// Today content slot tests (R-HOME-001, R-HOME-003).
 ///
 /// **Validates: Requirements R-HOME-001, R-HOME-003**
@@ -35,11 +39,40 @@ void main() {
       statusWire: statusWire,
       modeWire: 'count_up',
       accumulatedDurationSec: 60,
+      wallAnchorUtc: _anchorUtc,
     );
 
     test('isRunning is true only for the running status', () {
       expect(slot('running').isRunning, isTrue);
       expect(slot('paused').isRunning, isFalse);
+    });
+
+    test('running elapsed derives from the wall anchor, not the accumulated '
+        'anchor alone (R-FOCUS-002)', () {
+      // The regression this guards: a freshly started session has
+      // accumulatedDurationSec == 0 until its first pause. Rendering that value
+      // directly showed "Running" beside a frozen 00:00.
+      final FocusSlot fresh = FocusSlot(
+        sessionId: 's1',
+        statusWire: 'running',
+        modeWire: 'count_up',
+        accumulatedDurationSec: 0,
+        wallAnchorUtc: _anchorUtc,
+      );
+      expect(fresh.elapsedSecAt(_anchorUtc), 0);
+      expect(fresh.elapsedSecAt(_anchorUtc + 90 * 1000000), 90);
+    });
+
+    test('running elapsed adds the segment on top of accumulated work', () {
+      expect(slot('running').elapsedSecAt(_anchorUtc + 30 * 1000000), 60 + 30);
+    });
+
+    test('paused elapsed reports the durable anchor and does not advance', () {
+      expect(slot('paused').elapsedSecAt(_anchorUtc + 30 * 1000000), 60);
+    });
+
+    test('a backwards clock never yields a negative elapsed', () {
+      expect(slot('running').elapsedSecAt(_anchorUtc - 30 * 1000000), 60);
     });
 
     test('isPaused is true only for the paused status', () {

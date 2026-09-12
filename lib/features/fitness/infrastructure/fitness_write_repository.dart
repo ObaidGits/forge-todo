@@ -540,4 +540,39 @@ final class FitnessWriteRepository {
         ))
         .go();
   }
+
+  Future<int> currentEpoch(String profileId) async {
+    scope.ensureActive();
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT COALESCE(MAX(epoch), 0) AS e FROM sync_cursors '
+          'WHERE profile_id = ?',
+          variables: <Variable<Object>>[Variable<String>(profileId)],
+        )
+        .get();
+    return rows.single.data['e'] as int;
+  }
+
+  /// True when the owning life area exists locally.
+  ///
+  /// This table carries a composite FK onto `life_areas (profile_id, id)`, and
+  /// SQLite's `OR IGNORE` conflict algorithm does not cover foreign keys — so a
+  /// row that outran its area raises a bare `SqliteException` and rolls back the
+  /// whole page instead of deferring one row. In a first-device staged merge that
+  /// rollback aborts the entire bootstrap, permanently, because the same row is
+  /// replayed on every retry (measured on-device as
+  /// `sync.bootstrap.activate.RemoteChangeApplyException.<type>.SqliteException`).
+  Future<bool> lifeAreaExists(String profileId, String lifeAreaId) async {
+    scope.ensureActive();
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT 1 FROM life_areas WHERE profile_id = ? AND id = ? LIMIT 1',
+          variables: <Variable<Object>>[
+            Variable<String>(profileId),
+            Variable<String>(lifeAreaId),
+          ],
+        )
+        .get();
+    return rows.isNotEmpty;
+  }
 }

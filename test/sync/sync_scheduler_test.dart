@@ -51,6 +51,29 @@ SyncScheduler _scheduler({
   environment: environment,
 );
 
+List<int> _failureDelays(int seed) {
+  final FakeMonotonicClock clock = FakeMonotonicClock();
+  final SyncScheduler scheduler = _scheduler(
+    clock: clock,
+    entropy: SeededJitterEntropy(seed),
+  );
+  scheduler.trigger(SyncTriggerSource.appLaunch);
+  final List<int> delays = <int>[];
+  for (int attempt = 0; attempt < 12; attempt += 1) {
+    expect(scheduler.pollDueWork(), SyncWorkKind.pushAndPull);
+    scheduler.onSyncFailed();
+    final int now = clock.now().elapsedSinceBoot.inMicroseconds;
+    final int delay = scheduler.nextWakeMicros()! - now;
+    expect(
+      delay,
+      inInclusiveRange(0, _backoff().ceilingFor(attempt).inMicroseconds),
+    );
+    delays.add(delay);
+    clock.advance(Duration(microseconds: delay));
+  }
+  return delays;
+}
+
 void main() {
   group('Debounced local edits', () {
     testWithEvidence(
@@ -344,6 +367,69 @@ void main() {
         scheduler.onSyncSucceeded();
         // After completion the queued manual request runs.
         expect(scheduler.pollDueWork(), SyncWorkKind.pushAndPull);
+      },
+    );
+
+    testWithEvidence(
+      _evidence('SEEDED-JITTER-DETERMINISTIC-AND-CAPPED'),
+      'seeded full jitter is deterministic and never exceeds maximum delay',
+      () {
+        for (int seed = 0; seed < 100; seed += 1) {
+          final List<int> first = _failureDelays(seed);
+          final List<int> second = _failureDelays(seed);
+          expect(second, first, reason: 'jitter drifted for seed=$seed');
+          expect(
+            first,
+            everyElement(lessThanOrEqualTo(_backoff().cap.inMicroseconds)),
+            reason: 'backoff cap exceeded for seed=$seed',
+          );
+        }
+      },
+    );
+  });
+
+  group('Data-saver and battery classification', () {
+    testWithEvidence(
+      _evidence('LOCAL-COMMIT-REQUIRED-UNDER-DATA-SAVER'),
+      'foreground committed work is not deferred by data-saver',
+      () {
+        final FakeMonotonicClock clock = FakeMonotonicClock();
+        final SyncScheduler scheduler = _scheduler(
+          clock: clock,
+          environment: _meteredSaver,
+        );
+        scheduler.noteLocalEdit();
+        clock.advance(const Duration(seconds: 2));
+        expect(scheduler.pollDueWork(), SyncWorkKind.push);
+      },
+    );
+
+    testWithEvidence(
+      _evidence('BATTERY-DEFERS-ONLY-OPPORTUNISTIC'),
+      'battery constraint holds background work but not foreground reconcile',
+      () {
+        final SyncScheduler scheduler = _scheduler();
+        scheduler.updateBatteryConstraint(true);
+        scheduler.trigger(SyncTriggerSource.appBackground);
+        expect(scheduler.pollDueWork(), SyncWorkKind.none);
+
+        scheduler.trigger(SyncTriggerSource.appResume);
+        expect(scheduler.pollDueWork(), SyncWorkKind.pushAndPull);
+        scheduler.onSyncSucceeded();
+
+        scheduler.updateBatteryConstraint(false);
+        expect(scheduler.batteryConstrained, isFalse);
+      },
+    );
+
+    testWithEvidence(
+      _evidence('REALTIME-REQUIRED-UNDER-CONSTRAINTS'),
+      'foreground realtime pull hint is not deferred by saver or battery',
+      () {
+        final SyncScheduler scheduler = _scheduler(environment: _meteredSaver);
+        scheduler.updateBatteryConstraint(true);
+        scheduler.noteRealtimeHint();
+        expect(scheduler.pollDueWork(), SyncWorkKind.pull);
       },
     );
   });

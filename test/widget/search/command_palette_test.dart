@@ -35,8 +35,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Opens the palette by its binding rather than its app-bar button.
+  ///
+  /// The bolt button is now desktop-only — it is meaningless on touch, where its
+  /// tooltip never appears — while the shortcut stays bound on every platform.
+  /// These tests are about the palette's content, so they use the path that does
+  /// not depend on which shell is hosting it. The button's own
+  /// desktop-visible/mobile-hidden behaviour is covered by the scaffold suite.
   Future<void> openPalette(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Command palette'));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
   }
 

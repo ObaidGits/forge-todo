@@ -438,6 +438,17 @@ class _ActionRowState extends State<ActionRow> {
                   )
                 : foreground,
             decoration: s.isCompleted ? TextDecoration.lineThrough : null,
+            // Forge's body roles carry generous line height (bodyLarge is
+            // 16/24 = 1.5). Under the default *proportional* leading, that extra
+            // space is distributed around the glyphs while the strike is placed
+            // from the line box, which drags the rule up towards the ascenders
+            // and reads as a border above the text rather than a strike through
+            // it. Even leading centres the glyphs in the line box, so the rule
+            // lands on the text's optical centre. Layout is unchanged: the line
+            // height is identical, only the glyphs' position within it moves.
+            leadingDistribution: s.isCompleted
+                ? TextLeadingDistribution.even
+                : null,
           ),
         ),
         if (metaChips.isNotEmpty || s.metadata.isNotEmpty || s.relation != null)

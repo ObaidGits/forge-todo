@@ -182,6 +182,44 @@ final fitnessWorkoutDetailProvider = FutureProvider.autoDispose
       return FitnessWorkoutDetail(session: session, exercises: composed);
     });
 
+/// The composed detail of one workout template: the plan itself plus its ordered
+/// planned exercises (R-FIT-001).
+final class FitnessTemplateDetail {
+  const FitnessTemplateDetail({
+    required this.template,
+    required this.exercises,
+  });
+
+  final WorkoutTemplate template;
+  final List<TemplateExercise> exercises;
+}
+
+/// Loads one template and its planned exercises. Auto-disposes with the route.
+///
+/// Returns null when the stack is not wired or the template is gone, so the
+/// surface can say so instead of rendering an empty plan that looks valid.
+final fitnessTemplateDetailProvider = FutureProvider.autoDispose
+    .family<FitnessTemplateDetail?, String>((Ref ref, String templateId) async {
+      final ProfileId? profile = ref.watch(fitnessProfileProvider);
+      final FitnessQueryService? query = ref.watch(fitnessQueryServiceProvider);
+      if (profile == null || query == null) {
+        return null;
+      }
+      final List<WorkoutTemplate> all = await query.workoutTemplates(
+        profile.value,
+      );
+      final WorkoutTemplate? template = all
+          .where((WorkoutTemplate t) => t.id.value == templateId)
+          .firstOrNull;
+      if (template == null) {
+        return null;
+      }
+      return FitnessTemplateDetail(
+        template: template,
+        exercises: await query.templateExercises(profile.value, templateId),
+      );
+    });
+
 // ---------------------------------------------------------------------------
 // Transient feedback.
 // ---------------------------------------------------------------------------
@@ -288,12 +326,107 @@ final class FitnessActionsController extends Notifier<FitnessFeedback> {
     );
   }
 
+  /// Appends one planned exercise to an existing template (R-FIT-001).
+  Future<bool> addTemplateExercise({
+    required WorkoutTemplateId templateId,
+    required String name,
+    int? targetSets,
+    int? targetReps,
+  }) async {
+    if (!_wired) {
+      state = const FitnessFeedbackError(_unavailableFailure);
+      return false;
+    }
+    return _run(
+      () => _commands!.addTemplateExercise(
+        commandId: _id(),
+        profileId: _profile!,
+        templateId: templateId,
+        input: AddTemplateExerciseInput(
+          name: name,
+          targetSets: targetSets,
+          targetReps: targetReps,
+        ),
+      ),
+    );
+  }
+
+  /// Starts a workout from [template], pre-filling the exercises it plans.
+  ///
+  /// This is what makes a template worth having: the session records WHICH plan it
+  /// came from, and opens already listing what to do, so the plan is reused rather
+  /// than retyped. Returns the new session id, or null on failure.
+  Future<String?> startWorkoutFromTemplate({
+    required WorkoutTemplate template,
+    required List<TemplateExercise> exercises,
+  }) async {
+    if (!_wired) {
+      state = const FitnessFeedbackError(_unavailableFailure);
+      return null;
+    }
+    final String sessionId = _uuid();
+    final bool ok = await _run(
+      () => _commands!.logWorkoutSession(
+        commandId: _id(),
+        profileId: _profile!,
+        sessionId: WorkoutSessionId(sessionId),
+        input: LogWorkoutSessionInput(
+          lifeAreaId: template.lifeAreaId.value,
+          title: template.title,
+          startedAtUtc: _nowUtc,
+          templateId: template.id.value,
+          // Exercises come across with no sets: the plan says what to do, the
+          // sets record what was actually done, and they are added as each one
+          // is finished.
+          exercises: <ExerciseLogInput>[
+            for (final TemplateExercise exercise in exercises)
+              ExerciseLogInput(name: exercise.name, rank: exercise.rank),
+          ],
+        ),
+      ),
+    );
+    return ok ? sessionId : null;
+  }
+
+  /// Records one performed set against an exercise in an existing session
+  /// (R-FIT-001, R-FIT-002).
+  Future<bool> logSet({
+    required WorkoutSessionId sessionId,
+    required String exerciseLogId,
+    int? reps,
+    num? weightValue,
+    String? weightUnit,
+  }) async {
+    if (!_wired) {
+      state = const FitnessFeedbackError(_unavailableFailure);
+      return false;
+    }
+    return _run(
+      () => _commands!.logSet(
+        commandId: _id(),
+        profileId: _profile!,
+        sessionId: sessionId,
+        input: LogSetInput(
+          exerciseLogId: exerciseLogId,
+          reps: reps,
+          weightValue: weightValue,
+          weightUnit: weightUnit,
+        ),
+      ),
+    );
+  }
+
   /// Records a body-weight measurement, preserving the entered value/unit
   /// verbatim (R-FIT-002). Returns true on success.
   Future<bool> recordBodyWeight({
     required num value,
     required String unit,
     required LifeAreaId lifeAreaId,
+
+    /// When the weigh-in happened. Defaults to now; passed explicitly so a
+    /// forgotten day can still be recorded, which is the whole point of keeping
+    /// a weight history.
+    int? measuredAtUtc,
   }) async {
     if (!_wired) {
       state = const FitnessFeedbackError(_unavailableFailure);
@@ -308,7 +441,7 @@ final class FitnessActionsController extends Notifier<FitnessFeedback> {
           lifeAreaId: lifeAreaId.value,
           value: value,
           unit: unit,
-          measuredAtUtc: _nowUtc,
+          measuredAtUtc: measuredAtUtc ?? _nowUtc,
         ),
       ),
     );
@@ -329,13 +462,7 @@ final class FitnessActionsController extends Notifier<FitnessFeedback> {
     }
   }
 
-  String _uuid() {
-    // A presentation-owned unique id for a new record. The value is only an
-    // opaque identifier; the durable id validation lives in the domain.
-    final int micros = DateTime.now().toUtc().microsecondsSinceEpoch;
-    final String salt = _random.nextInt(1 << 32).toRadixString(16);
-    return 'fit-$micros-$salt';
-  }
+  String _uuid() => generateFitnessRecordId(random: _random);
 }
 
 final NotifierProvider<FitnessActionsController, FitnessFeedback>
@@ -387,4 +514,37 @@ final class _SystemUtcClock implements Clock {
 
   @override
   String timezoneId() => 'UTC';
+}
+
+/// A fresh UUIDv7 for a new fitness record.
+///
+/// It MUST be a real UUIDv7. Ids reach the router — `/fitness/<id>` and
+/// `/fitness/template/<id>` — and the URI policy admits a path segment only when
+/// it matches the UUIDv7 shape. The previous `fit-<micros>-<salt>` format did not,
+/// so opening a saved workout or plan was refused with "This link cannot be
+/// opened" before the screen was ever built.
+///
+/// Time-ordered like the app's `UuidV7Generator`, so ids minted here sort
+/// alongside ids minted in infrastructure instead of interleaving randomly.
+///
+/// Top-level and parameterised so the id shape can be asserted directly; the bug
+/// it replaces was invisible to every test that used a hand-written constant id.
+String generateFitnessRecordId({int? atMillis, Random? random}) {
+  final Random rng = random ?? Random();
+  final int millis = atMillis ?? DateTime.now().toUtc().millisecondsSinceEpoch;
+  final String timeHigh = millis
+      .toRadixString(16)
+      .padLeft(12, '0')
+      .substring(0, 12);
+  String hex(int bytes) => List<String>.generate(
+    bytes,
+    (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
+  // Version 7 in the high nibble of octet 6, and the RFC 4122 variant bits
+  // (0b10xx) in octet 8 — the two constraints the policy's pattern checks.
+  final String randA = rng.nextInt(0x1000).toRadixString(16).padLeft(3, '0');
+  final int variant = 0x8 + rng.nextInt(4);
+  final String randB = rng.nextInt(0x1000).toRadixString(16).padLeft(3, '0');
+  return '${timeHigh.substring(0, 8)}-${timeHigh.substring(8, 12)}'
+      '-7$randA-${variant.toRadixString(16)}$randB-${hex(6)}';
 }

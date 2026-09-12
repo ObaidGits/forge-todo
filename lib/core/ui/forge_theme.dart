@@ -102,6 +102,17 @@ abstract final class ForgeTheme {
       // The check glyph itself is the non-colour carrier (`NFR-A11Y-003`).
       checkboxTheme: _checkboxTheme(colors, semantic, highContrast),
       focusColor: colors.primary.withValues(alpha: 0.18),
+      // Transient messages float and are swiped away horizontally
+      // (`UXR-FBK-001`). Both choices are deliberate: the framework default is a
+      // *fixed* bar dismissed *downwards*, which on a compact viewport sits under
+      // the navigation bar and fights the capture FAB, and whose dismiss gesture
+      // collides with the bottom-sheet drag direction. Duration and the close
+      // affordance are decided per message tier by `showForgeMessage`, never here.
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        dismissDirection: DismissDirection.horizontal,
+        insetPadding: EdgeInsets.all(ForgeSpacing.md),
+      ),
       inputDecorationTheme: const InputDecorationTheme(
         border: OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(ForgeRadii.control)),

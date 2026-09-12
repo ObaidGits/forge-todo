@@ -25,7 +25,12 @@ void main() {
     WidgetTester tester,
   ) async {
     final String id = await h.createNote(title: 'My note', body: 'hello');
-    await h.pumpApp(tester, initialLocation: '/notes/$id');
+    await h.pumpApp(
+      tester,
+      initialLocation: '/notes/$id',
+      // The formatting toolbar is opt-in now; this test is about the toolbar.
+      advancedFormatting: true,
+    );
 
     expect(find.text('My note'), findsOneWidget);
     expect(find.byTooltip('Bold'), findsOneWidget);
@@ -37,7 +42,12 @@ void main() {
     WidgetTester tester,
   ) async {
     final String id = await h.createNote(title: 'Fmt', body: '');
-    await h.pumpApp(tester, initialLocation: '/notes/$id');
+    await h.pumpApp(
+      tester,
+      initialLocation: '/notes/$id',
+      // The formatting toolbar is opt-in now; this test is about the toolbar.
+      advancedFormatting: true,
+    );
 
     await tester.tap(find.byTooltip('Bold'));
     await tester.pumpAndSettle();
@@ -54,7 +64,9 @@ void main() {
     );
     await h.pumpApp(tester, initialLocation: '/notes/$id');
 
-    await tester.tap(find.text('Preview'));
+    // Edit/Preview is a single icon toggle now, not a labelled segmented
+    // button — the labels cost a full row of height on every note.
+    await tester.tap(find.byKey(const Key('note-mode-toggle')));
     await tester.pumpAndSettle();
 
     expect(find.text('Heading One'), findsOneWidget);
@@ -158,7 +170,9 @@ void main() {
       initialLocation: '/notes/$id',
       externalHosts: <String>{'example.com'},
     );
-    await tester.tap(find.text('Preview'));
+    // Edit/Preview is a single icon toggle now, not a labelled segmented
+    // button — the labels cost a full row of height on every note.
+    await tester.tap(find.byKey(const Key('note-mode-toggle')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(InkWell, 'evil'));
@@ -181,7 +195,9 @@ void main() {
         initialLocation: '/notes/$id',
         externalHosts: <String>{'example.com'},
       );
-      await tester.tap(find.text('Preview'));
+      // Edit/Preview is a single icon toggle now, not a labelled segmented
+      // button — the labels cost a full row of height on every note.
+      await tester.tap(find.byKey(const Key('note-mode-toggle')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.widgetWithText(InkWell, 'site'));
@@ -219,7 +235,9 @@ void main() {
     );
     await h.pumpApp(tester, initialLocation: '/notes/$source');
 
-    await tester.tap(find.text('Preview'));
+    // Edit/Preview is a single icon toggle now, not a labelled segmented
+    // button — the labels cost a full row of height on every note.
+    await tester.tap(find.byKey(const Key('note-mode-toggle')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(InkWell, 'Target Note'));
     await tester.pumpAndSettle();
@@ -240,7 +258,9 @@ void main() {
     );
     await h.pumpApp(tester, initialLocation: '/notes/$source');
 
-    await tester.tap(find.text('Preview'));
+    // Edit/Preview is a single icon toggle now, not a labelled segmented
+    // button — the labels cost a full row of height on every note.
+    await tester.tap(find.byKey(const Key('note-mode-toggle')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(InkWell, 'Ledger'));
     await tester.pumpAndSettle();
@@ -262,7 +282,9 @@ void main() {
     );
     await h.pumpApp(tester, initialLocation: '/notes/$source');
 
-    await tester.tap(find.text('Preview'));
+    // Edit/Preview is a single icon toggle now, not a labelled segmented
+    // button — the labels cost a full row of height on every note.
+    await tester.tap(find.byKey(const Key('note-mode-toggle')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(InkWell, 'Ledger'));
     await tester.pumpAndSettle();
@@ -293,7 +315,9 @@ void main() {
     );
     await h.pumpApp(tester, initialLocation: '/notes/$source');
 
-    await tester.tap(find.text('Preview'));
+    // Edit/Preview is a single icon toggle now, not a labelled segmented
+    // button — the labels cost a full row of height on every note.
+    await tester.tap(find.byKey(const Key('note-mode-toggle')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(InkWell, 'Ledger'));
     await tester.pumpAndSettle();
@@ -314,7 +338,9 @@ void main() {
     );
     await h.pumpApp(tester, initialLocation: '/notes/$source');
 
-    await tester.tap(find.text('Preview'));
+    // Edit/Preview is a single icon toggle now, not a labelled segmented
+    // button — the labels cost a full row of height on every note.
+    await tester.tap(find.byKey(const Key('note-mode-toggle')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(InkWell, 'Fresh Idea'));
     await tester.pumpAndSettle();
@@ -342,7 +368,9 @@ void main() {
     );
     await h.pumpApp(tester, initialLocation: '/notes/$source');
 
-    await tester.tap(find.text('Preview'));
+    // Edit/Preview is a single icon toggle now, not a labelled segmented
+    // button — the labels cost a full row of height on every note.
+    await tester.tap(find.byKey(const Key('note-mode-toggle')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(InkWell, 'Fresh Idea'));
     await tester.pumpAndSettle();

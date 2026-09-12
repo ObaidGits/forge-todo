@@ -38,7 +38,11 @@ void main() {
 
     // Agenda-first composition: the Agenda section and its reference render.
     expect(find.text('Agenda (1)'), findsOneWidget);
-    expect(find.textContaining('task-abc'), findsOneWidget);
+    // The row shows the reference type plus a short tie-breaker, not the full
+    // entity id: a raw uuid identified nothing to the user and made every
+    // reference of the same type look identical.
+    expect(find.textContaining('#sk-abc'), findsOneWidget);
+    expect(find.textContaining('task-abc'), findsNothing);
   });
 
   testWidgets('date navigation moves the shown planning day', (
@@ -80,8 +84,11 @@ void main() {
 
       // The non-negotiable promise is stated plainly in the preview.
       expect(find.text('Task dates will not change.'), findsOneWidget);
+      // Same here: the carry-forward choice stays distinguishable via a short
+      // suffix rather than a full uuid.
       // The incomplete reference from the previous day is offered.
-      expect(find.textContaining('task-carry'), findsOneWidget);
+      expect(find.textContaining('#-carry'), findsOneWidget);
+      expect(find.textContaining('task-carry'), findsNothing);
     },
   );
 

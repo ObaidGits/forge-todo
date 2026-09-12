@@ -20,6 +20,7 @@ import 'package:forge/features/home/application/home_layout_store.dart';
 import 'package:forge/features/home/application/home_query_service.dart';
 import 'package:forge/features/home/domain/home_layout.dart';
 import 'package:forge/features/home/domain/home_section.dart';
+import 'package:forge/features/home/domain/home_timing_constants.dart';
 import 'package:forge/features/learning/application/learning_activity_contract.dart';
 import 'package:forge/features/learning/application/learning_resume_contract.dart';
 import 'package:forge/features/tasks/application/task_command_service.dart';
@@ -104,6 +105,18 @@ final Provider<FocusCommandService?> homeFocusCommandServiceProvider =
 /// in-memory store so the app is usable before persistence is wired.
 final Provider<HomeLayoutStore> homeLayoutStoreProvider =
     Provider<HomeLayoutStore>((Ref ref) => InMemoryHomeLayoutStore());
+
+/// A one-second ticker used ONLY to recompute the Today focus slot's displayed
+/// elapsed time from its durable anchors (R-FOCUS-002, R-HOME-001).
+///
+/// It is cosmetic: nothing here is persisted and no read is re-issued — the card
+/// re-derives `FocusSlot.elapsedSecAt` from the anchor it already holds. Home
+/// owns its own ticker rather than reaching into the focus feature's
+/// presentation, which the layering rules forbid. Auto-disposes, so the periodic
+/// timer stops as soon as no Today surface is watching it.
+final focusSlotTickerProvider = StreamProvider.autoDispose<int>((Ref ref) {
+  return Stream<int>.periodic(kFocusSlotTickInterval, (int tick) => tick);
+});
 
 /// Trusted clock for planning-day computation.
 final Provider<Clock> homeClockProvider = Provider<Clock>(
@@ -289,6 +302,40 @@ final class HomeController extends AsyncNotifier<HomeState> {
       commandId: ref.read(commandIdFactoryProvider)(),
       profileId: profile,
       input: StartFocusSessionInput.countUp(lifeAreaId: lifeAreaId.value),
+    );
+    if (result is Success<CommittedCommandResult>) {
+      reload();
+    } else if (result is Failed<CommittedCommandResult> &&
+        result.failure.code == focusSessionAlreadyOpenCode) {
+      // The one-open constraint rejected the start (R-FOCUS-003) because this
+      // slot was rendering stale "no session" state. Re-read so Today shows the
+      // session that is actually running rather than leaving the start button
+      // sitting there failing.
+      reload();
+    }
+    return result;
+  }
+
+  /// Ends the open focus session from Today, keeping the work it recorded
+  /// (R-HOME-003, R-FOCUS-003).
+  ///
+  /// Stopping is reachable from the same surface that started the session, so a
+  /// running timer is never a one-way door. Reloads Today on commit so the slot
+  /// returns to its start state (R-HOME-005).
+  Future<Result<CommittedCommandResult>> endFocus({
+    required String sessionId,
+  }) async {
+    final FocusCommandService? commands = ref.read(
+      homeFocusCommandServiceProvider,
+    );
+    final ProfileId? profile = ref.read(activeProfileProvider);
+    if (commands == null || profile == null) {
+      return const Failed<CommittedCommandResult>(_unavailableFailure);
+    }
+    final Result<CommittedCommandResult> result = await commands.end(
+      commandId: ref.read(commandIdFactoryProvider)(),
+      profileId: profile,
+      input: EndFocusSessionInput(sessionId: sessionId),
     );
     if (result is Success<CommittedCommandResult>) {
       reload();

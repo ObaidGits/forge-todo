@@ -29,6 +29,17 @@ class $ProfilesTable extends Profiles
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _avatarUrlMeta = const VerificationMeta(
+    'avatarUrl',
+  );
+  @override
+  late final GeneratedColumn<String> avatarUrl = GeneratedColumn<String>(
+    'avatar_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _localeMeta = const VerificationMeta('locale');
   @override
   late final GeneratedColumn<String> locale = GeneratedColumn<String>(
@@ -134,6 +145,7 @@ class $ProfilesTable extends Profiles
   List<GeneratedColumn> get $columns => [
     id,
     displayName,
+    avatarUrl,
     locale,
     timezoneId,
     weekStart,
@@ -171,6 +183,12 @@ class $ProfilesTable extends Profiles
       );
     } else if (isInserting) {
       context.missing(_displayNameMeta);
+    }
+    if (data.containsKey('avatar_url')) {
+      context.handle(
+        _avatarUrlMeta,
+        avatarUrl.isAcceptableOrUnknown(data['avatar_url']!, _avatarUrlMeta),
+      );
     }
     if (data.containsKey('locale')) {
       context.handle(
@@ -269,6 +287,10 @@ class $ProfilesTable extends Profiles
         DriftSqlType.string,
         data['${effectivePrefix}display_name'],
       )!,
+      avatarUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}avatar_url'],
+      ),
       locale: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}locale'],
@@ -317,6 +339,28 @@ class $ProfilesTable extends Profiles
 class ProfileRow extends DataClass implements Insertable<ProfileRow> {
   final String id;
   final String displayName;
+
+  /// Account avatar URL supplied by the identity provider at sign-in, or null.
+  ///
+  /// A **URL only** — the image bytes are never stored in the database.
+  ///
+  /// **Deliberately not replicated.** It looks like something that should sync,
+  /// but it must not: every device signs into the *same* account and therefore
+  /// receives the *same* URL from the provider on its own sign-in. Replicating it
+  /// would add an outbox path, a projection field, and a conflict surface to
+  /// distribute a value each device already has first-hand. `profiles` is
+  /// local-only in the replication manifest, and this column stays inside that
+  /// boundary.
+  ///
+  /// Two consequences for readers:
+  ///
+  ///  * Fetching it is network egress from an app that otherwise makes none, so
+  ///    the image is fetched **once per device and cached on disk**, never on
+  ///    every paint. Re-fetching per render would report every app-open to the
+  ///    identity provider.
+  ///  * Provider avatar URLs rotate and expire, so this value goes stale. Every
+  ///    reader must fall back to initials rather than render a broken image.
+  final String? avatarUrl;
   final String locale;
   final String timezoneId;
   final int weekStart;
@@ -329,6 +373,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
   const ProfileRow({
     required this.id,
     required this.displayName,
+    this.avatarUrl,
     required this.locale,
     required this.timezoneId,
     required this.weekStart,
@@ -344,6 +389,9 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['display_name'] = Variable<String>(displayName);
+    if (!nullToAbsent || avatarUrl != null) {
+      map['avatar_url'] = Variable<String>(avatarUrl);
+    }
     map['locale'] = Variable<String>(locale);
     map['timezone_id'] = Variable<String>(timezoneId);
     map['week_start'] = Variable<int>(weekStart);
@@ -364,6 +412,9 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     return ProfilesCompanion(
       id: Value(id),
       displayName: Value(displayName),
+      avatarUrl: avatarUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(avatarUrl),
       locale: Value(locale),
       timezoneId: Value(timezoneId),
       weekStart: Value(weekStart),
@@ -386,6 +437,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     return ProfileRow(
       id: serializer.fromJson<String>(json['id']),
       displayName: serializer.fromJson<String>(json['displayName']),
+      avatarUrl: serializer.fromJson<String?>(json['avatarUrl']),
       locale: serializer.fromJson<String>(json['locale']),
       timezoneId: serializer.fromJson<String>(json['timezoneId']),
       weekStart: serializer.fromJson<int>(json['weekStart']),
@@ -405,6 +457,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'displayName': serializer.toJson<String>(displayName),
+      'avatarUrl': serializer.toJson<String?>(avatarUrl),
       'locale': serializer.toJson<String>(locale),
       'timezoneId': serializer.toJson<String>(timezoneId),
       'weekStart': serializer.toJson<int>(weekStart),
@@ -422,6 +475,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
   ProfileRow copyWith({
     String? id,
     String? displayName,
+    Value<String?> avatarUrl = const Value.absent(),
     String? locale,
     String? timezoneId,
     int? weekStart,
@@ -434,6 +488,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
   }) => ProfileRow(
     id: id ?? this.id,
     displayName: displayName ?? this.displayName,
+    avatarUrl: avatarUrl.present ? avatarUrl.value : this.avatarUrl,
     locale: locale ?? this.locale,
     timezoneId: timezoneId ?? this.timezoneId,
     weekStart: weekStart ?? this.weekStart,
@@ -451,6 +506,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       displayName: data.displayName.present
           ? data.displayName.value
           : this.displayName,
+      avatarUrl: data.avatarUrl.present ? data.avatarUrl.value : this.avatarUrl,
       locale: data.locale.present ? data.locale.value : this.locale,
       timezoneId: data.timezoneId.present
           ? data.timezoneId.value
@@ -480,6 +536,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     return (StringBuffer('ProfileRow(')
           ..write('id: $id, ')
           ..write('displayName: $displayName, ')
+          ..write('avatarUrl: $avatarUrl, ')
           ..write('locale: $locale, ')
           ..write('timezoneId: $timezoneId, ')
           ..write('weekStart: $weekStart, ')
@@ -497,6 +554,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
   int get hashCode => Object.hash(
     id,
     displayName,
+    avatarUrl,
     locale,
     timezoneId,
     weekStart,
@@ -513,6 +571,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       (other is ProfileRow &&
           other.id == this.id &&
           other.displayName == this.displayName &&
+          other.avatarUrl == this.avatarUrl &&
           other.locale == this.locale &&
           other.timezoneId == this.timezoneId &&
           other.weekStart == this.weekStart &&
@@ -527,6 +586,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
 class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
   final Value<String> id;
   final Value<String> displayName;
+  final Value<String?> avatarUrl;
   final Value<String> locale;
   final Value<String> timezoneId;
   final Value<int> weekStart;
@@ -540,6 +600,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
   const ProfilesCompanion({
     this.id = const Value.absent(),
     this.displayName = const Value.absent(),
+    this.avatarUrl = const Value.absent(),
     this.locale = const Value.absent(),
     this.timezoneId = const Value.absent(),
     this.weekStart = const Value.absent(),
@@ -554,6 +615,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
   ProfilesCompanion.insert({
     required String id,
     required String displayName,
+    this.avatarUrl = const Value.absent(),
     required String locale,
     required String timezoneId,
     required int weekStart,
@@ -576,6 +638,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
   static Insertable<ProfileRow> custom({
     Expression<String>? id,
     Expression<String>? displayName,
+    Expression<String>? avatarUrl,
     Expression<String>? locale,
     Expression<String>? timezoneId,
     Expression<int>? weekStart,
@@ -590,6 +653,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (displayName != null) 'display_name': displayName,
+      if (avatarUrl != null) 'avatar_url': avatarUrl,
       if (locale != null) 'locale': locale,
       if (timezoneId != null) 'timezone_id': timezoneId,
       if (weekStart != null) 'week_start': weekStart,
@@ -607,6 +671,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
   ProfilesCompanion copyWith({
     Value<String>? id,
     Value<String>? displayName,
+    Value<String?>? avatarUrl,
     Value<String>? locale,
     Value<String>? timezoneId,
     Value<int>? weekStart,
@@ -621,6 +686,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     return ProfilesCompanion(
       id: id ?? this.id,
       displayName: displayName ?? this.displayName,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
       locale: locale ?? this.locale,
       timezoneId: timezoneId ?? this.timezoneId,
       weekStart: weekStart ?? this.weekStart,
@@ -643,6 +709,9 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     }
     if (displayName.present) {
       map['display_name'] = Variable<String>(displayName.value);
+    }
+    if (avatarUrl.present) {
+      map['avatar_url'] = Variable<String>(avatarUrl.value);
     }
     if (locale.present) {
       map['locale'] = Variable<String>(locale.value);
@@ -684,6 +753,7 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
     return (StringBuffer('ProfilesCompanion(')
           ..write('id: $id, ')
           ..write('displayName: $displayName, ')
+          ..write('avatarUrl: $avatarUrl, ')
           ..write('locale: $locale, ')
           ..write('timezoneId: $timezoneId, ')
           ..write('weekStart: $weekStart, ')
@@ -45284,9 +45354,9 @@ abstract class _$ForgeSchemaDatabase extends GeneratedDatabase {
     'ix_devices_profile_revoked',
     'CREATE INDEX ix_devices_profile_revoked ON devices (profile_id, revoked_at_utc)',
   );
-  late final Index uxLifeAreasName = Index(
-    'ux_life_areas_name',
-    'CREATE UNIQUE INDEX ux_life_areas_name ON life_areas (profile_id, normalized_name) WHERE deleted_at_utc IS NULL',
+  late final Index ixLifeAreasName = Index(
+    'ix_life_areas_name',
+    'CREATE INDEX ix_life_areas_name ON life_areas (profile_id, normalized_name) WHERE deleted_at_utc IS NULL',
   );
   late final Index uxLifeAreasDefault = Index(
     'ux_life_areas_default',
@@ -45296,9 +45366,9 @@ abstract class _$ForgeSchemaDatabase extends GeneratedDatabase {
     'ix_life_areas_rank',
     'CREATE INDEX ix_life_areas_rank ON life_areas (profile_id, rank)',
   );
-  late final Index uxTagsName = Index(
-    'ux_tags_name',
-    'CREATE UNIQUE INDEX ux_tags_name ON tags (profile_id, normalized_name) WHERE deleted_at_utc IS NULL',
+  late final Index ixTagsName = Index(
+    'ix_tags_name',
+    'CREATE INDEX ix_tags_name ON tags (profile_id, normalized_name) WHERE deleted_at_utc IS NULL',
   );
   late final Index ixEntityTagsReverse = Index(
     'ix_entity_tags_reverse',
@@ -45965,10 +46035,10 @@ abstract class _$ForgeSchemaDatabase extends GeneratedDatabase {
     waterEvents,
     uxProfilesActive,
     ixDevicesProfileRevoked,
-    uxLifeAreasName,
+    ixLifeAreasName,
     uxLifeAreasDefault,
     ixLifeAreasRank,
-    uxTagsName,
+    ixTagsName,
     ixEntityTagsReverse,
     uxEntityLinksTuple,
     ixEntityLinksReverse,
@@ -46125,6 +46195,7 @@ typedef $$ProfilesTableCreateCompanionBuilder =
     ProfilesCompanion Function({
       required String id,
       required String displayName,
+      Value<String?> avatarUrl,
       required String locale,
       required String timezoneId,
       required int weekStart,
@@ -46140,6 +46211,7 @@ typedef $$ProfilesTableUpdateCompanionBuilder =
     ProfilesCompanion Function({
       Value<String> id,
       Value<String> displayName,
+      Value<String?> avatarUrl,
       Value<String> locale,
       Value<String> timezoneId,
       Value<int> weekStart,
@@ -46168,6 +46240,11 @@ class $$ProfilesTableFilterComposer
 
   ColumnFilters<String> get displayName => $composableBuilder(
     column: $table.displayName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get avatarUrl => $composableBuilder(
+    column: $table.avatarUrl,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -46236,6 +46313,11 @@ class $$ProfilesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get avatarUrl => $composableBuilder(
+    column: $table.avatarUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get locale => $composableBuilder(
     column: $table.locale,
     builder: (column) => ColumnOrderings(column),
@@ -46298,6 +46380,9 @@ class $$ProfilesTableAnnotationComposer
     column: $table.displayName,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get avatarUrl =>
+      $composableBuilder(column: $table.avatarUrl, builder: (column) => column);
 
   GeneratedColumn<String> get locale =>
       $composableBuilder(column: $table.locale, builder: (column) => column);
@@ -46372,6 +46457,7 @@ class $$ProfilesTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> displayName = const Value.absent(),
+                Value<String?> avatarUrl = const Value.absent(),
                 Value<String> locale = const Value.absent(),
                 Value<String> timezoneId = const Value.absent(),
                 Value<int> weekStart = const Value.absent(),
@@ -46385,6 +46471,7 @@ class $$ProfilesTableTableManager
               }) => ProfilesCompanion(
                 id: id,
                 displayName: displayName,
+                avatarUrl: avatarUrl,
                 locale: locale,
                 timezoneId: timezoneId,
                 weekStart: weekStart,
@@ -46400,6 +46487,7 @@ class $$ProfilesTableTableManager
               ({
                 required String id,
                 required String displayName,
+                Value<String?> avatarUrl = const Value.absent(),
                 required String locale,
                 required String timezoneId,
                 required int weekStart,
@@ -46413,6 +46501,7 @@ class $$ProfilesTableTableManager
               }) => ProfilesCompanion.insert(
                 id: id,
                 displayName: displayName,
+                avatarUrl: avatarUrl,
                 locale: locale,
                 timezoneId: timezoneId,
                 weekStart: weekStart,

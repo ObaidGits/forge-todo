@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/app/navigation/forge_navigation_safety.dart';
+import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/ui/components/state_view.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/core/ui/reachability_slots.dart';
 import 'package:forge/features/fitness/domain/workout_session.dart';
 import 'package:forge/features/fitness/presentation/fitness_providers.dart';
+import 'package:forge/features/fitness/presentation/fitness_screen.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
 
 /// A read-only detail surface for one logged workout session migrated to the
@@ -164,6 +166,7 @@ final class _Detail extends StatelessWidget {
                         'workout-exercise-${exercise.exercise.id.value}',
                       ),
                       exercise: exercise,
+                      sessionId: detail.session.id,
                     ),
                 const SizedBox(height: ForgeSpacing.lg),
                 backlinksSlot?.call(detail.session.id.value) ??
@@ -177,13 +180,42 @@ final class _Detail extends StatelessWidget {
   }
 }
 
-final class _ExerciseCard extends StatelessWidget {
-  const _ExerciseCard({required this.exercise, super.key});
+final class _ExerciseCard extends ConsumerWidget {
+  const _ExerciseCard({
+    required this.exercise,
+    required this.sessionId,
+    super.key,
+  });
 
   final ExerciseWithSets exercise;
 
+  /// Needed to attach the set to the right workout. The command re-checks that
+  /// this exercise really belongs to this session, so a stale id is refused
+  /// rather than silently corrupting another workout's history.
+  final WorkoutSessionId sessionId;
+
+  Future<void> _addSet(BuildContext context, WidgetRef ref) async {
+    final _SetDraft? draft = await showDialog<_SetDraft>(
+      context: context,
+      builder: (BuildContext ctx) => const _AddSetDialog(),
+    );
+    if (draft == null) {
+      return;
+    }
+    await ref
+        .read(fitnessActionsProvider.notifier)
+        .logSet(
+          sessionId: sessionId,
+          exerciseLogId: exercise.exercise.id.value,
+          reps: draft.reps,
+          weightValue: draft.weight,
+          weightUnit: draft.weight == null ? null : draft.unit,
+        );
+    ref.invalidate(fitnessWorkoutDetailProvider(sessionId.value));
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = context.l10n;
     final ThemeData theme = Theme.of(context);
     return Card(
@@ -211,6 +243,16 @@ final class _ExerciseCard extends StatelessWidget {
             else
               for (int i = 0; i < exercise.sets.length; i++)
                 _SetRow(number: i + 1, set: exercise.sets[i]),
+            const SizedBox(height: ForgeSpacing.xs),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: Key('fitness-add-set-${exercise.exercise.id.value}'),
+                onPressed: () => _addSet(context, ref),
+                icon: const Icon(Icons.add),
+                label: Text(l10n.fitnessAddSet),
+              ),
+            ),
           ],
         ),
       ),
@@ -325,4 +367,123 @@ String _formatDate(int utcMicros) {
   final String month = dt.month.toString().padLeft(2, '0');
   final String day = dt.day.toString().padLeft(2, '0');
   return '${dt.year}-$month-$day';
+}
+
+/// What the add-set dialog collected.
+final class _SetDraft {
+  const _SetDraft({required this.unit, this.reps, this.weight});
+
+  final int? reps;
+  final num? weight;
+  final String unit;
+}
+
+/// Records one performed set.
+///
+/// Both fields are optional individually but not together: a set with neither
+/// reps nor weight records nothing. Weight is optional on purpose — pull-ups and
+/// press-ups have reps and no load, and forcing a number would mean inventing one.
+final class _AddSetDialog extends StatefulWidget {
+  const _AddSetDialog();
+
+  @override
+  State<_AddSetDialog> createState() => _AddSetDialogState();
+}
+
+class _AddSetDialogState extends State<_AddSetDialog> {
+  final TextEditingController _reps = TextEditingController();
+  final TextEditingController _weight = TextEditingController();
+  String _unit = FitnessScreen.weightUnits.first;
+  bool _invalid = false;
+
+  @override
+  void dispose() {
+    _reps.dispose();
+    _weight.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final int? reps = int.tryParse(_reps.text.trim());
+    final num? weight = num.tryParse(_weight.text.trim());
+    if (reps == null && weight == null) {
+      setState(() => _invalid = true);
+      return;
+    }
+    Navigator.of(
+      context,
+    ).pop(_SetDraft(reps: reps, weight: weight, unit: _unit));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.fitnessAddSet),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          TextField(
+            key: const Key('fitness-set-reps'),
+            controller: _reps,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: l10n.fitnessSetRepsLabel,
+              errorText: _invalid ? l10n.fitnessSetEmpty : null,
+            ),
+          ),
+          const SizedBox(height: ForgeSpacing.md),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: TextField(
+                  key: const Key('fitness-set-weight'),
+                  controller: _weight,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: l10n.fitnessSetWeightLabel,
+                  ),
+                  onSubmitted: (_) => _submit(),
+                ),
+              ),
+              const SizedBox(width: ForgeSpacing.md),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  key: const Key('fitness-set-unit'),
+                  initialValue: _unit,
+                  decoration: InputDecoration(
+                    labelText: l10n.fitnessWeightUnitLabel,
+                  ),
+                  items: <DropdownMenuItem<String>>[
+                    for (final String unit in FitnessScreen.weightUnits)
+                      DropdownMenuItem<String>(value: unit, child: Text(unit)),
+                  ],
+                  onChanged: (String? value) {
+                    if (value != null) {
+                      setState(() => _unit = value);
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.dialogCancel),
+        ),
+        FilledButton(
+          key: const Key('fitness-set-save'),
+          onPressed: _submit,
+          child: Text(l10n.fitnessSave),
+        ),
+      ],
+    );
+  }
 }

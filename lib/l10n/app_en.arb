@@ -1,11 +1,17 @@
 {
   "@@locale": "en",
   "appName": "Forge",
-  "@appName": {"description": "The product name shown in the application shell."},
+  "@appName": {
+    "description": "The product name shown in the application shell."
+  },
   "tagline": "Build Better Every Day.",
-  "@tagline": {"description": "The Forge product tagline."},
+  "@tagline": {
+    "description": "The Forge product tagline."
+  },
   "navToday": "The Forge",
-  "@navToday": {"description": "Visible label of the home destination — the app's namesake surface where the day's work is heated and struck (C1). The route, enum value, and this key name stay `today`; only the label reads The Forge. The literal calendar day keeps the word Today."},
+  "@navToday": {
+    "description": "Visible label of the home destination — the app's namesake surface where the day's work is heated and struck (C1). The route, enum value, and this key name stay `today`; only the label reads The Forge. The literal calendar day keeps the word Today."
+  },
   "navTasks": "Tasks",
   "navProgress": "Progress",
   "navGoals": "Goals",
@@ -22,26 +28,54 @@
   "shortcutSearch": "Search — Ctrl or Command + K",
   "shortcutQuickCapture": "Quick capture — Ctrl or Command + N",
   "shortcutQuickCaptureNotAssigned": "Not assigned",
-  "@shortcutQuickCaptureNotAssigned": {"description": "Shown as the Quick Capture shortcut state when a higher-priority binding won the chord and capture is unbound (UXR-CAP-011)."},
+  "@shortcutQuickCaptureNotAssigned": {
+    "description": "Shown as the Quick Capture shortcut state when a higher-priority binding won the chord and capture is unbound (UXR-CAP-011)."
+  },
   "captureShortcutSettingsTitle": "Quick capture shortcut",
-  "@captureShortcutSettingsTitle": {"description": "Title of the Settings row that shows and reassigns the global Quick Capture shortcut (UXR-CAP-011)."},
+  "@captureShortcutSettingsTitle": {
+    "description": "Title of the Settings row that shows and reassigns the global Quick Capture shortcut (UXR-CAP-011)."
+  },
   "captureShortcutSettingsAssigned": "Press this shortcut from anywhere to open Quick Capture.",
-  "@captureShortcutSettingsAssigned": {"description": "Subtitle of the capture shortcut setting when a chord is bound (UXR-CAP-011)."},
+  "@captureShortcutSettingsAssigned": {
+    "description": "Subtitle of the capture shortcut setting when a chord is bound (UXR-CAP-011)."
+  },
   "captureShortcutSettingsNotAssigned": "Not assigned — another command uses this shortcut. Quick capture stays available from the app bar, menu, command palette, and the capture button.",
-  "@captureShortcutSettingsNotAssigned": {"description": "Subtitle of the capture shortcut setting when the chord is unbound (UXR-CAP-011)."},
+  "@captureShortcutSettingsNotAssigned": {
+    "description": "Subtitle of the capture shortcut setting when the chord is unbound (UXR-CAP-011)."
+  },
   "captureShortcutReassign": "Reassign",
-  "@captureShortcutReassign": {"description": "Action that opens the reassign flow for the Quick Capture shortcut (UXR-CAP-011)."},
+  "@captureShortcutReassign": {
+    "description": "Action that opens the reassign flow for the Quick Capture shortcut (UXR-CAP-011)."
+  },
   "captureShortcutResetDefault": "Reset to default",
-  "@captureShortcutResetDefault": {"description": "Action that resets the Quick Capture shortcut to Ctrl+N / Cmd+N (UXR-CAP-011)."},
+  "@captureShortcutResetDefault": {
+    "description": "Action that resets the Quick Capture shortcut to Ctrl+N / Cmd+N (UXR-CAP-011)."
+  },
   "captureShortcutDuplicate": "That shortcut is already used by {command}. Choose another.",
-  "@captureShortcutDuplicate": {"description": "Message shown when a reassignment is rejected because the chord duplicates another Forge command (UXR-CAP-011).", "placeholders": {"command": {"type": "String"}}},
+  "@captureShortcutDuplicate": {
+    "description": "Message shown when a reassignment is rejected because the chord duplicates another Forge command (UXR-CAP-011).",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
   "captureShortcutConflictNamed": "Reserved by {command}.",
-  "@captureShortcutConflictNamed": {"description": "Message naming the command that took precedence over the Quick Capture shortcut (UXR-CAP-011).", "placeholders": {"command": {"type": "String"}}},
+  "@captureShortcutConflictNamed": {
+    "description": "Message naming the command that took precedence over the Quick Capture shortcut (UXR-CAP-011).",
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
   "shortcutHelp": "Keyboard shortcuts — ?",
   "actionClose": "Close",
   "actionRetry": "Try again",
   "actionReturnToday": "Return to The Forge",
-  "@actionReturnToday": {"description": "Recovery action on an error/invalid-link surface that returns to the home destination, named by its visible label (C1)."},
+  "@actionReturnToday": {
+    "description": "Recovery action on an error/invalid-link surface that returns to the home destination, named by its visible label (C1)."
+  },
   "errorTitle": "Something needs attention",
   "errorUnexpected": "Forge could not complete that action. Try again.",
   "errorValidation": "Check the highlighted information and try again.",
@@ -49,27 +83,55 @@
   "errorStorage": "Forge could not save locally. Your changes were not discarded.",
   "errorNetwork": "The network is unavailable. Local work is still available.",
   "errorConflict": "This item has conflicting changes that need review.",
+  "errorCommandReplayMismatch": "This action was already saved with different details. Reopen the item to see the current version.",
+  "@errorCommandReplayMismatch": {
+    "description": "Message for command.receipt_hash_mismatch — the same command id replayed with different arguments (R-GEN-005). A purely local idempotency guard, not a sync conflict, so it must not reuse the generic conflict copy."
+  },
+  "errorPurgeBlocked": "Some tasks can't be deleted yet.",
+  "@errorPurgeBlocked": {
+    "description": "Message for purge.blocked — a hard purge refused because dependent rows still reference the target. Local and actionable, so it must not reuse the generic conflict copy."
+  },
   "errorCapability": "This feature is not available on this device.",
   "errorMaintenance": "Forge is completing maintenance. Try again shortly.",
   "shellLockedTitle": "Forge is locked",
-  "@shellLockedTitle": {"description": "Heading of the focused gate shown when the app shell is locked (UXR-STA-006)."},
+  "@shellLockedTitle": {
+    "description": "Heading of the focused gate shown when the app shell is locked (UXR-STA-006)."
+  },
   "shellLockedMessage": "Forge is locked to protect your data. Unlock Forge to continue — your encrypted data is safe and unchanged, and nothing you were editing has been discarded.",
-  "@shellLockedMessage": {"description": "Body of the locked shell gate: states the reason and the safe next step, and reassures that durable work is intact (UXR-STA-006)."},
+  "@shellLockedMessage": {
+    "description": "Body of the locked shell gate: states the reason and the safe next step, and reassures that durable work is intact (UXR-STA-006)."
+  },
   "shellMaintenanceTitle": "Forge is completing maintenance",
-  "@shellMaintenanceTitle": {"description": "Heading of the focused gate shown when the app shell is in maintenance (UXR-STA-006)."},
+  "@shellMaintenanceTitle": {
+    "description": "Heading of the focused gate shown when the app shell is in maintenance (UXR-STA-006)."
+  },
   "shellMaintenanceMessage": "Forge is finishing maintenance and will be ready shortly. Your encrypted data is safe and unchanged, and nothing you were editing has been discarded. Try again in a moment.",
-  "@shellMaintenanceMessage": {"description": "Body of the maintenance shell gate: states the reason and the safe next step, and reassures that durable work is intact (UXR-STA-006)."},
+  "@shellMaintenanceMessage": {
+    "description": "Body of the maintenance shell gate: states the reason and the safe next step, and reassures that durable work is intact (UXR-STA-006)."
+  },
   "invalidLinkTitle": "This link cannot be opened",
   "invalidLinkMessage": "The link is invalid or is not allowed by Forge's privacy policy.",
   "routePlaceholder": "This area is ready for its feature module.",
   "currentRouteLabel": "Current section: {section}",
-  "@currentRouteLabel": {"placeholders": {"section": {"type": "String"}}},
+  "@currentRouteLabel": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
   "todayHeading": "The Forge",
-  "@todayHeading": {"description": "Heading/eyebrow that names the home destination on its own surface (C1). The key name stays `todayHeading`; only the value reads The Forge."},
+  "@todayHeading": {
+    "description": "Heading/eyebrow that names the home destination on its own surface (C1). The key name stays `todayHeading`; only the value reads The Forge."
+  },
   "homeEmptyTitle": "Nothing on the anvil yet",
-  "@homeEmptyTitle": {"description": "Today empty-state title in the forge voice (E3)."},
+  "@homeEmptyTitle": {
+    "description": "Today empty-state title in the forge voice (E3)."
+  },
   "homeEmptyBody": "Add the first task and start the day's work.",
-  "@homeEmptyBody": {"description": "Today empty-state body: what this surface is for and the action that fills it (E3)."},
+  "@homeEmptyBody": {
+    "description": "Today empty-state body: what this surface is for and the action that fills it (E3)."
+  },
   "quickCaptureLabel": "Add a task",
   "quickCaptureHint": "What needs doing?",
   "quickCaptureSubmit": "Add",
@@ -79,23 +141,51 @@
   "homeSectionOverdue": "Overdue",
   "homeSectionToday": "Today",
   "homeSectionCompleted": "Forged",
-  "@homeSectionCompleted": {"description": "Heading of the collapsed group holding the items completed within the planning day (F2). The record of finished work reads as forged; the checkbox action itself keeps the plain 'Mark complete' label."},
+  "@homeSectionCompleted": {
+    "description": "Heading of the collapsed group holding the items completed within the planning day (F2). The record of finished work reads as forged; the checkbox action itself keeps the plain 'Mark complete' label."
+  },
   "homeSectionProgress": "Progress",
   "homeSectionResumeLearning": "Resume learning",
   "homeSectionHabits": "Habits",
   "homeSectionFocus": "Focus",
   "homeHabitMarkDone": "Mark {title} done",
-  "@homeHabitMarkDone": {"placeholders": {"title": {"type": "String"}}},
+  "@homeHabitMarkDone": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "homeHabitAddProgress": "Add progress to {title}",
-  "@homeHabitAddProgress": {"placeholders": {"title": {"type": "String"}}},
+  "@homeHabitAddProgress": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "homeHabitPaused": "Paused",
   "homeHabitDone": "Done",
   "homeHabitOpen": "Open {title}",
-  "@homeHabitOpen": {"placeholders": {"title": {"type": "String"}}},
+  "@homeHabitOpen": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "homeFocusRunning": "Focus running",
   "homeFocusPaused": "Focus paused",
   "homeFocusStart": "Start focus",
   "homeFocusOpenSession": "Open focus session",
+  "homeFocusStop": "Stop focus session",
+  "@homeFocusStop": {
+    "description": "Tooltip of the Today focus card's stop control, which ends the open session and keeps the work it recorded (R-HOME-003, R-FOCUS-003)."
+  },
+  "homeFocusStopped": "Focus session ended.",
+  "@homeFocusStopped": {
+    "description": "Transient confirmation shown after the Today focus card ends the open session."
+  },
   "focusTitle": "Focus",
   "focusUnavailableTitle": "Focus isn't available yet",
   "focusUnavailableBody": "Focus sessions need your local data to be ready.",
@@ -109,37 +199,133 @@
   "focusModeCountUp": "Count up",
   "focusModeInterval": "Timed block",
   "focusPlannedOf": "of {planned}",
-  "@focusPlannedOf": {"placeholders": {"planned": {"type": "String"}}},
+  "@focusPlannedOf": {
+    "placeholders": {
+      "planned": {
+        "type": "String"
+      }
+    }
+  },
   "focusLinkedTo": "Linked to {label}",
-  "@focusLinkedTo": {"placeholders": {"label": {"type": "String"}}},
+  "@focusLinkedTo": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "focusLinkTask": "a task",
   "focusLinkCourse": "a learning resource",
   "focusLinkGoal": "a goal",
   "focusLinkHabit": "a habit",
   "focusElapsedSemantics": "Elapsed {time}, {status}",
-  "@focusElapsedSemantics": {"placeholders": {"time": {"type": "String"}, "status": {"type": "String"}}},
+  "@focusElapsedSemantics": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
   "focusPause": "Pause",
   "focusResume": "Resume",
   "focusEnd": "End session",
+  "focusDiscard": "Discard session",
+  "@focusDiscard": {
+    "description": "Label of the control that abandons the open focus session without counting it as a completed block (R-FOCUS-003, the cancelled status)."
+  },
+  "focusDiscardTitle": "Discard this focus session?",
+  "@focusDiscardTitle": {
+    "description": "Title of the confirmation shown before discarding an open focus session."
+  },
+  "focusDiscardConsequence": "The time tracked in this session will not be counted as focused work.",
+  "@focusDiscardConsequence": {
+    "description": "Consequence line of the discard-focus-session confirmation."
+  },
+  "focusDiscardBackupImplication": "Ending the session instead keeps the time it recorded.",
+  "@focusDiscardBackupImplication": {
+    "description": "States the non-destructive alternative to discarding a focus session."
+  },
+  "focusDiscarded": "Focus session discarded.",
+  "@focusDiscarded": {
+    "description": "Transient confirmation shown after an open focus session was discarded."
+  },
+  "focusEnded": "Focus session ended.",
+  "@focusEnded": {
+    "description": "Transient confirmation shown after an open focus session was ended, keeping its recorded work."
+  },
+  "focusAlreadyRunning": "A focus session is already running.",
+  "@focusAlreadyRunning": {
+    "description": "Specific message for the local one-open-session guard (R-FOCUS-003). Replaces the generic sync-conflict copy, which pointed nowhere and described a conflict that had not happened."
+  },
+  "focusViewRunningSession": "View session",
+  "@focusViewRunningSession": {
+    "description": "Action on the already-running message that navigates to the session that is actually open."
+  },
   "focusTimeCorrectionTitle": "Check this session's time",
-  "@focusTimeCorrectionTitle": {"description": "Heading of the calm, informational notice shown when a focus session's elapsed time could not be measured after a device reboot or clock discontinuity (UXR-SCR-007, R-FOCUS-002)."},
+  "@focusTimeCorrectionTitle": {
+    "description": "Heading of the calm, informational notice shown when a focus session's elapsed time could not be measured after a device reboot or clock discontinuity (UXR-SCR-007, R-FOCUS-002)."
+  },
   "focusTimeCorrectionBody": "Your device restarted while this session was open, so its exact length couldn't be measured. The timer shows at least {floor}.",
-  "@focusTimeCorrectionBody": {"description": "Body of the time-correction notice; explains the ambiguity and states the safe lower-bound (floor) elapsed time rather than a fabricated value (R-FOCUS-002).", "placeholders": {"floor": {"type": "String"}}},
+  "@focusTimeCorrectionBody": {
+    "description": "Body of the time-correction notice; explains the ambiguity and states the safe lower-bound (floor) elapsed time rather than a fabricated value (R-FOCUS-002).",
+    "placeholders": {
+      "floor": {
+        "type": "String"
+      }
+    }
+  },
   "focusTimeCorrectionDismiss": "Got it",
-  "@focusTimeCorrectionDismiss": {"description": "Label of the button that acknowledges and dismisses the focus time-correction explanation notice."},
+  "@focusTimeCorrectionDismiss": {
+    "description": "Label of the button that acknowledges and dismisses the focus time-correction explanation notice."
+  },
   "focusMilestoneDeepBlock": "Deep focus block complete",
-  "@focusMilestoneDeepBlock": {"description": "Label of the one-shot milestone moment shown when a planned deep-focus block ran to completion (UXR-MTF-003)."},
+  "@focusMilestoneDeepBlock": {
+    "description": "Label of the one-shot milestone moment shown when a planned deep-focus block ran to completion (UXR-MTF-003)."
+  },
   "progressHabitsLabel": "{completed} of {total} habits done",
-  "@progressHabitsLabel": {"placeholders": {"completed": {"type": "int"}, "total": {"type": "int"}}},
+  "@progressHabitsLabel": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "homeResumeLearningItem": "Continue: {item}",
-  "@homeResumeLearningItem": {"placeholders": {"item": {"type": "String"}}},
+  "@homeResumeLearningItem": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
   "homeResumeLearningResource": "Pick up where you left off",
   "homeSectionCount": "{count} items",
-  "@homeSectionCount": {"placeholders": {"count": {"type": "int"}}},
+  "@homeSectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "homeCompletedCount": "{count} forged",
-  "@homeCompletedCount": {"description": "Count of items completed within the planning day, phrased as the record of forged work (F2).", "placeholders": {"count": {"type": "int"}}},
+  "@homeCompletedCount": {
+    "description": "Count of items completed within the planning day, phrased as the record of forged work (F2).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "homeCustomize": "Customize The Forge",
-  "@homeCustomize": {"description": "Action that opens the home destination's layout customization, named by the destination's visible label (C1)."},
+  "@homeCustomize": {
+    "description": "Action that opens the home destination's layout customization, named by the destination's visible label (C1)."
+  },
   "homeResetLayout": "Reset layout",
   "homeHideSection": "Hide section",
   "homeShowSection": "Show section",
@@ -150,79 +336,247 @@
   "homeQuickNotePrompt": "Jot a quick note",
   "homeQuickNoteHint": "Capture a thought and connect it in Notes.",
   "homeShowAll": "Show all ({count})",
-  "@homeShowAll": {"placeholders": {"count": {"type": "int"}}},
+  "@homeShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "homeThemeSwitchToLight": "Switch to light theme",
-  "@homeThemeSwitchToLight": {"description": "Tooltip and accessible label of the home header's theme toggle while the dark theme is currently rendered, so tapping switches to light (G1)."},
+  "@homeThemeSwitchToLight": {
+    "description": "Tooltip and accessible label of the home header's theme toggle while the dark theme is currently rendered, so tapping switches to light (G1)."
+  },
   "homeThemeSwitchToDark": "Switch to dark theme",
-  "@homeThemeSwitchToDark": {"description": "Tooltip and accessible label of the home header's theme toggle while the light theme is currently rendered, so tapping switches to dark (G1)."},
+  "@homeThemeSwitchToDark": {
+    "description": "Tooltip and accessible label of the home header's theme toggle while the light theme is currently rendered, so tapping switches to dark (G1)."
+  },
   "homeReorderSections": "Reorder sections",
   "homeReorderModeTitle": "Reorder The Forge sections",
-  "@homeReorderModeTitle": {"description": "Heading of the home destination's reorder mode, named by the destination's visible label (C1)."},
+  "@homeReorderModeTitle": {
+    "description": "Heading of the home destination's reorder mode, named by the destination's visible label (C1)."
+  },
   "homeReorderHint": "Move sections up or down, or drag to reorder. Completed always stays last.",
   "homeReorderDone": "Done",
   "homeReorderDragHandle": "Drag to reorder {title}",
-  "@homeReorderDragHandle": {"placeholders": {"title": {"type": "String"}}},
+  "@homeReorderDragHandle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "homeSectionMoved": "{title} moved to position {position} of {total}",
-  "@homeSectionMoved": {"placeholders": {"title": {"type": "String"}, "position": {"type": "int"}, "total": {"type": "int"}}},
+  "@homeSectionMoved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "position": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "homeTodayGlance": "Today at a glance",
-  "@homeTodayGlance": {"description": "Micro-label heading of the bounded contextual summary shown beside the Today stream at expanded/large widths (UXR-TDY-005). Natural case here — it is announced as the panel's semantics label in natural case and rendered uppercase for the blueprint voice."},
+  "@homeTodayGlance": {
+    "description": "Micro-label heading of the bounded contextual summary shown beside the Today stream at expanded/large widths (UXR-TDY-005). Natural case here — it is announced as the panel's semantics label in natural case and rendered uppercase for the blueprint voice."
+  },
   "homeGlanceCooling": "{days, plural, one{{dimension} · cold for 1 day} other{{dimension} · cold for {days} days}}",
-  "@homeGlanceCooling": {"description": "Glance line naming a forged dimension that has had no activity for three or more days, and for how long. This is the reading the hero metric cannot carry, so it leads the glance. Information, never a reprimand (C10, UXR-TDY-005).", "placeholders": {"dimension": {"type": "String"}, "days": {"type": "int"}}},
+  "@homeGlanceCooling": {
+    "description": "Glance line naming a forged dimension that has had no activity for three or more days, and for how long. This is the reading the hero metric cannot carry, so it leads the glance. Information, never a reprimand (C10, UXR-TDY-005).",
+    "placeholders": {
+      "dimension": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "homeGlanceHeatTrail": "{days, plural, one{{total} forged in the last day} other{{total} forged in the last {days} days}}",
-  "@homeGlanceHeatTrail": {"description": "Glance line stating the total forged across the trailing heat window and the window's length, so the strip beside it is readable as a number and not only as colour (C10, UXR-FND-007).", "placeholders": {"total": {"type": "int"}, "days": {"type": "int"}}},
+  "@homeGlanceHeatTrail": {
+    "description": "Glance line stating the total forged across the trailing heat window and the window's length, so the strip beside it is readable as a number and not only as colour (C10, UXR-FND-007).",
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "homeSummaryHeadline": "How today is going",
   "homeSummaryReflectionPrompt": "Take a calm moment to reflect on your day.",
   "homeSummaryNothingYet": "Your day is just getting started.",
   "homeSummaryTasksDone": "{completed} of {total} tasks done today",
-  "@homeSummaryTasksDone": {"placeholders": {"completed": {"type": "int"}, "total": {"type": "int"}}},
+  "@homeSummaryTasksDone": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "homeSummaryOverdue": "{count} overdue",
-  "@homeSummaryOverdue": {"placeholders": {"count": {"type": "int"}}},
+  "@homeSummaryOverdue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "homeDimensionCoolingDown": "{days, plural, other{Cooling down · cold for {days} days}}",
-  "@homeDimensionCoolingDown": {"description": "Strength-panel micro-label shown when a dimension has had no activity for three or more days (C3). Information, never a reprimand.", "placeholders": {"days": {"type": "int"}}},
+  "@homeDimensionCoolingDown": {
+    "description": "Strength-panel micro-label shown when a dimension has had no activity for three or more days (C3). Information, never a reprimand.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "homeDimensionNoDataYet": "No data yet",
-  "@homeDimensionNoDataYet": {"description": "Strength-panel micro-label shown when a dimension's source is wired but has never recorded anything. Distinct from cooling down (C3)."},
+  "@homeDimensionNoDataYet": {
+    "description": "Strength-panel micro-label shown when a dimension's source is wired but has never recorded anything. Distinct from cooling down (C3)."
+  },
   "homeHeroMetricLabel": "forged today",
-  "@homeHeroMetricLabel": {"description": "Micro-label naming what the hero metric counts. It labels the numerator/denominator pair without containing either number, so the numbers stay separate, independently styled elements and nothing has to be picked out of a translated sentence (UXR-FND-007). Natural case here; rendered uppercase for the blueprint voice."},
+  "@homeHeroMetricLabel": {
+    "description": "Micro-label naming what the hero metric counts. It labels the numerator/denominator pair without containing either number, so the numbers stay separate, independently styled elements and nothing has to be picked out of a translated sentence (UXR-FND-007). Natural case here; rendered uppercase for the blueprint voice."
+  },
   "homeHeroMetricSemantics": "{forged} of {planned} forged today",
-  "@homeHeroMetricSemantics": {"description": "Accessible label of the hero metric block. The visible metric is a numerator, a separator and a denominator as distinct elements; this is the one localized sentence a screen reader announces instead of reading the three elements separately. It always states the denominator (UXR-FND-007).", "placeholders": {"forged": {"type": "int"}, "planned": {"type": "int"}}},
+  "@homeHeroMetricSemantics": {
+    "description": "Accessible label of the hero metric block. The visible metric is a numerator, a separator and a denominator as distinct elements; this is the one localized sentence a screen reader announces instead of reading the three elements separately. It always states the denominator (UXR-FND-007).",
+    "placeholders": {
+      "forged": {
+        "type": "int"
+      },
+      "planned": {
+        "type": "int"
+      }
+    }
+  },
   "homeHeroNothingPlanned": "nothing on the anvil",
-  "@homeHeroNothingPlanned": {"description": "Caption beside the hero metric when nothing is scheduled for the planning day — cold, but not a failure. Distinct from a zero reading against a real denominator."},
+  "@homeHeroNothingPlanned": {
+    "description": "Caption beside the hero metric when nothing is scheduled for the planning day — cold, but not a failure. Distinct from a zero reading against a real denominator."
+  },
   "homeStrengthTitle": "Strength",
-  "@homeStrengthTitle": {"description": "Micro-label heading of the strength panel that carries the four measured dimensions. Natural case here; rendered uppercase for the blueprint voice and announced in natural case."},
+  "@homeStrengthTitle": {
+    "description": "Micro-label heading of the strength panel that carries the four measured dimensions. Natural case here; rendered uppercase for the blueprint voice and announced in natural case."
+  },
   "homeDimensionWork": "Work",
-  "@homeDimensionWork": {"description": "Strength-panel label for the work dimension (tasks completed against the eligible-today set)."},
+  "@homeDimensionWork": {
+    "description": "Strength-panel label for the work dimension (tasks completed against the eligible-today set)."
+  },
   "homeDimensionHabits": "Habits",
-  "@homeDimensionHabits": {"description": "Strength-panel label for the habits dimension (occurrences completed against those due)."},
+  "@homeDimensionHabits": {
+    "description": "Strength-panel label for the habits dimension (occurrences completed against those due)."
+  },
   "homeDimensionStudy": "Study",
-  "@homeDimensionStudy": {"description": "Strength-panel label for the study dimension."},
+  "@homeDimensionStudy": {
+    "description": "Strength-panel label for the study dimension."
+  },
   "homeDimensionFitness": "Fitness",
-  "@homeDimensionFitness": {"description": "Strength-panel label for the fitness dimension, which has no home-wired source yet and reads as not tracked."},
+  "@homeDimensionFitness": {
+    "description": "Strength-panel label for the fitness dimension, which has no home-wired source yet and reads as not tracked."
+  },
   "homeDimensionReading": "{done} / {total}",
-  "@homeDimensionReading": {"description": "The honest numerator/denominator reading shown beside a strength-panel heat bar, so the bar is never an opaque score (UXR-FND-007).", "placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
+  "@homeDimensionReading": {
+    "description": "The honest numerator/denominator reading shown beside a strength-panel heat bar, so the bar is never an opaque score (UXR-FND-007).",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "homeDimensionNotTracked": "not tracked",
-  "@homeDimensionNotTracked": {"description": "Reading for a strength-panel dimension with no wired data source. It states the absence of a source rather than implying zero effort, and stays distinct from a real 0 reading."},
+  "@homeDimensionNotTracked": {
+    "description": "Reading for a strength-panel dimension with no wired data source. It states the absence of a source rather than implying zero effort, and stays distinct from a real 0 reading."
+  },
   "homeDimensionNothingScheduled": "nothing scheduled",
-  "@homeDimensionNothingScheduled": {"description": "Reading for a wired strength-panel dimension whose denominator is zero for the day: nothing was scheduled, which is not a zero score."},
+  "@homeDimensionNothingScheduled": {
+    "description": "Reading for a wired strength-panel dimension whose denominator is zero for the day: nothing was scheduled, which is not a zero score."
+  },
   "homeAnvilEyebrow": "On the anvil",
-  "@homeAnvilEyebrow": {"description": "Micro-label eyebrow on the Anvil card, which promotes the single item that matters most right now. Natural case here; rendered uppercase."},
+  "@homeAnvilEyebrow": {
+    "description": "Micro-label eyebrow on the Anvil card, which promotes the single item that matters most right now. Natural case here; rendered uppercase."
+  },
   "homeAnvilEyebrowOverdue": "On the anvil · overdue",
-  "@homeAnvilEyebrowOverdue": {"description": "Anvil card eyebrow when the promoted item is past due. Natural case here; rendered uppercase."},
+  "@homeAnvilEyebrowOverdue": {
+    "description": "Anvil card eyebrow when the promoted item is past due. Natural case here; rendered uppercase."
+  },
   "homeHeatStripTitle": "Heat",
-  "@homeHeatStripTitle": {"description": "Micro-label heading of the daily forged-volume strip above the strength panel (C5)."},
+  "@homeHeatStripTitle": {
+    "description": "Micro-label heading of the daily forged-volume strip above the strength panel (C5)."
+  },
   "homeHeatStripRange": "{days, plural, one{Last day} other{Last {days} days}}",
-  "@homeHeatStripRange": {"description": "Range label naming the heat strip's window so the metric states its range (C5, UXR-FND-007).", "placeholders": {"days": {"type": "int"}}},
+  "@homeHeatStripRange": {
+    "description": "Range label naming the heat strip's window so the metric states its range (C5, UXR-FND-007).",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "homeHeatStripSummary": "{total, plural, one{1 forged over the last {days} days, busiest day {busiest}} other{{total} forged over the last {days} days, busiest day {busiest}}}",
-  "@homeHeatStripSummary": {"description": "Accessible summary of the heat strip: the total forged, the window length, and the busiest day's count used as the normalization denominator (C5).", "placeholders": {"total": {"type": "int"}, "days": {"type": "int"}, "busiest": {"type": "int"}}},
+  "@homeHeatStripSummary": {
+    "description": "Accessible summary of the heat strip: the total forged, the window length, and the busiest day's count used as the normalization denominator (C5).",
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      },
+      "busiest": {
+        "type": "int"
+      }
+    }
+  },
   "homeHeatStripEmptySummary": "{days, plural, one{Nothing forged in the last day} other{Nothing forged in the last {days} days}}",
-  "@homeHeatStripEmptySummary": {"description": "Accessible summary of the heat strip when every day in the window is cold (C5).", "placeholders": {"days": {"type": "int"}}},
+  "@homeHeatStripEmptySummary": {
+    "description": "Accessible summary of the heat strip when every day in the window is cold (C5).",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "homeHeatStripDay": "{count, plural, one{{date}, 1 forged} other{{date}, {count} forged}}",
-  "@homeHeatStripDay": {"description": "Per-cell semantics label of the heat strip. It always states the date and the actual count so progress is recoverable without colour (C5, NFR-A11Y-003, UXR-FND-007).", "placeholders": {"date": {"type": "String"}, "count": {"type": "int"}}},
+  "@homeHeatStripDay": {
+    "description": "Per-cell semantics label of the heat strip. It always states the date and the actual count so progress is recoverable without colour (C5, NFR-A11Y-003, UXR-FND-007).",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "homeHeatStripDayEmpty": "{date}, nothing forged",
-  "@homeHeatStripDayEmpty": {"description": "Per-cell semantics label of a cold heat-strip day: an explicit zero rather than an absent value (C5).", "placeholders": {"date": {"type": "String"}}},
+  "@homeHeatStripDayEmpty": {
+    "description": "Per-cell semantics label of a cold heat-strip day: an explicit zero rather than an absent value (C5).",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "progressRingTasks": "Tasks forged today",
-  "@progressRingTasks": {"description": "Caption of the task progress ring on the home destination (F3). The caption is forge language; the ring keeps its numerator, denominator, percentage, and no-data wording unchanged (UXR-FND-007)."},
+  "@progressRingTasks": {
+    "description": "Caption of the task progress ring on the home destination (F3). The caption is forge language; the ring keeps its numerator, denominator, percentage, and no-data wording unchanged (UXR-FND-007)."
+  },
   "progressRingHabits": "Habits forged today",
-  "@progressRingHabits": {"description": "Caption of the habit progress ring on the home destination (F3). The caption is forge language; the ring keeps its numerator, denominator, percentage, and no-data wording unchanged (UXR-FND-007)."},
+  "@progressRingHabits": {
+    "description": "Caption of the habit progress ring on the home destination (F3). The caption is forge language; the ring keeps its numerator, denominator, percentage, and no-data wording unchanged (UXR-FND-007)."
+  },
   "progressCompleted": "Completed",
   "progressRemaining": "Remaining",
   "progressTotal": "Total",
@@ -231,11 +585,32 @@
   "taskMarkComplete": "Mark complete",
   "taskMarkIncomplete": "Mark not complete",
   "taskDueLabel": "Due {date}",
-  "@taskDueLabel": {"placeholders": {"date": {"type": "String"}}},
+  "@taskDueLabel": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "taskScheduledLabel": "Scheduled {date}",
-  "@taskScheduledLabel": {"placeholders": {"date": {"type": "String"}}},
+  "@taskScheduledLabel": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "progressTasksLabel": "{completed} of {total} tasks completed",
-  "@progressTasksLabel": {"placeholders": {"completed": {"type": "int"}, "total": {"type": "int"}}},
+  "@progressTasksLabel": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "progressNoData": "No data yet",
   "homeSyncLocalOnly": "Saved on this device",
   "homeSyncPending": "Saved on this device, sync pending",
@@ -249,36 +624,68 @@
   "taskViewCompleted": "Completed",
   "taskViewTrash": "Trash",
   "tasksEmptyTodayTitle": "Nothing on the anvil for today",
-  "@tasksEmptyTodayTitle": {"description": "Tasks Today empty-state title in the forge voice (E3, UXR-SCR-002)."},
+  "@tasksEmptyTodayTitle": {
+    "description": "Tasks Today empty-state title in the forge voice (E3, UXR-SCR-002)."
+  },
   "tasksEmptyTodayBody": "This is the work you set for today. Add a task and start it.",
-  "@tasksEmptyTodayBody": {"description": "Tasks Today empty-state body: what the view is for and the action that fills it (E3)."},
+  "@tasksEmptyTodayBody": {
+    "description": "Tasks Today empty-state body: what the view is for and the action that fills it (E3)."
+  },
   "tasksEmptyUpcomingTitle": "Nothing scheduled ahead",
-  "@tasksEmptyUpcomingTitle": {"description": "Tasks Upcoming empty-state title in the forge voice (E3)."},
+  "@tasksEmptyUpcomingTitle": {
+    "description": "Tasks Upcoming empty-state title in the forge voice (E3)."
+  },
   "tasksEmptyUpcomingBody": "Upcoming holds work with a date still to come. Add a task and give it a due date.",
-  "@tasksEmptyUpcomingBody": {"description": "Tasks Upcoming empty-state body (E3)."},
+  "@tasksEmptyUpcomingBody": {
+    "description": "Tasks Upcoming empty-state body (E3)."
+  },
   "tasksEmptyInboxTitle": "The inbox is clear",
-  "@tasksEmptyInboxTitle": {"description": "Tasks Inbox empty-state title in the forge voice (E3)."},
+  "@tasksEmptyInboxTitle": {
+    "description": "Tasks Inbox empty-state title in the forge voice (E3)."
+  },
   "tasksEmptyInboxBody": "Anything you capture without a date lands here. Add a task, then sort it later.",
-  "@tasksEmptyInboxBody": {"description": "Tasks Inbox empty-state body (E3)."},
+  "@tasksEmptyInboxBody": {
+    "description": "Tasks Inbox empty-state body (E3)."
+  },
   "tasksEmptyCompletedTitle": "Nothing forged yet",
-  "@tasksEmptyCompletedTitle": {"description": "Tasks Completed empty-state title in the forge voice (E3)."},
+  "@tasksEmptyCompletedTitle": {
+    "description": "Tasks Completed empty-state title in the forge voice (E3)."
+  },
   "tasksEmptyCompletedBody": "Finished tasks collect here as the record of work you have done.",
-  "@tasksEmptyCompletedBody": {"description": "Tasks Completed empty-state body; this view offers no create action (E3)."},
+  "@tasksEmptyCompletedBody": {
+    "description": "Tasks Completed empty-state body; this view offers no create action (E3)."
+  },
   "tasksEmptyTrashTitle": "Trash is empty",
-  "@tasksEmptyTrashTitle": {"description": "Tasks Trash empty-state title (E3)."},
+  "@tasksEmptyTrashTitle": {
+    "description": "Tasks Trash empty-state title (E3)."
+  },
   "tasksEmptyTrashBody": "Deleted tasks rest here until you restore them or clear them out.",
-  "@tasksEmptyTrashBody": {"description": "Tasks Trash empty-state body; this view offers no create action (E3)."},
+  "@tasksEmptyTrashBody": {
+    "description": "Tasks Trash empty-state body; this view offers no create action (E3)."
+  },
   "tasksEmptyFilteredTitle": "No tasks match these filters",
-  "@tasksEmptyFilteredTitle": {"description": "Tasks filtered empty-state title (E3)."},
+  "@tasksEmptyFilteredTitle": {
+    "description": "Tasks filtered empty-state title (E3)."
+  },
   "tasksEmptyFilteredBody": "Nothing here matches the filters you set. Change them, or add a task that does.",
-  "@tasksEmptyFilteredBody": {"description": "Tasks filtered empty-state body naming both ways out (E3)."},
+  "@tasksEmptyFilteredBody": {
+    "description": "Tasks filtered empty-state body naming both ways out (E3)."
+  },
   "taskNew": "New task",
   "tasksEmptyCreateAction": "Add a task",
-  "@tasksEmptyCreateAction": {"description": "Primary action on the empty task list StateView that opens the task editor (UXR-SCR-001, UXR-STA-003)."},
+  "@tasksEmptyCreateAction": {
+    "description": "Primary action on the empty task list StateView that opens the task editor (UXR-SCR-001, UXR-STA-003)."
+  },
   "taskOpenDetail": "Open task",
   "taskSelect": "Select tasks",
   "taskSelectionCount": "{count} selected",
-  "@taskSelectionCount": {"placeholders": {"count": {"type": "int"}}},
+  "@taskSelectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "taskSelectAll": "Select all",
   "taskSelectionExit": "Done selecting",
   "taskBulkComplete": "Complete",
@@ -286,17 +693,41 @@
   "taskBulkDelete": "Delete",
   "taskConfirmDeleteTitle": "Delete tasks?",
   "taskConfirmDeleteBody": "{count, plural, one{1 task will move to Trash. You can undo this.} other{{count} tasks will move to Trash. You can undo this.}}",
-  "@taskConfirmDeleteBody": {"placeholders": {"count": {"type": "int"}}},
+  "@taskConfirmDeleteBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "taskConfirmCancelTitle": "Cancel tasks?",
   "taskConfirmCancelBody": "{count, plural, one{1 task will be cancelled.} other{{count} tasks will be cancelled.}}",
-  "@taskConfirmCancelBody": {"placeholders": {"count": {"type": "int"}}},
+  "@taskConfirmCancelBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "taskConfirmDelete": "Delete",
   "taskConfirmCancelConfirm": "Cancel tasks",
   "taskPurgeTitle": "Delete forever?",
   "taskPurgeBody": "{count, plural, one{1 task will be permanently deleted. This cannot be undone.} other{{count} tasks will be permanently deleted. This cannot be undone.}}",
-  "@taskPurgeBody": {"placeholders": {"count": {"type": "int"}}},
+  "@taskPurgeBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "taskPurgeBlocked": "{count, plural, one{1 task cannot be deleted yet and was skipped.} other{{count} tasks cannot be deleted yet and were skipped.}}",
-  "@taskPurgeBlocked": {"placeholders": {"count": {"type": "int"}}},
+  "@taskPurgeBlocked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "taskPurgeConfirm": "Delete forever",
   "taskPurgeNothing": "Nothing to delete",
   "dialogKeep": "Keep",
@@ -308,58 +739,138 @@
   "taskUndoCompletedMany": "Tasks completed",
   "taskUndoDeletedMany": "Tasks moved to Trash",
   "captureCreatedSummary": "Task created",
-  "@captureCreatedSummary": {"description": "Success summary shown in the Quick Capture Undo notice after a task is created (UXR-CAP-007)."},
+  "@captureCreatedSummary": {
+    "description": "Success summary shown in the Quick Capture Undo notice after a task is created (UXR-CAP-007)."
+  },
   "captureOpenAction": "Open",
-  "@captureOpenAction": {"description": "Label of the second action in the capture Undo notice that opens the just-created task (UXR-CAP-007, UXR-CAP-009)."},
+  "@captureOpenAction": {
+    "description": "Label of the second action in the capture Undo notice that opens the just-created task (UXR-CAP-007, UXR-CAP-009)."
+  },
   "captureUndoShortcutHint": "Press Control or Command + Z to undo",
-  "@captureUndoShortcutHint": {"description": "Accessible hint announced with the capture Undo notice describing the undo keyboard shortcut (UXR-CAP-007, UXR-SAFE-001)."},
+  "@captureUndoShortcutHint": {
+    "description": "Accessible hint announced with the capture Undo notice describing the undo keyboard shortcut (UXR-CAP-007, UXR-SAFE-001)."
+  },
   "captureUndoneAnnouncement": "Task creation undone",
-  "@captureUndoneAnnouncement": {"description": "Polite announcement made after the capture creation is reversed via Undo (UXR-CAP-009)."},
+  "@captureUndoneAnnouncement": {
+    "description": "Polite announcement made after the capture creation is reversed via Undo (UXR-CAP-009)."
+  },
   "captureUndoFailed": "Couldn't undo. The task was kept.",
-  "@captureUndoFailed": {"description": "Actionable error shown in the capture Undo notice when reversing the creation fails; the task is retained (UXR-CAP-009)."},
+  "@captureUndoFailed": {
+    "description": "Actionable error shown in the capture Undo notice when reversing the creation fails; the task is retained (UXR-CAP-009)."
+  },
   "captureRecentActivityTitle": "Recent activity",
-  "@captureRecentActivityTitle": {"description": "Title of the persistent list that keeps an Undo creation action reachable after the timed notice dismisses (UXR-CAP-008)."},
+  "@captureRecentActivityTitle": {
+    "description": "Title of the persistent list that keeps an Undo creation action reachable after the timed notice dismisses (UXR-CAP-008)."
+  },
   "captureUndoCreation": "Undo creation of {name}",
-  "@captureUndoCreation": {"description": "Persistent Undo creation action naming the created task, reachable in overflow and Recent Activity (UXR-CAP-008).", "placeholders": {"name": {"type": "String"}}},
+  "@captureUndoCreation": {
+    "description": "Persistent Undo creation action naming the created task, reachable in overflow and Recent Activity (UXR-CAP-008).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "captureRecentActivityEmpty": "No recent captures to undo.",
-  "@captureRecentActivityEmpty": {"description": "Shown in Recent Activity when there are no reversible captures in this session (UXR-CAP-008)."},
+  "@captureRecentActivityEmpty": {
+    "description": "Shown in Recent Activity when there are no reversible captures in this session (UXR-CAP-008)."
+  },
   "taskFilters": "Filters",
   "taskFiltersActive": "{count, plural, one{1 filter} other{{count} filters}}",
-  "@taskFiltersActive": {"placeholders": {"count": {"type": "int"}}},
+  "@taskFiltersActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "taskFiltersNone": "No filters",
   "taskFiltersClear": "Clear filters",
   "tasksTodayViewTitle": "Tasks — Today",
-  "@tasksTodayViewTitle": {"description": "Heading for the Tasks 'Today' view, disambiguated from the Today destination (UXR-SCR-002)."},
+  "@tasksTodayViewTitle": {
+    "description": "Heading for the Tasks 'Today' view, disambiguated from the Today destination (UXR-SCR-002)."
+  },
   "tasksFilterSummary": "{count, plural, one{1 filter} other{{count} filters}}",
-  "@tasksFilterSummary": {"description": "Active filter summary shown in the tasks FilterBar (UXR-SCR-002).", "placeholders": {"count": {"type": "int"}}},
+  "@tasksFilterSummary": {
+    "description": "Active filter summary shown in the tasks FilterBar (UXR-SCR-002).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "tasksFilterChipText": "Search: {text}",
-  "@tasksFilterChipText": {"description": "Filter chip label for the free-text task filter dimension (UXR-SCR-002).", "placeholders": {"text": {"type": "String"}}},
+  "@tasksFilterChipText": {
+    "description": "Filter chip label for the free-text task filter dimension (UXR-SCR-002).",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
   "tasksFilterChipRecurring": "Repeating",
-  "@tasksFilterChipRecurring": {"description": "Filter chip label for the recurring-task filter dimension (UXR-SCR-002)."},
+  "@tasksFilterChipRecurring": {
+    "description": "Filter chip label for the recurring-task filter dimension (UXR-SCR-002)."
+  },
   "tasksFilterChipArea": "Life Area",
-  "@tasksFilterChipArea": {"description": "Filter chip label for the Life Area filter dimension (UXR-SCR-002)."},
+  "@tasksFilterChipArea": {
+    "description": "Filter chip label for the Life Area filter dimension (UXR-SCR-002)."
+  },
   "tasksFilterChipTag": "Tag",
-  "@tasksFilterChipTag": {"description": "Filter chip label for the tag filter dimension (UXR-SCR-002)."},
+  "@tasksFilterChipTag": {
+    "description": "Filter chip label for the tag filter dimension (UXR-SCR-002)."
+  },
   "tasksFilterChipDate": "Due date range",
-  "@tasksFilterChipDate": {"description": "Filter chip label for the due-date-range filter dimension (UXR-SCR-002)."},
+  "@tasksFilterChipDate": {
+    "description": "Filter chip label for the due-date-range filter dimension (UXR-SCR-002)."
+  },
   "tasksReorder": "Reorder",
-  "@tasksReorder": {"description": "Button that enters the manual-order reorder mode for the task list (UXR-SCR-002)."},
+  "@tasksReorder": {
+    "description": "Button that enters the manual-order reorder mode for the task list (UXR-SCR-002)."
+  },
   "tasksReorderDone": "Done reordering",
-  "@tasksReorderDone": {"description": "Button that leaves the manual-order reorder mode (UXR-SCR-002)."},
+  "@tasksReorderDone": {
+    "description": "Button that leaves the manual-order reorder mode (UXR-SCR-002)."
+  },
   "tasksManualOrderNotice": "Reordering — move tasks with the up and down buttons.",
-  "@tasksManualOrderNotice": {"description": "Notice shown while the task list is in manual-order reorder mode (UXR-SCR-002)."},
+  "@tasksManualOrderNotice": {
+    "description": "Notice shown while the task list is in manual-order reorder mode (UXR-SCR-002)."
+  },
   "taskMoveUp": "Move up",
-  "@taskMoveUp": {"description": "Keyboard-accessible move-up button in the task reorder mode (UXR-SCR-002, UXR-A11Y-002)."},
+  "@taskMoveUp": {
+    "description": "Keyboard-accessible move-up button in the task reorder mode (UXR-SCR-002, UXR-A11Y-002)."
+  },
   "taskMoveDown": "Move down",
-  "@taskMoveDown": {"description": "Keyboard-accessible move-down button in the task reorder mode (UXR-SCR-002, UXR-A11Y-002)."},
+  "@taskMoveDown": {
+    "description": "Keyboard-accessible move-down button in the task reorder mode (UXR-SCR-002, UXR-A11Y-002)."
+  },
   "taskMovedAnnouncement": "Moved {title} to position {position} of {total}",
-  "@taskMovedAnnouncement": {"description": "Polite announcement made after a task is moved in reorder mode (UXR-SCR-002, UXR-A11Y-002).", "placeholders": {"title": {"type": "String"}, "position": {"type": "int"}, "total": {"type": "int"}}},
+  "@taskMovedAnnouncement": {
+    "description": "Polite announcement made after a task is moved in reorder mode (UXR-SCR-002, UXR-A11Y-002).",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "position": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "tasksLoadingTitle": "Loading tasks",
-  "@tasksLoadingTitle": {"description": "Title of the tasks loading state (UXR-STA-001)."},
+  "@tasksLoadingTitle": {
+    "description": "Title of the tasks loading state (UXR-STA-001)."
+  },
   "tasksErrorTitle": "Couldn't load tasks",
-  "@tasksErrorTitle": {"description": "Title of the tasks command-failure state (UXR-STA-001)."},
+  "@tasksErrorTitle": {
+    "description": "Title of the tasks command-failure state (UXR-STA-001)."
+  },
   "tasksErrorBody": "Something went wrong loading your tasks.",
-  "@tasksErrorBody": {"description": "Explanation of the tasks command-failure state (UXR-STA-001)."},
+  "@tasksErrorBody": {
+    "description": "Explanation of the tasks command-failure state (UXR-STA-001)."
+  },
   "taskFilterPriority": "Priority",
   "taskFilterStatus": "Status",
   "taskFilterRecurring": "Repeating",
@@ -388,7 +899,13 @@
   "taskDetailScheduled": "Scheduled",
   "taskDetailEstimate": "Estimate",
   "taskEstimateMinutes": "{minutes} min",
-  "@taskEstimateMinutes": {"placeholders": {"minutes": {"type": "int"}}},
+  "@taskEstimateMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "taskDetailNote": "Linked note",
   "taskDetailParent": "Parent task",
   "taskDetailSubtasks": "Subtasks",
@@ -409,11 +926,17 @@
   "taskEditorSave": "Save",
   "taskEditorSaved": "Saved",
   "taskEditorStatusUnsaved": "Unsaved changes",
-  "@taskEditorStatusUnsaved": {"description": "Quiet local save-status label when the task editor holds uncommitted edits."},
+  "@taskEditorStatusUnsaved": {
+    "description": "Quiet local save-status label when the task editor holds uncommitted edits."
+  },
   "taskEditorStatusSaving": "Saving…",
-  "@taskEditorStatusSaving": {"description": "Quiet local save-status label while a task edit is being committed."},
+  "@taskEditorStatusSaving": {
+    "description": "Quiet local save-status label while a task edit is being committed."
+  },
   "taskEditorStatusFailed": "Couldn't save",
-  "@taskEditorStatusFailed": {"description": "Local save-status label when a task save failed; the entered text is retained."},
+  "@taskEditorStatusFailed": {
+    "description": "Local save-status label when a task save failed; the entered text is retained."
+  },
   "taskEditorMoreOptions": "More options",
   "taskEditorFewerOptions": "Fewer options",
   "taskEditorArea": "Life Area",
@@ -426,7 +949,103 @@
   "taskEditorDate": "Date (YYYY-MM-DD)",
   "taskEditorTime": "Time (HH:MM)",
   "taskEditorEstimate": "Estimate (minutes)",
-  "taskEditorTags": "Tags (comma separated)",
+  "taskEditorTags": "Tags",
+  "@taskEditorTags": {
+    "description": "Heading of the tag chip selector in the task editor. Tags are chosen from the existing vocabulary; the previous free-text 'comma separated' field stored typed names as tag ids, which never matched a real tag."
+  },
+  "taskEditorTagsUnavailable": "No tags yet. Tags you create elsewhere appear here.",
+  "@taskEditorTagsUnavailable": {
+    "description": "Shown in place of the tag selector when no tag vocabulary is available, instead of a control whose values could not be stored."
+  },
+  "taskEditorEstimatePreset": "{minutes} min",
+  "@taskEditorEstimatePreset": {
+    "description": "Label of a one-tap estimate preset chip in the task editor.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "taskEditorEstimateInvalid": "Enter a number of minutes.",
+  "@taskEditorEstimateInvalid": {
+    "description": "Validation message when the estimate is not a number. Previously an unparseable estimate was silently dropped on save."
+  },
+  "taskEditorEstimatePositive": "Use at least 1 minute.",
+  "@taskEditorEstimatePositive": {
+    "description": "Validation message when the estimate is zero or negative."
+  },
+  "taskEditorInvalidId": "That id isn't valid, so the link can't be saved.",
+  "@taskEditorInvalidId": {
+    "description": "Validation message for a malformed parent-task or linked-note id. Previously a malformed id was swallowed and the task saved without the relation, with no message."
+  },
+  "taskEditorRelationHelper": "Optional. Leave empty for no link.",
+  "@taskEditorRelationHelper": {
+    "description": "Helper text on the optional relation id fields in the task editor."
+  },
+  "taskEditorParentFixed": "The parent task can't be changed here.",
+  "taskEditorParentLabel": "Parent task",
+  "@taskEditorParentLabel": {
+    "description": "Label of the parent-task relation row in the task editor. Replaces 'Parent task ID' — the user picks by title and never sees an identifier."
+  },
+  "taskEditorNoteLabel": "Linked note",
+  "@taskEditorNoteLabel": {
+    "description": "Label of the linked-note relation row in the task editor. Replaces 'Linked note ID'."
+  },
+  "taskRelationNone": "None",
+  "@taskRelationNone": {
+    "description": "Shown in a relation row when no target is set."
+  },
+  "taskRelationChoose": "Choose",
+  "@taskRelationChoose": {
+    "description": "Action that opens the relation picker when nothing is set."
+  },
+  "taskRelationChange": "Change",
+  "@taskRelationChange": {
+    "description": "Action that opens the relation picker when a target is already set."
+  },
+  "taskRelationClear": "Remove link",
+  "@taskRelationClear": {
+    "description": "Tooltip of the control that clears a relation."
+  },
+  "taskRelationResolving": "Loading…",
+  "@taskRelationResolving": {
+    "description": "Placeholder while a relation target's title is being resolved."
+  },
+  "taskRelationUnresolved": "This item is no longer available.",
+  "@taskRelationUnresolved": {
+    "description": "Shown when a relation target cannot be resolved (deleted, or the seam is unwired). The identifier is never shown as a fallback."
+  },
+  "taskRelationPickParent": "Choose a parent task",
+  "@taskRelationPickParent": {
+    "description": "Title of the parent-task picker dialog."
+  },
+  "taskRelationPickNote": "Choose a note to link",
+  "@taskRelationPickNote": {
+    "description": "Title of the linked-note picker dialog."
+  },
+  "taskRelationSearchLabel": "Search by title",
+  "@taskRelationSearchLabel": {
+    "description": "Label of the relation picker's search field."
+  },
+  "taskRelationRecentHeading": "Recent",
+  "@taskRelationRecentHeading": {
+    "description": "Heading above the recent items the relation picker lists before anything is typed."
+  },
+  "taskRelationNoneYet": "Nothing to choose from yet.",
+  "@taskRelationNoneYet": {
+    "description": "Empty state when the picker opens and the profile has no candidates of that kind."
+  },
+  "taskRelationNoMatches": "No matching items found.",
+  "@taskRelationNoMatches": {
+    "description": "Empty state when a relation search returns nothing."
+  },
+  "taskRelationUnavailable": "Choosing an item isn't available in this build.",
+  "@taskRelationUnavailable": {
+    "description": "Shown when the relation search seam is not wired, instead of an empty list that looks broken."
+  },
+  "@taskEditorParentFixed": {
+    "description": "Helper text on the read-only parent field when editing an existing task. The update command has no reparenting support, so the field states that rather than accepting a change it would discard."
+  },
   "taskEditorNoteId": "Linked note ID",
   "taskEditorParentId": "Parent task ID",
   "taskEditorRecurrence": "Repeat",
@@ -460,31 +1079,113 @@
   "taskDetailNoParent": "No parent task",
   "taskDetailNoSubtasks": "No subtasks",
   "taskDetailCreated": "Created {date}",
-  "@taskDetailCreated": {"placeholders": {"date": {"type": "String"}}},
+  "@taskDetailCreated": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "taskDetailUpdated": "Updated {date}",
-  "@taskDetailUpdated": {"placeholders": {"date": {"type": "String"}}},
+  "@taskDetailUpdated": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "taskDueInstantLabel": "Due {date} at {time}",
-  "@taskDueInstantLabel": {"placeholders": {"date": {"type": "String"}, "time": {"type": "String"}}},
+  "@taskDueInstantLabel": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "taskDueTimezone": "Time zone: {timezone}",
-  "@taskDueTimezone": {"placeholders": {"timezone": {"type": "String"}}},
+  "@taskDueTimezone": {
+    "placeholders": {
+      "timezone": {
+        "type": "String"
+      }
+    }
+  },
   "taskDueModeExplainDate": "Stored as a floating calendar date with no time or time zone.",
   "taskDueModeExplainInstant": "Stored as an exact time in the shown time zone.",
   "taskPurgeConsequence": "The task and its history are permanently removed.",
   "taskPurgeAffectedLabel": "Tasks",
   "recurrenceSummaryDaily": "{interval, plural, one{Repeats every day} other{Repeats every {interval} days}}",
-  "@recurrenceSummaryDaily": {"placeholders": {"interval": {"type": "int"}}},
+  "@recurrenceSummaryDaily": {
+    "placeholders": {
+      "interval": {
+        "type": "int"
+      }
+    }
+  },
   "recurrenceSummaryWeekly": "{interval, plural, one{Repeats every week} other{Repeats every {interval} weeks}}",
-  "@recurrenceSummaryWeekly": {"placeholders": {"interval": {"type": "int"}}},
+  "@recurrenceSummaryWeekly": {
+    "placeholders": {
+      "interval": {
+        "type": "int"
+      }
+    }
+  },
   "recurrenceSummaryMonthly": "{interval, plural, one{Repeats every month} other{Repeats every {interval} months}}",
-  "@recurrenceSummaryMonthly": {"placeholders": {"interval": {"type": "int"}}},
+  "@recurrenceSummaryMonthly": {
+    "placeholders": {
+      "interval": {
+        "type": "int"
+      }
+    }
+  },
   "recurrenceSummaryYearly": "{interval, plural, one{Repeats every year} other{Repeats every {interval} years}}",
-  "@recurrenceSummaryYearly": {"placeholders": {"interval": {"type": "int"}}},
+  "@recurrenceSummaryYearly": {
+    "placeholders": {
+      "interval": {
+        "type": "int"
+      }
+    }
+  },
   "recurrenceSummaryOnDays": "on {days}",
-  "@recurrenceSummaryOnDays": {"placeholders": {"days": {"type": "String"}}},
+  "@recurrenceSummaryOnDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
   "recurrenceSummaryEndCount": "{count, plural, one{, once} other{, {count} times}}",
-  "@recurrenceSummaryEndCount": {"placeholders": {"count": {"type": "int"}}},
+  "@recurrenceSummaryEndCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recurrenceSummaryEndDate": ", until {date}",
+  "@recurrenceSummaryEndDate": {
+    "description": "Appended to the plain-language recurrence summary when the series ends on a chosen date.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "recurrenceSummaryEndDateMissing": ", until a date you choose",
+  "@recurrenceSummaryEndDateMissing": {
+    "description": "Appended to the recurrence summary when the 'On date' end mode is selected but no date has been chosen yet, so the summary never implies a bound the rule does not have."
+  },
   "recurrenceTimezone": "Times shown in {timezone}",
-  "@recurrenceTimezone": {"placeholders": {"timezone": {"type": "String"}}},
+  "@recurrenceTimezone": {
+    "placeholders": {
+      "timezone": {
+        "type": "String"
+      }
+    }
+  },
   "weekdayShortMon": "Mon",
   "weekdayShortTue": "Tue",
   "weekdayShortWed": "Wed",
@@ -495,7 +1196,6 @@
   "errorTaskNotFound": "This task could not be found.",
   "errorTaskInvalid": "Check the highlighted information and try again.",
   "errorTaskHierarchy": "That would create an invalid task hierarchy.",
-  "errorPurgeBlocked": "Some tasks can't be deleted yet.",
   "errorPurgeReconfirm": "The selection changed. Review and confirm again.",
   "notesTitle": "Notes",
   "notesUnavailable": "Notes aren't available yet.",
@@ -503,20 +1203,34 @@
   "noteNew": "New note",
   "noteOpen": "Open note",
   "notesEmptyAll": "No notes forged yet",
-  "@notesEmptyAll": {"description": "Notes All empty-state title in the forge voice (E3)."},
+  "@notesEmptyAll": {
+    "description": "Notes All empty-state title in the forge voice (E3)."
+  },
   "notesEmptyAllBody": "Notes are where you think a thing through and link it to your work. Write the first one.",
-  "@notesEmptyAllBody": {"description": "Notes All empty-state body (E3)."},
+  "@notesEmptyAllBody": {
+    "description": "Notes All empty-state body (E3)."
+  },
   "notesEmptyPinned": "Nothing pinned yet",
-  "@notesEmptyPinned": {"description": "Notes Pinned empty-state title (E3)."},
+  "@notesEmptyPinned": {
+    "description": "Notes Pinned empty-state title (E3)."
+  },
   "notesEmptyPinnedBody": "Pin the notes you keep coming back to and they stay at the top of this list.",
-  "@notesEmptyPinnedBody": {"description": "Notes Pinned empty-state body (E3)."},
+  "@notesEmptyPinnedBody": {
+    "description": "Notes Pinned empty-state body (E3)."
+  },
   "notesEmptyArchived": "Nothing archived yet",
-  "@notesEmptyArchived": {"description": "Notes Archived empty-state title (E3)."},
+  "@notesEmptyArchived": {
+    "description": "Notes Archived empty-state title (E3)."
+  },
   "notesEmptyArchivedBody": "Archive a note to keep it without it crowding your working list.",
-  "@notesEmptyArchivedBody": {"description": "Notes Archived empty-state body (E3)."},
+  "@notesEmptyArchivedBody": {
+    "description": "Notes Archived empty-state body (E3)."
+  },
   "notesEmptyTrash": "Trash is empty",
   "notesEmptyTrashBody": "Deleted notes rest here until you restore them or clear them out.",
-  "@notesEmptyTrashBody": {"description": "Notes Trash empty-state body; this view offers no create action (E3)."},
+  "@notesEmptyTrashBody": {
+    "description": "Notes Trash empty-state body; this view offers no create action (E3)."
+  },
   "noteViewAll": "All",
   "noteViewPinned": "Pinned",
   "noteViewArchived": "Archived",
@@ -555,6 +1269,10 @@
   "noteFormatCheckbox": "Checklist item",
   "noteFormatCode": "Code",
   "noteFormatLink": "Link",
+  "noteFormatMoreOptions": "More formatting",
+  "@noteFormatMoreOptions": {
+    "description": "Tooltip of the Markdown toolbar's overflow menu on compact widths, where seven 48 dp buttons do not fit and the row previously scrolled with no visible cue."
+  },
   "noteFormattingToolbar": "Formatting",
   "noteLinkUrlLabel": "Link address",
   "noteRecoveryTitle": "Recover unsaved changes?",
@@ -563,19 +1281,49 @@
   "noteRecoveryDiscard": "Discard",
   "noteLinkOpenTitle": "Open external link?",
   "noteLinkOpenBody": "This opens {host} outside Forge.",
-  "@noteLinkOpenBody": {"placeholders": {"host": {"type": "String"}}},
+  "@noteLinkOpenBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "noteLinkOpen": "Open",
   "noteLinkBlocked": "This link isn't allowed by Forge's privacy policy.",
   "noteLinkOpenFailed": "Forge couldn't open that link.",
   "noteWikiLinkUnresolved": "No note titled \"{title}\" was found.",
-  "@noteWikiLinkUnresolved": {"placeholders": {"title": {"type": "String"}}},
+  "@noteWikiLinkUnresolved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "noteWikiLinkAmbiguous": "More than one note matches \"{title}\". Open Notes to choose.",
-  "@noteWikiLinkAmbiguous": {"placeholders": {"title": {"type": "String"}}},
+  "@noteWikiLinkAmbiguous": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "noteWikiLinkChooseTitle": "Which \"{target}\"?",
-  "@noteWikiLinkChooseTitle": {"placeholders": {"target": {"type": "String"}}},
+  "@noteWikiLinkChooseTitle": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
   "noteWikiLinkCreateTitle": "Create note?",
   "noteWikiLinkCreateBody": "No note titled \"{title}\" exists yet. Create it?",
-  "@noteWikiLinkCreateBody": {"placeholders": {"title": {"type": "String"}}},
+  "@noteWikiLinkCreateBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "noteWikiLinkCreate": "Create note",
   "noteLargeDocumentNotice": "This note is large. Preview shows the first part; the full note is saved and editable.",
   "notePreviewEmpty": "Nothing to preview yet.",
@@ -585,41 +1333,107 @@
   "attachmentListError": "Forge couldn't load this note's attachments.",
   "attachmentUnavailable": "Attachments aren't available yet.",
   "attachmentImageLabel": "{name}, image attachment",
-  "@attachmentImageLabel": {"placeholders": {"name": {"type": "String"}}},
+  "@attachmentImageLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "attachmentPdfLabel": "{name}, PDF attachment",
-  "@attachmentPdfLabel": {"placeholders": {"name": {"type": "String"}}},
+  "@attachmentPdfLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "attachmentPreviewUnavailable": "Preview unavailable",
   "attachmentOpen": "Open externally",
   "attachmentOpenTitle": "Open attachment externally?",
   "attachmentOpenBody": "This opens {name} in another app outside Forge.",
-  "@attachmentOpenBody": {"placeholders": {"name": {"type": "String"}}},
+  "@attachmentOpenBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "attachmentOpenBlocked": "Forge's privacy policy doesn't allow opening this attachment externally.",
   "attachmentOpenFailed": "Forge couldn't open that attachment.",
   "attachmentDelete": "Delete",
   "attachmentDeleteTitle": "Delete attachment?",
   "attachmentDeleteBody": "This permanently removes {name} from this note.",
-  "@attachmentDeleteBody": {"placeholders": {"name": {"type": "String"}}},
+  "@attachmentDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "attachmentDeleted": "Attachment deleted",
   "attachmentImportFailed": "Forge couldn't import that attachment. Your note is unchanged.",
   "attachmentRejectedType": "That file type isn't supported. Permitted types: {types}.",
-  "@attachmentRejectedType": {"placeholders": {"types": {"type": "String"}}},
+  "@attachmentRejectedType": {
+    "placeholders": {
+      "types": {
+        "type": "String"
+      }
+    }
+  },
   "attachmentRejectedEmpty": "That file is empty and can't be attached.",
   "attachmentRejectedTooLarge": "That file is too large. The maximum file size is {limit}.",
-  "@attachmentRejectedTooLarge": {"placeholders": {"limit": {"type": "String"}}},
+  "@attachmentRejectedTooLarge": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
   "attachmentRejectedStorageFull": "Your attachment storage is full. The limit is {limit}; {remaining} remain.",
-  "@attachmentRejectedStorageFull": {"placeholders": {"limit": {"type": "String"}, "remaining": {"type": "String"}}},
+  "@attachmentRejectedStorageFull": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
   "attachmentRejectedCount": "You've reached the limit of {limit} attachments; {remaining} remain.",
-  "@attachmentRejectedCount": {"placeholders": {"limit": {"type": "int"}, "remaining": {"type": "int"}}},
+  "@attachmentRejectedCount": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      },
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
   "noteLinksHeading": "Linked items",
   "noteLinksButton": "Linked items",
   "noteRelationshipsInspector": "Relationships",
   "noteLinksEmpty": "No linked items yet. Link a task, goal, or note to connect this to your work.",
   "noteLinkAdd": "Add link",
   "noteLinkRemove": "Remove link",
+  "noteLinkOpenTarget": "Open this {type}",
+  "@noteLinkOpenTarget": {
+    "description": "Subtitle of a note's outgoing link row. Replaces the raw target uuid, which identified nothing to the user and made every row look the same.",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "noteLinkTargetUnavailable": "That item isn't available in this profile.",
+  "@noteLinkTargetUnavailable": {
+    "description": "Subtitle of a note link row whose target type has no navigable route."
+  },
   "noteLinkAdded": "Link added",
   "noteLinkRemoved": "Link removed",
   "noteLinkFailed": "This link couldn't be completed.",
-  "noteLinkTargetUnavailable": "That item isn't available in this profile.",
   "noteLinkTypeTask": "Task",
   "noteLinkTypeGoal": "Goal",
   "noteLinkTypeRoadmap": "Roadmap",
@@ -630,6 +1444,14 @@
   "noteLinkPickerTypeLabel": "Item type",
   "noteLinkPickerSearchLabel": "Search",
   "noteLinkPickerSearchHint": "Search for an item to link",
+  "noteLinkPickerRecentHeading": "Recent",
+  "@noteLinkPickerRecentHeading": {
+    "description": "Heading above the recent items the note link picker lists before anything is typed."
+  },
+  "noteLinkPickerNoneYet": "Nothing of this kind to link to yet.",
+  "@noteLinkPickerNoneYet": {
+    "description": "Empty state when the picker opens and the profile has no candidates of the selected type. Distinct from a query that matched nothing."
+  },
   "noteLinkPickerNoMatches": "No matching items found.",
   "noteLinkPickerUnavailable": "Search isn't available right now.",
   "noteLinkPickerPrompt": "Search to find an item to link.",
@@ -649,21 +1471,37 @@
   "goalViewTrash": "Trash",
   "goalEmptyCreateAction": "Set your first goal",
   "goalsEmptyActive": "No goals forged yet",
-  "@goalsEmptyActive": {"description": "Goals Active empty-state title in the forge voice (E3)."},
+  "@goalsEmptyActive": {
+    "description": "Goals Active empty-state title in the forge voice (E3)."
+  },
   "goalsEmptyActiveBody": "A goal ties the day's work to an outcome. Set one and give it a roadmap.",
-  "@goalsEmptyActiveBody": {"description": "Goals Active empty-state body (E3)."},
+  "@goalsEmptyActiveBody": {
+    "description": "Goals Active empty-state body (E3)."
+  },
   "goalsEmptyArchived": "Nothing archived yet",
-  "@goalsEmptyArchived": {"description": "Goals Archived empty-state title (E3)."},
+  "@goalsEmptyArchived": {
+    "description": "Goals Archived empty-state title (E3)."
+  },
   "goalsEmptyArchivedBody": "Archive a goal to keep its record without it sitting in your active list.",
-  "@goalsEmptyArchivedBody": {"description": "Goals Archived empty-state body (E3)."},
+  "@goalsEmptyArchivedBody": {
+    "description": "Goals Archived empty-state body (E3)."
+  },
   "goalsEmptyTrash": "Trash is empty",
   "goalsEmptyTrashBody": "Deleted goals rest here until you restore them or clear them out.",
-  "@goalsEmptyTrashBody": {"description": "Goals Trash empty-state body; this view offers no create action (E3)."},
+  "@goalsEmptyTrashBody": {
+    "description": "Goals Trash empty-state body; this view offers no create action (E3)."
+  },
   "goalArchive": "Archive",
   "goalUnarchive": "Unarchive",
   "goalArchivedBadge": "Archived",
   "goalTargetShort": "Target {date}",
-  "@goalTargetShort": {"placeholders": {"date": {"type": "String"}}},
+  "@goalTargetShort": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "goalUndoArchived": "Goal archived",
   "goalUndoUnarchived": "Goal unarchived",
   "goalUndoDone": "Done",
@@ -684,7 +1522,16 @@
   "goalMarkActive": "Mark active",
   "goalMarkOnHold": "Put on hold",
   "goalMilestonesHeading": "Milestones · {completed} of {total} done",
-  "@goalMilestonesHeading": {"placeholders": {"completed": {"type": "int"}, "total": {"type": "int"}}},
+  "@goalMilestonesHeading": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "goalMilestonesEmpty": "No milestones yet. Add one to mark real progress on this goal.",
   "goalMilestoneAdd": "Add milestone",
   "goalMilestoneAddConfirm": "Add",
@@ -692,23 +1539,71 @@
   "goalMilestoneTitleHint": "A meaningful checkpoint",
   "goalMilestoneCompleted": "Completed",
   "goalMilestoneCelebration": "Milestone reached: {title}",
-  "@goalMilestoneCelebration": {"placeholders": {"title": {"type": "String"}}},
+  "@goalMilestoneCelebration": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "goalProgressHeading": "Progress",
   "goalProgressManual": "Manual",
   "goalProgressDerived": "Derived from roadmap",
   "goalProgressNotStarted": "Not started — no computable progress",
   "goalProgressPercent": "{percent}%",
-  "@goalProgressPercent": {"placeholders": {"percent": {"type": "int"}}},
+  "@goalProgressPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "goalProgressSemantics": "Progress {value}, {mode}",
-  "@goalProgressSemantics": {"placeholders": {"value": {"type": "String"}, "mode": {"type": "String"}}},
+  "@goalProgressSemantics": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
   "goalProgressFormulaLabel": "Formula: {formula}",
-  "@goalProgressFormulaLabel": {"placeholders": {"formula": {"type": "String"}}},
+  "@goalProgressFormulaLabel": {
+    "placeholders": {
+      "formula": {
+        "type": "String"
+      }
+    }
+  },
   "goalProgressLeafCount": "{count, plural, one{1 eligible topic} other{{count} eligible topics}}",
-  "@goalProgressLeafCount": {"placeholders": {"count": {"type": "int"}}},
+  "@goalProgressLeafCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "goalProgressWeights": "Completed weight {completed} of {total}",
-  "@goalProgressWeights": {"placeholders": {"completed": {"type": "String"}, "total": {"type": "String"}}},
+  "@goalProgressWeights": {
+    "placeholders": {
+      "completed": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "goalSectionAggregationTooltip": "{count, plural, one{1 eligible topic in this section} other{{count} eligible topics in this section}}",
-  "@goalSectionAggregationTooltip": {"placeholders": {"count": {"type": "int"}}},
+  "@goalSectionAggregationTooltip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "goalRoadmapTitle": "Roadmap",
   "goalRoadmapOpen": "Open the roadmap",
   "goalRoadmapNone": "No roadmap yet",
@@ -725,9 +1620,24 @@
   "goalTopicsEmpty": "No topics yet. Add one to break this section into work you can do.",
   "goalRebalanceTopics": "Rebalance topics",
   "goalTopicMeta": "{status} · {weight}",
-  "@goalTopicMeta": {"placeholders": {"status": {"type": "String"}, "weight": {"type": "String"}}},
+  "@goalTopicMeta": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "weight": {
+        "type": "String"
+      }
+    }
+  },
   "goalTopicWeight": "Weight {value}",
-  "@goalTopicWeight": {"placeholders": {"value": {"type": "String"}}},
+  "@goalTopicWeight": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "goalTopicWeightDefault": "Weight 1 (default)",
   "goalTopicStatusOpen": "Open",
   "goalTopicStatusInProgress": "In progress",
@@ -737,11 +1647,29 @@
   "goalChecklistAdd": "Add step",
   "goalChecklistTextLabel": "Step",
   "goalMoveUp": "Move {label} up",
-  "@goalMoveUp": {"placeholders": {"label": {"type": "String"}}},
+  "@goalMoveUp": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "goalMoveDown": "Move {label} down",
-  "@goalMoveDown": {"placeholders": {"label": {"type": "String"}}},
+  "@goalMoveDown": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "goalTopicToggle": "Mark {label} complete",
-  "@goalTopicToggle": {"placeholders": {"label": {"type": "String"}}},
+  "@goalTopicToggle": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "goalDialogAdd": "Add",
   "goalOutlineTreeLabel": "Roadmap outline",
   "goalRelationshipsInspector": "Relationships",
@@ -750,28 +1678,62 @@
   "goalRelationshipOpenGoal": "Open goal",
   "goalRelationshipOpenRoadmap": "Open roadmap",
   "goalSectionCollapse": "Collapse {label}",
-  "@goalSectionCollapse": {"placeholders": {"label": {"type": "String"}}},
+  "@goalSectionCollapse": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "goalSectionExpand": "Expand {label}",
-  "@goalSectionExpand": {"placeholders": {"label": {"type": "String"}}},
+  "@goalSectionExpand": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "habitsUnavailable": "Habits aren't available yet.",
   "habitActionInvalid": "Check the highlighted information and try again.",
   "habitsListLabel": "Today's habits",
   "habitsTodayEmptyTitle": "No habits due today",
-  "@habitsTodayEmptyTitle": {"description": "Habits Today empty-state title in the forge voice (E3)."},
+  "@habitsTodayEmptyTitle": {
+    "description": "Habits Today empty-state title in the forge voice (E3)."
+  },
   "habitsTodayEmpty": "Habits are the work you repeat. Pick one thing you will do daily and it shows up here when it comes due.",
-  "@habitsTodayEmpty": {"description": "Habits Today empty-state body: what the surface is for and the action that fills it (E3)."},
+  "@habitsTodayEmpty": {
+    "description": "Habits Today empty-state body: what the surface is for and the action that fills it (E3)."
+  },
   "habitCheckMarkDone": "Mark {title} done",
-  "@habitCheckMarkDone": {"placeholders": {"title": {"type": "String"}}},
+  "@habitCheckMarkDone": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "habitAddEntry": "Add",
   "habitAddEntryTo": "Add to {title}",
-  "@habitAddEntryTo": {"placeholders": {"title": {"type": "String"}}},
+  "@habitAddEntryTo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "habitAmountLabel": "Amount",
   "habitRecordSlip": "Log a slip",
   "habitSkip": "Skip",
   "habitSkipReasonLabel": "Reason (optional)",
   "habitViewDetails": "View habit",
   "habitMoreActions": "More actions for {title}",
-  "@habitMoreActions": {"placeholders": {"title": {"type": "String"}}},
+  "@habitMoreActions": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "habitStatusDone": "Done",
   "habitStatusNotLogged": "Not logged",
   "habitStatusSkipped": "Skipped",
@@ -779,24 +1741,87 @@
   "habitStatusPaused": "Paused",
   "habitPausedNote": "Paused — this period is set aside and doesn't affect your streak.",
   "habitTargetProgress": "{total} of {target} {unit}",
-  "@habitTargetProgress": {"placeholders": {"total": {"type": "int"}, "target": {"type": "int"}, "unit": {"type": "String"}}},
+  "@habitTargetProgress": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "habitTargetLabel": "Target",
   "habitPeriodEachDay": "each day",
   "habitPeriodEachWeek": "each week",
   "habitPeriodEachMonth": "each month",
   "habitTargetBooleanDesc": "Check in {period}",
-  "@habitTargetBooleanDesc": {"placeholders": {"period": {"type": "String"}}},
+  "@habitTargetBooleanDesc": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
   "habitTargetAbstinenceDesc": "Stay clear {period}",
-  "@habitTargetAbstinenceDesc": {"placeholders": {"period": {"type": "String"}}},
+  "@habitTargetAbstinenceDesc": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
   "habitTargetCountDesc": "{count, plural, one{1 time {period}} other{{count} times {period}}}",
-  "@habitTargetCountDesc": {"placeholders": {"count": {"type": "int"}, "period": {"type": "String"}}},
+  "@habitTargetCountDesc": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
   "habitTargetMeasuredDesc": "{value} {unit} {period}",
-  "@habitTargetMeasuredDesc": {"placeholders": {"value": {"type": "String"}, "unit": {"type": "String"}, "period": {"type": "String"}}},
+  "@habitTargetMeasuredDesc": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
   "habitConsistencyNoData": "No eligible data yet",
   "habitConsistencyValue": "{completed} of {denominator} ({percent}%)",
-  "@habitConsistencyValue": {"placeholders": {"completed": {"type": "int"}, "denominator": {"type": "int"}, "percent": {"type": "int"}}},
+  "@habitConsistencyValue": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "denominator": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "habitMetricPolicy": "Metric policy {version}",
-  "@habitMetricPolicy": {"placeholders": {"version": {"type": "String"}}},
+  "@habitMetricPolicy": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "habitCheckedIn": "Check-in saved",
   "habitSkippedConfirm": "Marked as skipped",
   "habitCorrectedConfirm": "Correction saved",
@@ -808,26 +1833,83 @@
   "habitHistoryLabel": "Occurrence history",
   "habitStatsStreakLabel": "Current streak",
   "habitStatsStreakValue": "{count, plural, one{1 in a row} other{{count} in a row}}",
-  "@habitStatsStreakValue": {"placeholders": {"count": {"type": "int"}}},
+  "@habitStatsStreakValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "habitStatsConsistencyLabel": "Consistency",
   "habitStatsRange": "{from} to {to}",
-  "@habitStatsRange": {"placeholders": {"from": {"type": "String"}, "to": {"type": "String"}}},
+  "@habitStatsRange": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
   "habitStatsNoData": "No eligible data yet. Nothing scheduled has closed in this range, so there's nothing to measure.",
   "habitCalendarPrevMonth": "Previous month",
   "habitCalendarNextMonth": "Next month",
   "habitCalendarMonthTitle": "{year}-{month}",
-  "@habitCalendarMonthTitle": {"placeholders": {"year": {"type": "String"}, "month": {"type": "String"}}},
+  "@habitCalendarMonthTitle": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "habitCalendarDayStatus": "{date}: {status}",
-  "@habitCalendarDayStatus": {"placeholders": {"date": {"type": "String"}, "status": {"type": "String"}}},
+  "@habitCalendarDayStatus": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
   "habitBackfillTitle": "Preview impact",
   "habitBackfillDay": "Adjust {date}",
-  "@habitBackfillDay": {"placeholders": {"date": {"type": "String"}}},
+  "@habitBackfillDay": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "habitBackfillExplain": "See how this change would affect your streak and consistency. Nothing is saved until you apply it.",
   "habitBackfillOutcomeLabel": "Mark this day as",
   "habitBackfillStreak": "Streak: {before} to {after}",
-  "@habitBackfillStreak": {"placeholders": {"before": {"type": "int"}, "after": {"type": "int"}}},
+  "@habitBackfillStreak": {
+    "placeholders": {
+      "before": {
+        "type": "int"
+      },
+      "after": {
+        "type": "int"
+      }
+    }
+  },
   "habitBackfillConsistency": "Consistency: {before} to {after}",
-  "@habitBackfillConsistency": {"placeholders": {"before": {"type": "String"}, "after": {"type": "String"}}},
+  "@habitBackfillConsistency": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
   "habitBackfillApply": "Apply change",
   "habitBackfillNoChange": "No change to your metrics",
   "shortcutNote": "New note — Ctrl or Command + Shift + N",
@@ -841,22 +1923,38 @@
   "recoveryReasonPointerCorrupt": "Forge could not read which version of your data is active.",
   "recoveryReasonOpenFailed": "Forge could not open your encrypted data on this device.",
   "recoveryReasonVerificationFailed": "Forge found a problem while checking your data and stopped to protect it.",
-  "recoveryStaleInstallExplanation": "This can happen when Forge is reinstalled and the previous installation's encrypted data was not fully removed. The data cannot be decrypted without the original encryption key, which was cleared during uninstall.",
-  "@recoveryStaleInstallExplanation": {"description": "Explanation shown on the Recovery screen when bootstrap detects a likely stale-install scenario on Android: ciphertext from a previous install exists but the Keystore key was cleared on uninstall. It states the cause plainly so the user is not alarmed or confused."},
+  "recoveryStaleInstallExplanation": "This happens when Forge is reinstalled: Android restored the old encrypted data, but the key that unlocks it is created fresh for each install and cannot be restored. The old data can never be opened again. If you use cloud sync, starting fresh is safe — sign in afterwards and your tasks and notes come back from your account.",
+  "@recoveryStaleInstallExplanation": {
+    "description": "Explanation shown on the Recovery screen when bootstrap detects a stale-install scenario on Android: ciphertext from a previous install exists but its non-exportable Keystore key was destroyed on uninstall. Names the real cause (Android restored the data, not the key), states plainly that the old data is unrecoverable rather than implying it might be salvaged, and points at cloud sync so Start fresh does not read as losing everything."
+  },
   "recoveryActionStartFresh": "Start fresh — erase all local data",
-  "@recoveryActionStartFresh": {"description": "Destructive action on the Recovery screen that erases all local database files so the next bootstrap starts with a clean install. Only surfaced when isLikelyStaleInstall is true. Always behind a confirmation dialog."},
+  "@recoveryActionStartFresh": {
+    "description": "Destructive action on the Recovery screen that erases all local database files so the next bootstrap starts with a clean install. Only surfaced when isLikelyStaleInstall is true. Always behind a confirmation dialog."
+  },
   "recoveryStartFreshDialogTitle": "Erase all local data?",
-  "@recoveryStartFreshDialogTitle": {"description": "Title of the confirmation dialog shown before erasing local database files on a stale-install recovery."},
+  "@recoveryStartFreshDialogTitle": {
+    "description": "Title of the confirmation dialog shown before erasing local database files on a stale-install recovery."
+  },
   "recoveryStartFreshDialogBody": "All tasks, notes, habits, goals and other content stored on this device will be permanently deleted. This cannot be undone. If you have a backup, restore from it instead.",
-  "@recoveryStartFreshDialogBody": {"description": "Body of the confirmation dialog. States the consequence clearly and points to the backup restore option so the user knows the safer path."},
+  "@recoveryStartFreshDialogBody": {
+    "description": "Body of the confirmation dialog. States the consequence clearly and points to the backup restore option so the user knows the safer path."
+  },
   "recoveryStartFreshDialogConfirm": "Erase and start fresh",
-  "@recoveryStartFreshDialogConfirm": {"description": "Confirm button in the erase-and-restart dialog. Describes the action, not a generic 'OK'."},
+  "@recoveryStartFreshDialogConfirm": {
+    "description": "Confirm button in the erase-and-restart dialog. Describes the action, not a generic 'OK'."
+  },
   "recoveryNextSteps": "What you can do",
   "recoveryActionRetry": "Try opening again",
   "recoveryActionRestore": "Restore from backup",
   "recoveryActionDiagnostics": "View diagnostics",
   "recoveryDetail": "Technical detail: {detail}",
-  "@recoveryDetail": {"placeholders": {"detail": {"type": "String"}}},
+  "@recoveryDetail": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAppLock": "App lock (PIN)",
   "settingsAppLockSubtitleSet": "Protect Forge with a PIN",
   "settingsAppLockSubtitleChange": "Your PIN is on. Change it here.",
@@ -880,7 +1978,13 @@
   "pinChangeSuccess": "Your app lock PIN is changed.",
   "pinIncorrectCurrent": "That current PIN is not right. Your PIN was not changed.",
   "pinRemainingAttempts": "{count, plural, one{That PIN is not right. 1 attempt left.} other{That PIN is not right. {count} attempts left.}}",
-  "@pinRemainingAttempts": {"placeholders": {"count": {"type": "int"}}},
+  "@pinRemainingAttempts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pinRetryLimited": "Too many attempts. Forge is locked to protect your data.",
   "pinUnavailableMessage": "App lock with a PIN is not available on this device.",
   "pinRejected": "Forge could not update your PIN. Your data is unchanged.",
@@ -890,13 +1994,31 @@
   "searchClear": "Clear search",
   "searchEmptyPrompt": "Start typing to search across Forge.",
   "searchNoResults": "No matches for \"{query}\".",
-  "@searchNoResults": {"placeholders": {"query": {"type": "String"}}},
+  "@searchNoResults": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "searchUnavailable": "Search isn't available yet.",
   "searchResultsLabel": "Search results",
   "searchResultCount": "{count, plural, one{1 result} other{{count} results}}",
-  "@searchResultCount": {"placeholders": {"count": {"type": "int"}}},
+  "@searchResultCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "searchOpenResult": "Open {title}",
-  "@searchOpenResult": {"placeholders": {"title": {"type": "String"}}},
+  "@searchOpenResult": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "searchFilters": "Filter by type",
   "searchGroupTask": "Tasks",
   "searchGroupNote": "Notes",
@@ -912,9 +2034,21 @@
   "searchSaveFilterNameHint": "Name this search",
   "searchSaveFilterConfirm": "Save",
   "searchSavedFilterApply": "Apply saved search {name}",
-  "@searchSavedFilterApply": {"placeholders": {"name": {"type": "String"}}},
+  "@searchSavedFilterApply": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "searchSavedFilterDelete": "Delete saved search {name}",
-  "@searchSavedFilterDelete": {"placeholders": {"name": {"type": "String"}}},
+  "@searchSavedFilterDelete": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "searchFilterSaved": "Search saved",
   "searchFilterDeleted": "Saved search removed",
   "searchFilterExists": "A saved search with that name already exists.",
@@ -931,9 +2065,24 @@
   "searchFilterNoCourses": "No learning resources yet",
   "searchFilterClearAll": "Clear filters",
   "searchFilterTagCount": "{count, plural, one{1 tag} other{{count} tags}}",
-  "@searchFilterTagCount": {"placeholders": {"count": {"type": "int"}}},
+  "@searchFilterTagCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "searchFilterDateRange": "{start} – {end}",
-  "@searchFilterDateRange": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}},
+  "@searchFilterDateRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
   "searchFilterDateStart": "Start date",
   "searchFilterDateEnd": "End date",
   "searchFilterDatePickStart": "Pick a start date",
@@ -951,74 +2100,157 @@
   "actionCommandPalette": "Command palette",
   "shortcutCommandPalette": "Command palette — Ctrl or Command + Shift + P",
   "commandGoTo": "Go to {section}",
-  "@commandGoTo": {"placeholders": {"section": {"type": "String"}}},
+  "@commandGoTo": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
   "commandQuickCapture": "Quick capture a task",
   "commandOpenSearch": "Search everything",
   "commandOpenSettings": "Open settings",
   "commandManageAreas": "Manage Life Areas",
   "commandGroupActions": "Actions",
-  "@commandGroupActions": {"description": "Heading for the command palette group that holds global actions (UXR-SCR-011)."},
+  "@commandGroupActions": {
+    "description": "Heading for the command palette group that holds global actions (UXR-SCR-011)."
+  },
   "commandGroupNavigation": "Go to",
-  "@commandGroupNavigation": {"description": "Heading for the command palette group that navigates to a place (UXR-SCR-011)."},
+  "@commandGroupNavigation": {
+    "description": "Heading for the command palette group that navigates to a place (UXR-SCR-011)."
+  },
   "commandPaletteOpenShortcut": "Open with {shortcut}",
-  "@commandPaletteOpenShortcut": {"description": "Shows the resolved keyboard shortcut that opens the command palette (UXR-SCR-011).", "placeholders": {"shortcut": {"type": "String"}}},
+  "@commandPaletteOpenShortcut": {
+    "description": "Shows the resolved keyboard shortcut that opens the command palette (UXR-SCR-011).",
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
   "commandPaletteShortcutUnassigned": "Shortcut not assigned",
-  "@commandPaletteShortcutUnassigned": {"description": "Shown in place of the palette open shortcut when a higher-priority binding won the chord (UXR-SCR-011)."},
+  "@commandPaletteShortcutUnassigned": {
+    "description": "Shown in place of the palette open shortcut when a higher-priority binding won the chord (UXR-SCR-011)."
+  },
   "commandPaletteNoMatchTitle": "No matching commands",
-  "@commandPaletteNoMatchTitle": {"description": "Command palette no-match state heading (UXR-SCR-011)."},
-  "commandPaletteNoMatchBody": "No commands match \u201c{query}\u201d. Try a different word, or use the navigation and menus.",
-  "@commandPaletteNoMatchBody": {"description": "Command palette no-match state explanation (UXR-SCR-011).", "placeholders": {"query": {"type": "String"}}},
+  "@commandPaletteNoMatchTitle": {
+    "description": "Command palette no-match state heading (UXR-SCR-011)."
+  },
+  "commandPaletteNoMatchBody": "No commands match “{query}”. Try a different word, or use the navigation and menus.",
+  "@commandPaletteNoMatchBody": {
+    "description": "Command palette no-match state explanation (UXR-SCR-011).",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "commandPaletteEmptyTitle": "No commands available",
-  "@commandPaletteEmptyTitle": {"description": "Command palette empty state heading when there are no commands to show (UXR-SCR-011)."},
+  "@commandPaletteEmptyTitle": {
+    "description": "Command palette empty state heading when there are no commands to show (UXR-SCR-011)."
+  },
   "commandPaletteEmptyBody": "There are no commands to show right now. Use the navigation and menus to move around.",
-  "@commandPaletteEmptyBody": {"description": "Command palette empty state explanation (UXR-SCR-011)."},
+  "@commandPaletteEmptyBody": {
+    "description": "Command palette empty state explanation (UXR-SCR-011)."
+  },
   "commandPaletteLoadingTitle": "Loading commands",
-  "@commandPaletteLoadingTitle": {"description": "Command palette loading state heading (UXR-SCR-011)."},
+  "@commandPaletteLoadingTitle": {
+    "description": "Command palette loading state heading (UXR-SCR-011)."
+  },
   "commandPaletteLoadingBody": "Getting the available commands ready.",
-  "@commandPaletteLoadingBody": {"description": "Command palette loading state explanation (UXR-SCR-011)."},
-  "commandPaletteErrorTitle": "Couldn\u2019t load commands",
-  "@commandPaletteErrorTitle": {"description": "Command palette error state heading (UXR-SCR-011)."},
+  "@commandPaletteLoadingBody": {
+    "description": "Command palette loading state explanation (UXR-SCR-011)."
+  },
+  "commandPaletteErrorTitle": "Couldn’t load commands",
+  "@commandPaletteErrorTitle": {
+    "description": "Command palette error state heading (UXR-SCR-011)."
+  },
   "commandPaletteErrorBody": "Something went wrong loading the command list. Your navigation and menus still work.",
-  "@commandPaletteErrorBody": {"description": "Command palette error state explanation (UXR-SCR-011)."},
+  "@commandPaletteErrorBody": {
+    "description": "Command palette error state explanation (UXR-SCR-011)."
+  },
   "commandPaletteRetry": "Try again",
-  "@commandPaletteRetry": {"description": "Command palette error state retry action (UXR-SCR-011)."},
+  "@commandPaletteRetry": {
+    "description": "Command palette error state retry action (UXR-SCR-011)."
+  },
   "menuRecentActivity": "Recent activity",
-  "@menuRecentActivity": {"description": "Menu item that opens the Recent activity sheet, the visible non-palette path for the Recent activity command (UXR-A11Y-002)."},
+  "@menuRecentActivity": {
+    "description": "Menu item that opens the Recent activity sheet, the visible non-palette path for the Recent activity command (UXR-A11Y-002)."
+  },
   "settingsTitle": "Settings",
   "settingsSearchLabel": "Search settings",
-  "@settingsSearchLabel": {"description": "Accessible label and hint for the Settings category search field (UXR-SCR-008)."},
+  "@settingsSearchLabel": {
+    "description": "Accessible label and hint for the Settings category search field (UXR-SCR-008)."
+  },
   "settingsSearchClear": "Clear search",
-  "@settingsSearchClear": {"description": "Tooltip/label for clearing the Settings search field (UXR-SCR-008)."},
+  "@settingsSearchClear": {
+    "description": "Tooltip/label for clearing the Settings search field (UXR-SCR-008)."
+  },
   "settingsCategoryExperience": "Experience",
-  "@settingsCategoryExperience": {"description": "Settings category grouping experience/customization options (UXR-SCR-008)."},
+  "@settingsCategoryExperience": {
+    "description": "Settings category grouping experience/customization options (UXR-SCR-008)."
+  },
   "settingsCategoryPrivacy": "Privacy & security",
-  "@settingsCategoryPrivacy": {"description": "Settings category grouping privacy and security options such as the app lock (UXR-SCR-008)."},
+  "@settingsCategoryPrivacy": {
+    "description": "Settings category grouping privacy and security options such as the app lock (UXR-SCR-008)."
+  },
   "settingsCategoryCapabilities": "Capabilities",
-  "@settingsCategoryCapabilities": {"description": "Settings category grouping optional capabilities/feature surfaces (UXR-SCR-008)."},
+  "@settingsCategoryCapabilities": {
+    "description": "Settings category grouping optional capabilities/feature surfaces (UXR-SCR-008)."
+  },
   "settingsTheme": "Theme",
-  "@settingsTheme": {"description": "Title of the Settings > Experience row that chooses the app theme: light, dark, or follow the system (G1)."},
+  "@settingsTheme": {
+    "description": "Title of the Settings > Experience row that chooses the app theme: light, dark, or follow the system (G1)."
+  },
   "settingsThemeSubtitle": "Forge is dark by default. Pick light, or follow your device.",
-  "@settingsThemeSubtitle": {"description": "Explanation under the Theme row in Settings > Experience (G1)."},
+  "@settingsThemeSubtitle": {
+    "description": "Explanation under the Theme row in Settings > Experience (G1)."
+  },
   "settingsThemeSystem": "System",
-  "@settingsThemeSystem": {"description": "Theme option that follows the device light/dark setting (G1)."},
+  "@settingsThemeSystem": {
+    "description": "Theme option that follows the device light/dark setting (G1)."
+  },
   "settingsThemeLight": "Light",
-  "@settingsThemeLight": {"description": "Theme option that always renders the light theme (G1)."},
+  "@settingsThemeLight": {
+    "description": "Theme option that always renders the light theme (G1)."
+  },
   "settingsThemeDark": "Dark",
-  "@settingsThemeDark": {"description": "Theme option that always renders the dark theme; the Forge default (G1)."},
+  "@settingsThemeDark": {
+    "description": "Theme option that always renders the dark theme; the Forge default (G1)."
+  },
   "settingsIntensity": "Visual intensity",
-  "@settingsIntensity": {"description": "Title of the Settings > Experience row that chooses between the Calm and Forge visual intensities (G2)."},
+  "@settingsIntensity": {
+    "description": "Title of the Settings > Experience row that chooses between the Calm and Forge visual intensities (G2)."
+  },
   "settingsIntensitySubtitle": "Forge keeps the ember glow and motion. Calm turns off decorative glow and motion.",
-  "@settingsIntensitySubtitle": {"description": "Explanation under the Visual intensity row in Settings > Experience (G2)."},
+  "@settingsIntensitySubtitle": {
+    "description": "Explanation under the Visual intensity row in Settings > Experience (G2)."
+  },
   "settingsIntensityCalm": "Calm",
-  "@settingsIntensityCalm": {"description": "Visual intensity option: no ember glow and no decorative motion, essential transitions kept (G2)."},
+  "@settingsIntensityCalm": {
+    "description": "Visual intensity option: no ember glow and no decorative motion, essential transitions kept (G2)."
+  },
   "settingsIntensityForge": "Forge",
-  "@settingsIntensityForge": {"description": "Visual intensity option: full Forge identity with ember glow and motion; the default (G2)."},
+  "@settingsIntensityForge": {
+    "description": "Visual intensity option: full Forge identity with ember glow and motion; the default (G2)."
+  },
   "settingsIntensityReducedMotionNote": "Your device's reduced-motion setting is always respected.",
-  "@settingsIntensityReducedMotionNote": {"description": "Footnote clarifying that Calm is an additional choice on top of the OS reduced-motion setting, never a replacement for it (G2)."},
+  "@settingsIntensityReducedMotionNote": {
+    "description": "Footnote clarifying that Calm is an additional choice on top of the OS reduced-motion setting, never a replacement for it (G2)."
+  },
   "settingsNoMatchTitle": "No matching settings",
-  "@settingsNoMatchTitle": {"description": "Heading for the Settings search no-match state (UXR-SCR-008, UXR-SCR-009)."},
+  "@settingsNoMatchTitle": {
+    "description": "Heading for the Settings search no-match state (UXR-SCR-008, UXR-SCR-009)."
+  },
   "settingsNoMatchBody": "No settings match \"{query}\". Try a different word.",
-  "@settingsNoMatchBody": {"description": "Body for the Settings search no-match state (UXR-SCR-008, UXR-SCR-009).", "placeholders": {"query": {"type": "String"}}},
+  "@settingsNoMatchBody": {
+    "description": "Body for the Settings search no-match state (UXR-SCR-008, UXR-SCR-009).",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "settingsSectionGeneral": "General",
   "settingsSectionData": "Your data",
   "settingsLifeAreas": "Life Areas",
@@ -1033,11 +2265,17 @@
   "fitnessSectionSessions": "Recent workouts",
   "fitnessSectionBodyWeight": "Body weight",
   "fitnessTemplatesEmpty": "No templates yet. Create one for a session you repeat, so you never rebuild it.",
-  "@fitnessTemplatesEmpty": {"description": "Fitness templates empty-state body naming the section action (E3)."},
+  "@fitnessTemplatesEmpty": {
+    "description": "Fitness templates empty-state body naming the section action (E3)."
+  },
   "fitnessSessionsEmpty": "No workouts logged yet. Log one and the record starts here.",
-  "@fitnessSessionsEmpty": {"description": "Fitness sessions empty-state body naming the section action (E3)."},
+  "@fitnessSessionsEmpty": {
+    "description": "Fitness sessions empty-state body naming the section action (E3)."
+  },
   "fitnessBodyWeightEmpty": "No body-weight measurements yet. Record one to start tracking the trend.",
-  "@fitnessBodyWeightEmpty": {"description": "Fitness body-weight empty-state body naming the section action (E3)."},
+  "@fitnessBodyWeightEmpty": {
+    "description": "Fitness body-weight empty-state body naming the section action (E3)."
+  },
   "fitnessListLabel": "Fitness records",
   "fitnessLoading": "Loading your fitness records…",
   "fitnessNewTemplate": "New template",
@@ -1057,20 +2295,42 @@
   "fitnessWeightUnitLabel": "Unit",
   "fitnessWeightInvalid": "Enter a number of zero or more.",
   "fitnessLoggedOn": "Logged on {date}",
-  "@fitnessLoggedOn": {"placeholders": {"date": {"type": "String"}}},
+  "@fitnessLoggedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "fitnessMeasuredOn": "Measured on {date}",
-  "@fitnessMeasuredOn": {"placeholders": {"date": {"type": "String"}}},
+  "@fitnessMeasuredOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "settingsLocalOnly": "All your data stays on this device.",
   "settingsAbout": "About Forge",
   "settingsAboutVersion": "Version {version}",
-  "@settingsAboutVersion": {"placeholders": {"version": {"type": "String"}}},
+  "@settingsAboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "areasTitle": "Life Areas",
   "areasListLabel": "Life Areas",
   "areasUnavailable": "Life Areas aren't available yet.",
   "areasEmptyTitle": "No Life Areas yet",
-  "@areasEmptyTitle": {"description": "Life Areas empty-state title (E3)."},
+  "@areasEmptyTitle": {
+    "description": "Life Areas empty-state title (E3)."
+  },
   "areasEmpty": "Life Areas are the buckets your work belongs to. Add the first one and start sorting.",
-  "@areasEmpty": {"description": "Life Areas empty-state body naming the action that fills it (E3)."},
+  "@areasEmpty": {
+    "description": "Life Areas empty-state body naming the action that fills it (E3)."
+  },
   "areaAdd": "Add Life Area",
   "areaAddTitle": "New Life Area",
   "areaNameLabel": "Name",
@@ -1086,11 +2346,29 @@
   "areaDefaultBadge": "Default",
   "areaArchivedBadge": "Archived",
   "areaMoveUp": "Move {name} up",
-  "@areaMoveUp": {"placeholders": {"name": {"type": "String"}}},
+  "@areaMoveUp": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "areaMoveDown": "Move {name} down",
-  "@areaMoveDown": {"placeholders": {"name": {"type": "String"}}},
+  "@areaMoveDown": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "areaMoreActions": "More actions for {name}",
-  "@areaMoreActions": {"placeholders": {"name": {"type": "String"}}},
+  "@areaMoreActions": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "areaShowArchived": "Show archived areas",
   "areaHideArchived": "Hide archived areas",
   "areaCreated": "Life Area added",
@@ -1108,14 +2386,31 @@
   "recoveryCenterPointsHeader": "Recovery points",
   "recoveryCenterEmpty": "No recovery points found. Create a backup first, or open a backup file to restore.",
   "recoveryCenterSourceUserBackup": "Backup you saved",
-  "recoveryCenterSourceSafetyBackup": "Automatic safety backup",
   "recoveryCenterSize": "{size} bytes",
-  "@recoveryCenterSize": {"placeholders": {"size": {"type": "int"}}},
+  "@recoveryCenterSize": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
   "recoveryCenterRestore": "Restore {label}",
-  "@recoveryCenterRestore": {"placeholders": {"label": {"type": "String"}}},
+  "@recoveryCenterRestore": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "recoveryCenterRestoreShort": "Restore",
   "recoveryCenterCaptured": "Captured {timestamp}",
-  "@recoveryCenterCaptured": {"placeholders": {"timestamp": {"type": "String"}}},
+  "@recoveryCenterCaptured": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
   "recoveryCenterRestoring": "Restoring and verifying your data…",
   "recoveryCenterRestored": "Restore complete. Forge switched to the recovered data.",
   "recoveryCenterFailed": "Restore could not complete. Your current data is unchanged.",
@@ -1125,10 +2420,22 @@
   "recoveryCenterReplaceTitle": "Replace current data with this backup?",
   "recoveryCenterReplaceAction": "Replace and restore",
   "recoveryCenterReplaceSelected": "Selected backup: {label}",
-  "@recoveryCenterReplaceSelected": {"placeholders": {"label": {"type": "String"}}},
+  "@recoveryCenterReplaceSelected": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "recoveryCenterReplaceConsequence": "Forge builds and verifies a fresh copy from this backup, then switches to it in one step. This replaces the data currently on this device.",
-  "recoveryCenterReplaceBackupImplication": "Your current data is saved as an automatic safety backup before the switch.",
-  "recoveryCenterReplaceUndo": "You can restore your current data from that automatic safety backup.",
+  "recoveryCenterReplaceBackupImplication": "Export a backup of your current data first if you might still need it.",
+  "@recoveryCenterReplaceBackupImplication": {
+    "description": "Retention implication of the replace-restore confirmation. It tells the user to make their own backup because Forge does not write one automatically; the restore keeps the previous generation on disk but exposes no way to switch back to it."
+  },
+  "recoveryCenterReplaceNoUndo": "Once the switch completes, the restored data becomes the active copy and this cannot be undone from Forge.",
+  "@recoveryCenterReplaceNoUndo": {
+    "description": "Irreversibility statement of the replace-restore confirmation. Replaces an earlier claim that an automatic safety backup made the switch undoable, which no code produced."
+  },
   "settingsBackup": "Backup & recovery",
   "settingsBackupSubtitle": "Restore your data from a backup",
   "importExportTitle": "Import and export",
@@ -1136,13 +2443,37 @@
   "importExportInsecureNotice": "A human-readable export is not the encrypted backup and is less secure: anyone with the file can read it unless you encrypt it yourself.",
   "importPreviewTitle": "Import preview",
   "importPreviewAdded": "{count} to add",
-  "@importPreviewAdded": {"placeholders": {"count": {"type": "int"}}},
+  "@importPreviewAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importPreviewRemapped": "{count} with new IDs (collision)",
-  "@importPreviewRemapped": {"placeholders": {"count": {"type": "int"}}},
+  "@importPreviewRemapped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importPreviewSkipped": "{count} already present, skipped",
-  "@importPreviewSkipped": {"placeholders": {"count": {"type": "int"}}},
+  "@importPreviewSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importPreviewTombstoneBlocked": "{count} kept deleted (given new IDs)",
-  "@importPreviewTombstoneBlocked": {"placeholders": {"count": {"type": "int"}}},
+  "@importPreviewTombstoneBlocked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importPreviewConfirm": "Import",
   "importPreviewCancel": "Cancel",
   "shortcutSelectAll": "Select all — Ctrl or Command + A",
@@ -1164,13 +2495,16 @@
   "settingsCloseBehaviorQuit": "Quit Forge",
   "settingsCloseBehaviorTray": "Keep running in the system tray",
   "settingsCloseBehaviorSubtitle": "Choose what happens when you close the main window. Forge never runs in the background without your choice.",
-  "taskSelectAll": "Select all",
   "learningUnavailable": "Learning resources aren't available yet.",
   "learningListLabel": "Learning resources",
   "learningEmptyTitle": "Nothing on the bench yet",
-  "@learningEmptyTitle": {"description": "Learning list empty-state title in the forge voice (E3)."},
+  "@learningEmptyTitle": {
+    "description": "Learning list empty-state title in the forge voice (E3)."
+  },
   "learningEmpty": "Track a course, book, or paper here and log what you work through. Add the first resource.",
-  "@learningEmpty": {"description": "Learning list empty-state body naming the action that fills it (E3)."},
+  "@learningEmpty": {
+    "description": "Learning list empty-state body naming the action that fills it (E3)."
+  },
   "learnNew": "New resource",
   "learnEmptyCreateAction": "Add the first resource",
   "learnCreateTitle": "New learning resource",
@@ -1188,28 +2522,73 @@
   "learnStatusOnHold": "On hold",
   "learnStatusArchived": "Archived",
   "learnProgressPercent": "{percent}% complete",
-  "@learnProgressPercent": {"placeholders": {"percent": {"type": "int"}}},
+  "@learnProgressPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "learnProgressCount": "{completed} of {eligible} items",
-  "@learnProgressCount": {"placeholders": {"completed": {"type": "int"}, "eligible": {"type": "int"}}},
+  "@learnProgressCount": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "eligible": {
+        "type": "int"
+      }
+    }
+  },
   "learnProgressNotStarted": "Not started",
   "learnProgressLabel": "Progress",
   "learnResourceNotFound": "This learning resource could not be found.",
   "learnItemsLabel": "Items",
   "learnNoItems": "No items yet.",
   "learnMarkComplete": "Mark {title} complete",
-  "@learnMarkComplete": {"placeholders": {"title": {"type": "String"}}},
+  "@learnMarkComplete": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "learnReopen": "Reopen {title}",
-  "@learnReopen": {"placeholders": {"title": {"type": "String"}}},
+  "@learnReopen": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "learnResumeAt": "Resume at {title}",
-  "@learnResumeAt": {"placeholders": {"title": {"type": "String"}}},
+  "@learnResumeAt": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "learnResumeComplete": "All items complete",
   "learnResumeAction": "Resume",
   "learnResumeActionLabel": "Resume at {title}",
-  "@learnResumeActionLabel": {"placeholders": {"title": {"type": "String"}}},
+  "@learnResumeActionLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "learnOpenSource": "Open source",
   "learnOpenSourceTitle": "Open source",
   "learnOpenSourceBody": "Open {host} in your browser?",
-  "@learnOpenSourceBody": {"placeholders": {"host": {"type": "String"}}},
+  "@learnOpenSourceBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "learnOpenSourceConfirm": "Open",
   "learnOpenSourceBlocked": "This source link can't be opened.",
   "learnOpenSourceFailed": "The source couldn't be opened.",
@@ -1218,13 +2597,25 @@
   "learnStudyingNow": "Studying now",
   "learnSessionsLabel": "Study sessions",
   "learnSessionCount": "{count, plural, one{1 study session} other{{count} study sessions}}",
-  "@learnSessionCount": {"placeholders": {"count": {"type": "int"}}},
+  "@learnSessionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "learnItemDone": "Done",
   "plannerUnavailable": "Planner isn't available yet.",
   "plannerFormLabel": "Daily planning record",
   "plannerDailyTitle": "Daily plan",
   "plannerPlanningDate": "Planning day {date}",
-  "@plannerPlanningDate": {"placeholders": {"date": {"type": "String"}}},
+  "@plannerPlanningDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "plannerMorningLabel": "Morning plan",
   "plannerMorningHint": "What matters most today?",
   "plannerDailyLabel": "Daily plan",
@@ -1250,17 +2641,31 @@
   "plannerCarryForwardTitle": "Carry forward incomplete work",
   "plannerCarryForwardDatesUnchanged": "Task dates will not change.",
   "plannerCarryForwardBody": "Select incomplete items from {date} to carry into this day.",
-  "@plannerCarryForwardBody": {"placeholders": {"date": {"type": "String"}}},
+  "@plannerCarryForwardBody": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "plannerCarryForwardEmpty": "There's no incomplete work from the previous day to carry forward.",
   "plannerCarryForwardConfirm": "Carry forward",
   "plannerCarryForwardApplied": "{count, plural, one{1 item carried forward} other{{count} items carried forward}}",
-  "@plannerCarryForwardApplied": {"placeholders": {"count": {"type": "int"}}},
+  "@plannerCarryForwardApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settingsInsights": "Insights",
   "settingsInsightsSubtitle": "Weekly and monthly trends",
   "insightsTitle": "Insights",
   "insightsUnavailable": "Insights aren't available yet.",
   "insightsNoData": "Insights are derived from work you log. Log tasks, habits, or focus time and the numbers build here.",
-  "@insightsNoData": {"description": "Insights no-data body explaining what produces the numbers (E3, UXR-SCR-008)."},
+  "@insightsNoData": {
+    "description": "Insights no-data body explaining what produces the numbers (E3, UXR-SCR-008)."
+  },
   "insightsWeekly": "Weekly",
   "insightsMonthly": "Monthly",
   "insightsPeriodLabel": "Insight period",
@@ -1293,26 +2698,56 @@
   "learnItemReopenAction": "Reopen",
   "learnItemNoSessions": "No study sessions recorded for this item yet.",
   "learnItemStudiedLine": "Studied {date} for {duration}",
-  "@learnItemStudiedLine": {"placeholders": {"date": {"type": "String"}, "duration": {"type": "String"}}},
+  "@learnItemStudiedLine": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
   "focusSessionTitle": "Focus session",
   "focusSessionNotFound": "This focus session could not be found.",
   "focusStatusCompleted": "Completed",
   "focusStatusCancelled": "Cancelled",
   "focusElapsedLabel": "Elapsed",
   "focusStartedOn": "Started {date}",
-  "@focusStartedOn": {"placeholders": {"date": {"type": "String"}}},
+  "@focusStartedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "focusIntervalsLabel": "Intervals",
   "focusIntervalWork": "Work",
   "focusIntervalPause": "Pause",
   "focusNoIntervals": "No intervals recorded yet.",
   "focusIntervalLine": "{kind} · {duration}",
-  "@focusIntervalLine": {"placeholders": {"kind": {"type": "String"}, "duration": {"type": "String"}}},
+  "@focusIntervalLine": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
   "plannerRecordNotFound": "This planning record could not be found.",
   "plannerPeriodDay": "Daily plan",
   "plannerPeriodWeek": "Weekly plan",
   "plannerPeriodMonth": "Monthly plan",
   "plannerPeriodKeyLabel": "Period {key}",
-  "@plannerPeriodKeyLabel": {"placeholders": {"key": {"type": "String"}}},
+  "@plannerPeriodKeyLabel": {
+    "placeholders": {
+      "key": {
+        "type": "String"
+      }
+    }
+  },
   "plannerPlanIntentionLabel": "Plan & intention",
   "plannerPlanIntentionHint": "What do you want to accomplish this period?",
   "plannerReflectionLabel": "Reflection",
@@ -1323,11 +2758,29 @@
   "fitnessWorkoutNoExercises": "No exercises recorded for this workout.",
   "fitnessWorkoutNoSets": "No sets recorded.",
   "fitnessSetNumber": "Set {number}",
-  "@fitnessSetNumber": {"placeholders": {"number": {"type": "int"}}},
+  "@fitnessSetNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "fitnessReps": "{reps} reps",
-  "@fitnessReps": {"placeholders": {"reps": {"type": "int"}}},
+  "@fitnessReps": {
+    "placeholders": {
+      "reps": {
+        "type": "int"
+      }
+    }
+  },
   "fitnessSetDurationSec": "{seconds} s",
-  "@fitnessSetDurationSec": {"placeholders": {"seconds": {"type": "int"}}},
+  "@fitnessSetDurationSec": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "remindersTitle": "Reminders",
   "remindersManage": "Reminders",
   "remindersAdd": "Add reminder",
@@ -1340,9 +2793,21 @@
   "reminderRetry": "Try again",
   "reminderPermissionExplanation": "Forge will ask your device for permission to show notifications after you add a reminder.",
   "reminderAt": "At {datetime}",
-  "@reminderAt": {"placeholders": {"datetime": {"type": "String"}}},
+  "@reminderAt": {
+    "placeholders": {
+      "datetime": {
+        "type": "String"
+      }
+    }
+  },
   "reminderBeforeDue": "{minutes} min before it's due",
-  "@reminderBeforeDue": {"placeholders": {"minutes": {"type": "int"}}},
+  "@reminderBeforeDue": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "reminderCategoryTask": "Task",
   "reminderCategoryHabit": "Habit",
   "reminderCategoryStudy": "Study",
@@ -1375,7 +2840,13 @@
   "reminderEditorSelectDateTime": "Choose a date and time.",
   "reminderEditorEnterOffset": "Enter how many minutes before it's due.",
   "reminderEditorTimezone": "Timezone: {timezone}",
-  "@reminderEditorTimezone": {"placeholders": {"timezone": {"type": "String"}}},
+  "@reminderEditorTimezone": {
+    "placeholders": {
+      "timezone": {
+        "type": "String"
+      }
+    }
+  },
   "notificationSettingsTitle": "Reminders & notifications",
   "notificationSettingsQuietHours": "Quiet hours",
   "notificationSettingsQuietHoursSubtitle": "Defer reminders during these hours.",
@@ -1390,9 +2861,59 @@
   "inAppRemindersDescription": "System notifications aren't available on Windows, so Forge shows reminders that are due here.",
   "inAppRemindersEmpty": "No reminders are due right now.",
   "inAppReminderDue": "Due {datetime}",
-  "@inAppReminderDue": {"placeholders": {"datetime": {"type": "String"}}},
+  "@inAppReminderDue": {
+    "placeholders": {
+      "datetime": {
+        "type": "String"
+      }
+    }
+  },
   "settingsNotifications": "Reminders & notifications",
   "settingsNotificationsSubtitle": "Quiet hours and reminder categories",
+  "widgetSettingsTitle": "Home screen widgets",
+  "@widgetSettingsTitle": {
+    "description": "Heading of the mobile home-screen widget settings section. Forge ships five widgets that nothing in the app previously mentioned, so they could only be found by browsing the OS widget picker."
+  },
+  "widgetSettingsHowTo": "Add a Forge widget from your home screen: touch and hold an empty area, choose Widgets, then pick Forge.",
+  "@widgetSettingsHowTo": {
+    "description": "Explains how to add a widget. Forge cannot place one itself; widgets are added from the OS picker on every platform."
+  },
+  "widgetSettingsUnavailable": "Home screen widgets aren't available in this build.",
+  "@widgetSettingsUnavailable": {
+    "description": "Shown when the widget platform channel is not wired, instead of offering controls that would do nothing."
+  },
+  "widgetSettingsAvailableHeading": "Available widgets",
+  "@widgetSettingsAvailableHeading": {
+    "description": "Heading above the list of widget surfaces Forge provides."
+  },
+  "widgetSettingsRefresh": "Refresh widgets now",
+  "@widgetSettingsRefresh": {
+    "description": "Action that republishes every widget surface from the current local data, for when the OS skipped an update."
+  },
+  "widgetSettingsRefreshed": "Widgets refreshed.",
+  "@widgetSettingsRefreshed": {
+    "description": "Transient confirmation after the widget surfaces were republished."
+  },
+  "widgetSurfaceTodayTasks": "Today's tasks — overdue and due today",
+  "@widgetSurfaceTodayTasks": {
+    "description": "Name and one-line description of the today-tasks home-screen widget."
+  },
+  "widgetSurfaceHabitChecklist": "Habit checklist — tick habits off without opening Forge",
+  "@widgetSurfaceHabitChecklist": {
+    "description": "Name and description of the habit-checklist home-screen widget."
+  },
+  "widgetSurfaceQuickNote": "Quick note — your most recent note",
+  "@widgetSurfaceQuickNote": {
+    "description": "Name and description of the quick-note home-screen widget."
+  },
+  "widgetSurfaceStudyFocusCountdown": "Focus countdown — the running or next focus session",
+  "@widgetSurfaceStudyFocusCountdown": {
+    "description": "Name and description of the study/focus countdown home-screen widget."
+  },
+  "widgetSurfaceRoadmapProgress": "Roadmap progress — a pinned goal's progress",
+  "@widgetSurfaceRoadmapProgress": {
+    "description": "Name and description of the roadmap-progress home-screen widget."
+  },
   "desktopWidgetTabRoadmap": "Roadmap",
   "desktopWidgetTabFocus": "Focus",
   "desktopWidgetRoadmapEmpty": "No goals to show yet.",
@@ -1400,162 +2921,1267 @@
   "desktopWidgetFocusUnavailable": "Focus is unavailable right now.",
   "desktopWidgetFocusStartHint": "No focus session running. Start one to track focused time.",
   "desktopWidgetGoalProgressSemantics": "{title}: {progress}",
-  "@desktopWidgetGoalProgressSemantics": {"placeholders": {"title": {"type": "String"}, "progress": {"type": "String"}}},
+  "@desktopWidgetGoalProgressSemantics": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "progress": {
+        "type": "String"
+      }
+    }
+  },
   "navLearningResources": "Learning Resources",
-  "@navLearningResources": {"description": "Full public label for the Learning Resources destination, used in the Progress group switcher."},
+  "@navLearningResources": {
+    "description": "Full public label for the Learning Resources destination, used in the Progress group switcher."
+  },
   "navDashboard": "Dashboard",
-  "@navDashboard": {"description": "Navigation label for the Dashboard destination in the More group switcher."},
+  "@navDashboard": {
+    "description": "Navigation label for the Dashboard destination in the More group switcher."
+  },
   "navInsights": "Insights",
-  "@navInsights": {"description": "Navigation label for the Insights destination in the More group switcher."},
+  "@navInsights": {
+    "description": "Navigation label for the Insights destination in the More group switcher."
+  },
+  "navWidgets": "Widgets",
+  "@navWidgets": {
+    "description": "Navigation label for the Widgets destination in the More group switcher (R-WIDGET-001)."
+  },
   "navFitness": "Fitness",
-  "@navFitness": {"description": "Navigation label for the Fitness destination in the More group switcher."},
+  "@navFitness": {
+    "description": "Navigation label for the Fitness destination in the More group switcher."
+  },
   "navAccountSync": "Account & Sync",
-  "@navAccountSync": {"description": "Navigation label for the Account & Sync destination in the More group switcher."},
+  "@navAccountSync": {
+    "description": "Navigation label for the Account & Sync destination in the More group switcher."
+  },
   "navRecovery": "Recovery",
-  "@navRecovery": {"description": "Navigation label for the Recovery destination in the More group switcher."},
+  "@navRecovery": {
+    "description": "Navigation label for the Recovery destination in the More group switcher."
+  },
   "navGroupSwitcherHeading": "{group} sections",
-  "@navGroupSwitcherHeading": {"description": "Heading announced at the top of a grouped-navigation switcher.", "placeholders": {"group": {"type": "String"}}},
+  "@navGroupSwitcherHeading": {
+    "description": "Heading announced at the top of a grouped-navigation switcher.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
   "navGroupSwitcherItemPosition": "{position} of {total}",
-  "@navGroupSwitcherItemPosition": {"description": "Position semantics for an item within a grouped-navigation switcher list.", "placeholders": {"position": {"type": "int"}, "total": {"type": "int"}}},
+  "@navGroupSwitcherItemPosition": {
+    "description": "Position semantics for an item within a grouped-navigation switcher list.",
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "dirtyDraftDiscardTitle": "Discard changes?",
-  "@dirtyDraftDiscardTitle": {"description": "Title of the confirmation shown when leaving a surface that has unsaved edits."},
+  "@dirtyDraftDiscardTitle": {
+    "description": "Title of the confirmation shown when leaving a surface that has unsaved edits."
+  },
   "dirtyDraftDiscardBody": "This draft has unsaved changes. Discard them or keep editing.",
-  "@dirtyDraftDiscardBody": {"description": "Body of the confirmation shown when leaving a surface that has unsaved edits."},
+  "@dirtyDraftDiscardBody": {
+    "description": "Body of the confirmation shown when leaving a surface that has unsaved edits."
+  },
   "dirtyDraftKeepEditing": "Keep editing",
-  "@dirtyDraftKeepEditing": {"description": "Action that keeps the unsaved draft and stays on the surface."},
+  "@dirtyDraftKeepEditing": {
+    "description": "Action that keeps the unsaved draft and stays on the surface."
+  },
   "dirtyDraftDiscard": "Discard",
-  "@dirtyDraftDiscard": {"description": "Action that explicitly discards the unsaved draft and leaves the surface."},
+  "@dirtyDraftDiscard": {
+    "description": "Action that explicitly discards the unsaved draft and leaves the surface."
+  },
   "notesListHeading": "Notes",
-  "@notesListHeading": {"description": "Heading for the Notes list route."},
+  "@notesListHeading": {
+    "description": "Heading for the Notes list route."
+  },
   "noteUntitled": "Untitled note",
-  "@noteUntitled": {"description": "Row title shown when a note has no usable title."},
+  "@noteUntitled": {
+    "description": "Row title shown when a note has no usable title."
+  },
   "noteEmptyCreateAction": "Write the first note",
-  "@noteEmptyCreateAction": {"description": "Primary action on the empty Notes state that starts note creation."},
+  "@noteEmptyCreateAction": {
+    "description": "Primary action on the empty Notes state that starts note creation."
+  },
   "noteRowModified": "Edited {date}",
-  "@noteRowModified": {"description": "Metadata line for a note row showing when it was last edited.", "placeholders": {"date": {"type": "String"}}},
+  "@noteRowModified": {
+    "description": "Metadata line for a note row showing when it was last edited.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "noteRowArea": "Area: {area}",
-  "@noteRowArea": {"description": "Metadata line for a note row showing its Life Area.", "placeholders": {"area": {"type": "String"}}},
+  "@noteRowArea": {
+    "description": "Metadata line for a note row showing its Life Area.",
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
   "noteDraftBadge": "Draft",
-  "@noteDraftBadge": {"description": "Badge shown on a note row or status when local unsaved edits exist."},
+  "@noteDraftBadge": {
+    "description": "Badge shown on a note row or status when local unsaved edits exist."
+  },
   "noteStatusSavedLabel": "Saved",
-  "@noteStatusSavedLabel": {"description": "Quiet save-status label when all edits are committed locally."},
+  "@noteStatusSavedLabel": {
+    "description": "Quiet save-status label when all edits are committed locally."
+  },
   "noteStatusUnsavedLabel": "Unsaved changes",
-  "@noteStatusUnsavedLabel": {"description": "Quiet save-status label when the editor holds dirty edits."},
+  "@noteStatusUnsavedLabel": {
+    "description": "Quiet save-status label when the editor holds dirty edits."
+  },
   "noteStatusSavingLabel": "Saving…",
-  "@noteStatusSavingLabel": {"description": "Quiet save-status label while an edit is being journaled/saved."},
+  "@noteStatusSavingLabel": {
+    "description": "Quiet save-status label while an edit is being journaled/saved."
+  },
   "noteStatusConflictLabel": "Editing conflict",
-  "@noteStatusConflictLabel": {"description": "Save-status label when the note changed elsewhere while editing."},
+  "@noteStatusConflictLabel": {
+    "description": "Save-status label when the note changed elsewhere while editing."
+  },
   "noteStatusFailureLabel": "Couldn't save",
-  "@noteStatusFailureLabel": {"description": "Save-status label when a save failed; the text is retained."},
+  "@noteStatusFailureLabel": {
+    "description": "Save-status label when a save failed; the text is retained."
+  },
   "noteStatusResolveAction": "Resolve",
-  "@noteStatusResolveAction": {"description": "Detail action on the conflict status that opens the resolution surface."},
+  "@noteStatusResolveAction": {
+    "description": "Detail action on the conflict status that opens the resolution surface."
+  },
   "noteConflictTitle": "This note changed elsewhere",
-  "@noteConflictTitle": {"description": "Title of the editor conflict banner."},
+  "@noteConflictTitle": {
+    "description": "Title of the editor conflict banner."
+  },
   "noteConflictBody": "Your edits are safe. Review the other version before you save.",
-  "@noteConflictBody": {"description": "Body of the editor conflict banner explaining both copies are kept."},
+  "@noteConflictBody": {
+    "description": "Body of the editor conflict banner explaining both copies are kept."
+  },
   "noteConflictKeepMine": "Keep my version",
-  "@noteConflictKeepMine": {"description": "Conflict action that keeps the local edits and clears the conflict."},
+  "@noteConflictKeepMine": {
+    "description": "Conflict action that keeps the local edits and clears the conflict."
+  },
   "noteConflictViewOther": "View other version",
-  "@noteConflictViewOther": {"description": "Conflict action that shows the other (remote) version without overwriting local edits."},
+  "@noteConflictViewOther": {
+    "description": "Conflict action that shows the other (remote) version without overwriting local edits."
+  },
   "noteConflictOtherTitle": "Other version",
-  "@noteConflictOtherTitle": {"description": "Title of the dialog that shows the other version's content."},
+  "@noteConflictOtherTitle": {
+    "description": "Title of the dialog that shows the other version's content."
+  },
   "noteConflictClose": "Close",
-  "@noteConflictClose": {"description": "Action that closes the other-version dialog."},
-  "attachmentRemoteSyncPostV1": "Attachments stay on this device. Remote attachment sync is planned after V1.",
-  "@attachmentRemoteSyncPostV1": {"description": "Notice stating attachment import is local-only and remote sync is Post-V1."},
+  "@noteConflictClose": {
+    "description": "Action that closes the other-version dialog."
+  },
+  "attachmentRemoteSyncPostV1": "Files are encrypted on this device and sync to your other devices when you are signed in.",
+  "@attachmentRemoteSyncPostV1": {
+    "description": "Note shown above the attachment list. Says what actually happens now that attachment bytes replicate: encrypted locally, and transferred to the user's other devices when signed in. The previous wording said sync was 'planned after V1', which stopped being true once byte transfer shipped and would have read as a missing feature."
+  },
   "onboardingTitle": "Welcome to Forge",
-  "@onboardingTitle": {"description": "Heading of the first-run/onboarding welcome step."},
+  "@onboardingTitle": {
+    "description": "Heading of the first-run/onboarding welcome step."
+  },
   "onboardingBody": "Forge keeps your work on this device. You can start right now — no account and no connection required.",
-  "@onboardingBody": {"description": "Explanation on the onboarding welcome step describing the local-first, offline-first experience."},
+  "@onboardingBody": {
+    "description": "Explanation on the onboarding welcome step describing the local-first, offline-first experience."
+  },
   "onboardingDefaultAreasNote": "We'll set up your default Life Areas so you can start right away.",
-  "@onboardingDefaultAreasNote": {"description": "Note on the onboarding welcome step explaining that default Life Areas are created."},
+  "@onboardingDefaultAreasNote": {
+    "description": "Note on the onboarding welcome step explaining that default Life Areas are created."
+  },
   "onboardingContinueOffline": "Continue offline",
-  "@onboardingContinueOffline": {"description": "Primary action on onboarding that continues fully offline into a usable Today."},
+  "@onboardingContinueOffline": {
+    "description": "Primary action on onboarding that continues fully offline into a usable Today."
+  },
   "onboardingSignIn": "Sign in to sync (optional)",
-  "@onboardingSignIn": {"description": "Secondary, optional action on onboarding that proceeds and opens Account & Sync."},
+  "@onboardingSignIn": {
+    "description": "Secondary, optional action on onboarding that proceeds and opens Account & Sync."
+  },
+  "onboardingRestoreBackup": "Restore from a backup",
+  "@onboardingRestoreBackup": {
+    "description": "Secondary, optional action on onboarding that finishes setup and opens the recovery center, so a returning user reinstalling the app can find the restore path before entering data into a fresh profile (R-BACKUP-003)."
+  },
   "onboardingRemindersSetup": "Set up reminders",
-  "@onboardingRemindersSetup": {"description": "Optional action on onboarding that opens the reminders capability step."},
+  "@onboardingRemindersSetup": {
+    "description": "Optional action on onboarding that opens the reminders capability step."
+  },
   "onboardingRemindersOn": "Reminders are on",
-  "@onboardingRemindersOn": {"description": "Label shown on the onboarding reminders control once reminders were enabled."},
+  "@onboardingRemindersOn": {
+    "description": "Label shown on the onboarding reminders control once reminders were enabled."
+  },
   "onboardingOfflineBody": "You're offline. That's fine — Forge works fully offline and everything stays on this device.",
-  "@onboardingOfflineBody": {"description": "Note shown on the onboarding welcome step when the device is offline; continue-offline stays the primary path."},
+  "@onboardingOfflineBody": {
+    "description": "Note shown on the onboarding welcome step when the device is offline; continue-offline stays the primary path."
+  },
   "onboardingLoadingTitle": "Setting up Forge",
-  "@onboardingLoadingTitle": {"description": "Title of the onboarding loading state while default Life Areas are confirmed/created."},
+  "@onboardingLoadingTitle": {
+    "description": "Title of the onboarding loading state while default Life Areas are confirmed/created."
+  },
   "onboardingLoadingBody": "Getting your Life Areas ready…",
-  "@onboardingLoadingBody": {"description": "Explanation of the onboarding loading state."},
+  "@onboardingLoadingBody": {
+    "description": "Explanation of the onboarding loading state."
+  },
   "onboardingPermissionTitle": "Turn on reminders?",
-  "@onboardingPermissionTitle": {"description": "Title of the optional onboarding reminders capability step."},
+  "@onboardingPermissionTitle": {
+    "description": "Title of the optional onboarding reminders capability step."
+  },
   "onboardingPermissionBody": "Reminders can nudge you about scheduled work. You can change this anytime in Settings.",
-  "@onboardingPermissionBody": {"description": "Explanation of the onboarding reminders capability step."},
+  "@onboardingPermissionBody": {
+    "description": "Explanation of the onboarding reminders capability step."
+  },
   "onboardingPermissionUnsupportedBody": "Reminders aren't available on this device right now. You can continue without them and set them up later in Settings.",
-  "@onboardingPermissionUnsupportedBody": {"description": "Honest alternative explanation shown when the reminders capability is denied or unsupported."},
+  "@onboardingPermissionUnsupportedBody": {
+    "description": "Honest alternative explanation shown when the reminders capability is denied or unsupported."
+  },
   "onboardingPermissionEnable": "Enable reminders",
-  "@onboardingPermissionEnable": {"description": "Primary action on the onboarding reminders capability step that requests the permission."},
+  "@onboardingPermissionEnable": {
+    "description": "Primary action on the onboarding reminders capability step that requests the permission."
+  },
   "onboardingPermissionSkip": "Not now",
-  "@onboardingPermissionSkip": {"description": "Secondary action on the onboarding reminders capability step that skips reminders."},
+  "@onboardingPermissionSkip": {
+    "description": "Secondary action on the onboarding reminders capability step that skips reminders."
+  },
   "onboardingFailureTitle": "Setup didn't finish",
-  "@onboardingFailureTitle": {"description": "Title of the onboarding command-failure state."},
+  "@onboardingFailureTitle": {
+    "description": "Title of the onboarding command-failure state."
+  },
   "onboardingFailureBody": "Something went wrong finishing setup. Your choices are saved — try again, or continue offline.",
-  "@onboardingFailureBody": {"description": "Explanation of the onboarding failure state; states that transient choices are retained."},
+  "@onboardingFailureBody": {
+    "description": "Explanation of the onboarding failure state; states that transient choices are retained."
+  },
   "onboardingRetry": "Try again",
-  "@onboardingRetry": {"description": "Primary action on the onboarding failure state that retries setup with the retained choices."},
-
+  "@onboardingRetry": {
+    "description": "Primary action on the onboarding failure state that retries setup with the retained choices."
+  },
   "dateFieldModeDate": "Date",
-  "@dateFieldModeDate": {"description": "DateTimeField mode toggle: date-only segment (UXR-LOC-001, UXR-LOC-002)."},
+  "@dateFieldModeDate": {
+    "description": "DateTimeField mode toggle: date-only segment (UXR-LOC-001, UXR-LOC-002)."
+  },
   "dateFieldModeDateTime": "Date & time",
-  "@dateFieldModeDateTime": {"description": "DateTimeField mode toggle: exact date-and-time segment (UXR-LOC-001)."},
+  "@dateFieldModeDateTime": {
+    "description": "DateTimeField mode toggle: exact date-and-time segment (UXR-LOC-001)."
+  },
   "dateFieldNoValue": "No due date",
-  "@dateFieldNoValue": {"description": "DateTimeField placeholder shown when no due value is set (UXR-LOC-001)."},
+  "@dateFieldNoValue": {
+    "description": "DateTimeField placeholder shown when no due value is set (UXR-LOC-001)."
+  },
   "dateFieldPickerTooltip": "Pick a date",
-  "@dateFieldPickerTooltip": {"description": "DateTimeField tooltip for the date/time picker affordance (UXR-LOC-001)."},
+  "@dateFieldPickerTooltip": {
+    "description": "DateTimeField tooltip for the date/time picker affordance (UXR-LOC-001)."
+  },
   "dateFieldClearTooltip": "Clear due date",
-  "@dateFieldClearTooltip": {"description": "DateTimeField tooltip for the clear affordance (UXR-LOC-001)."},
+  "@dateFieldClearTooltip": {
+    "description": "DateTimeField tooltip for the clear affordance (UXR-LOC-001)."
+  },
   "dateFieldTypedEntryDate": "Type a date",
-  "@dateFieldTypedEntryDate": {"description": "DateTimeField typed-entry label in date-only mode (UXR-LOC-001)."},
+  "@dateFieldTypedEntryDate": {
+    "description": "DateTimeField typed-entry label in date-only mode (UXR-LOC-001)."
+  },
   "dateFieldTypedEntryDateTime": "Type a date and time",
-  "@dateFieldTypedEntryDateTime": {"description": "DateTimeField typed-entry label in exact-time mode (UXR-LOC-001)."},
-
+  "@dateFieldTypedEntryDateTime": {
+    "description": "DateTimeField typed-entry label in exact-time mode (UXR-LOC-001)."
+  },
   "recurrenceEditorRepeats": "Repeats",
-  "@recurrenceEditorRepeats": {"description": "RecurrenceEditor frequency dropdown label (UXR-LOC-001)."},
+  "@recurrenceEditorRepeats": {
+    "description": "RecurrenceEditor frequency dropdown label (UXR-LOC-001)."
+  },
   "recurrenceEditorOnDays": "On days",
-  "@recurrenceEditorOnDays": {"description": "RecurrenceEditor weekday picker label (UXR-LOC-001)."},
+  "@recurrenceEditorOnDays": {
+    "description": "RecurrenceEditor weekday picker label (UXR-LOC-001)."
+  },
   "recurrenceEditorDayOfMonth": "Day of month",
-  "@recurrenceEditorDayOfMonth": {"description": "RecurrenceEditor day-of-month stepper label (UXR-LOC-001)."},
+  "@recurrenceEditorDayOfMonth": {
+    "description": "RecurrenceEditor day-of-month stepper label (UXR-LOC-001)."
+  },
   "recurrenceEditorEndOnDate": "On date",
-  "@recurrenceEditorEndOnDate": {"description": "RecurrenceEditor end-mode option: ends on a specific date (UXR-LOC-001)."},
+  "@recurrenceEditorEndOnDate": {
+    "description": "RecurrenceEditor end-mode option: ends on a specific date (UXR-LOC-001)."
+  },
   "recurrenceEditorEndAfter": "After",
-  "@recurrenceEditorEndAfter": {"description": "RecurrenceEditor end-mode option: ends after a number of occurrences (UXR-LOC-001)."},
+  "@recurrenceEditorEndAfter": {
+    "description": "RecurrenceEditor end-mode option: ends after a number of occurrences (UXR-LOC-001)."
+  },
+  "recurrenceEditorEndDateLabel": "End date",
+  "@recurrenceEditorEndDateLabel": {
+    "description": "RecurrenceEditor label for the chosen end date shown when the 'On date' end mode is selected."
+  },
+  "recurrenceEditorEndDatePick": "Choose end date",
+  "@recurrenceEditorEndDatePick": {
+    "description": "RecurrenceEditor label/tooltip of the affordance that opens the end-date picker."
+  },
+  "recurrenceEditorEndCountLabel": "Occurrences",
+  "@recurrenceEditorEndCountLabel": {
+    "description": "RecurrenceEditor label for the occurrence-count stepper shown when the 'After' end mode is selected. The count was previously fixed at 10 with no control."
+  },
   "recurrenceEditorDecrease": "Decrease",
-  "@recurrenceEditorDecrease": {"description": "RecurrenceEditor stepper decrease tooltip (UXR-LOC-001, UXR-LOC-005)."},
+  "@recurrenceEditorDecrease": {
+    "description": "RecurrenceEditor stepper decrease tooltip (UXR-LOC-001, UXR-LOC-005)."
+  },
   "recurrenceEditorIncrease": "Increase",
-  "@recurrenceEditorIncrease": {"description": "RecurrenceEditor stepper increase tooltip (UXR-LOC-001, UXR-LOC-005)."},
+  "@recurrenceEditorIncrease": {
+    "description": "RecurrenceEditor stepper increase tooltip (UXR-LOC-001, UXR-LOC-005)."
+  },
   "recurrenceEditorNextOccurrences": "Next occurrences",
-  "@recurrenceEditorNextOccurrences": {"description": "RecurrenceEditor occurrence-impact preview heading (UXR-LOC-001)."},
+  "@recurrenceEditorNextOccurrences": {
+    "description": "RecurrenceEditor occurrence-impact preview heading (UXR-LOC-001)."
+  },
   "recurrenceEditorScopeThis": "This event",
-  "@recurrenceEditorScopeThis": {"description": "RecurrenceEditor edit-scope choice: only this occurrence (UXR-LOC-001)."},
+  "@recurrenceEditorScopeThis": {
+    "description": "RecurrenceEditor edit-scope choice: only this occurrence (UXR-LOC-001)."
+  },
   "recurrenceEditorScopeAll": "All events",
-  "@recurrenceEditorScopeAll": {"description": "RecurrenceEditor edit-scope choice: the whole series (UXR-LOC-001)."},
+  "@recurrenceEditorScopeAll": {
+    "description": "RecurrenceEditor edit-scope choice: the whole series (UXR-LOC-001)."
+  },
   "recurrenceEditorSave": "Save recurrence",
-  "@recurrenceEditorSave": {"description": "RecurrenceEditor commit button label (UXR-LOC-001)."},
-
+  "@recurrenceEditorSave": {
+    "description": "RecurrenceEditor commit button label (UXR-LOC-001)."
+  },
   "actionRowMenuTooltip": "More actions",
-  "@actionRowMenuTooltip": {"description": "ActionRow trailing overflow-menu button tooltip (UXR-LOC-001, UXR-LOC-005)."},
+  "@actionRowMenuTooltip": {
+    "description": "ActionRow trailing overflow-menu button tooltip (UXR-LOC-001, UXR-LOC-005)."
+  },
   "actionRowDone": "Done",
-  "@actionRowDone": {"description": "ActionRow just-committed state chip label (UXR-LOC-001)."},
+  "@actionRowDone": {
+    "description": "ActionRow just-committed state chip label (UXR-LOC-001)."
+  },
   "actionRowSaving": "Saving",
-  "@actionRowSaving": {"description": "ActionRow accessible label announced while a completion toggle is in flight (UXR-LOC-001)."},
-
+  "@actionRowSaving": {
+    "description": "ActionRow accessible label announced while a completion toggle is in flight (UXR-LOC-001)."
+  },
   "sectionRetry": "Retry",
-  "@sectionRetry": {"description": "Section error-state retry action label (UXR-LOC-001)."},
-
+  "@sectionRetry": {
+    "description": "Section error-state retry action label (UXR-LOC-001)."
+  },
   "destructiveUndoAvailable": "This action can be undone.",
-  "@destructiveUndoAvailable": {"description": "DestructivePreview statement shown when the action is reversible (UXR-LOC-001, UXR-SAFE-002)."},
+  "@destructiveUndoAvailable": {
+    "description": "DestructivePreview statement shown when the action is reversible (UXR-LOC-001, UXR-SAFE-002)."
+  },
   "destructiveNoUndo": "This cannot be undone.",
-  "@destructiveNoUndo": {"description": "DestructivePreview statement shown when the action is irreversible (UXR-LOC-001, UXR-SAFE-002)."},
+  "@destructiveNoUndo": {
+    "description": "DestructivePreview statement shown when the action is irreversible (UXR-LOC-001, UXR-SAFE-002)."
+  },
   "destructiveCounting": "Counting affected items…",
-  "@destructiveCounting": {"description": "DestructivePreview label shown while counting affected records (UXR-LOC-001)."},
+  "@destructiveCounting": {
+    "description": "DestructivePreview label shown while counting affected records (UXR-LOC-001)."
+  },
   "destructiveAffectedItems": "Affected items",
-  "@destructiveAffectedItems": {"description": "DestructivePreview accessible label for the affected-counts region (UXR-LOC-001)."},
+  "@destructiveAffectedItems": {
+    "description": "DestructivePreview accessible label for the affected-counts region (UXR-LOC-001)."
+  },
   "destructiveBlocked": "Blocked",
-  "@destructiveBlocked": {"description": "DestructivePreview heading for the blocking-reasons notice (UXR-LOC-001)."}
+  "@destructiveBlocked": {
+    "description": "DestructivePreview heading for the blocking-reasons notice (UXR-LOC-001)."
+  },
+  "accountChipSignedOutLabel": "Sign in",
+  "@accountChipSignedOutLabel": {
+    "description": "Accessible label of the app-bar account control when no account is linked. Opens the Account & sync screen; it never starts sign-in directly, so the trust disclosure is always read first."
+  },
+  "accountChipSignedOutTooltip": "Sign in to sync across devices",
+  "@accountChipSignedOutTooltip": {
+    "description": "Tooltip of the app-bar account control when signed out."
+  },
+  "accountChipSigningInLabel": "Signing in",
+  "@accountChipSigningInLabel": {
+    "description": "Accessible label of the app-bar account control while a sign-in redirect is in progress."
+  },
+  "accountChipLinkedLabel": "Account: {name}",
+  "@accountChipLinkedLabel": {
+    "description": "Accessible label of the app-bar account control when an account is linked.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountChipAttentionLabel": "Account: {name} — needs attention",
+  "@accountChipAttentionLabel": {
+    "description": "Accessible label of the app-bar account control when the session expired, the device was revoked, or a different account signed in. The words 'needs attention' carry the state in text so the indicator dot is never the only signal (NFR-A11Y-003).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountChipLocalOnlyLabel": "{name} — this device only",
+  "@accountChipLocalOnlyLabel": {
+    "description": "Accessible label of the app-bar account control when a profile name exists but no account is linked, so the user is told plainly that nothing is syncing.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountChipSettingUpLabel": "Setting up sync",
+  "@accountChipSettingUpLabel": {
+    "description": "Accessible label of the app-bar account control while same-account setup and staged adoption proceed automatically (R-SYNC-001, R-SYNC-005)."
+  },
+  "accountSyncSettingUpTitle": "Setting up sync",
+  "@accountSyncSettingUpTitle": {
+    "description": "Heading and linked-state label while same-account sync setup proceeds automatically without a profile or merge decision (R-SYNC-001, R-SYNC-005)."
+  },
+  "accountSyncBringingUpToDate": "Bringing this device up to date",
+  "@accountSyncBringingUpToDate": {
+    "description": "Plain-language progress shown while automatic same-account adoption is bringing local and account data together (R-SYNC-001, R-SYNC-005)."
+  },
+  "accountSyncSetupBody": "Forge is safely bringing together work saved on this device and work already in your account. This happens automatically. Your local data is safe.",
+  "@accountSyncSetupBody": {
+    "description": "Reassurance shown during automatic same-account adoption; avoids backend/profile jargon and states that local data remains safe (R-SYNC-001, R-SYNC-008, NFR-UX-001)."
+  },
+  "accountSyncSignOut": "Sign out",
+  "@accountSyncSignOut": {
+    "description": "Non-destructive escape from sync setup and linked account state; local data remains on the device (R-SYNC-008)."
+  },
+  "accountSyncManualRetry": "Sync now",
+  "@accountSyncManualRetry": {
+    "description": "Secondary diagnostic retry action; never a prerequisite for normal same-account convergence (R-SYNC-005, NFR-UX-001)."
+  },
+  "accountSyncManualRetryHint": "If updates seem delayed, you can ask Forge to try again.",
+  "@accountSyncManualRetryHint": {
+    "description": "Helper copy that frames manual sync as a secondary diagnostic retry rather than normal workflow (R-SYNC-005, NFR-UX-001)."
+  },
+  "backupExportTitle": "Create a backup",
+  "@backupExportTitle": {
+    "description": "Title of the backup export surface (R-BACKUP-001)."
+  },
+  "backupExportIntro": "This saves an encrypted copy of everything on this device to a file. You can restore it later from the Recovery Center, on this device or another one.",
+  "@backupExportIntro": {
+    "description": "Plain-language explanation opening the backup export surface. States what is captured and where it can be restored from."
+  },
+  "backupExportPassphraseWarning": "The backup is protected only by the passphrase you choose. Nothing else can open it — if you lose the passphrase, the backup cannot be recovered.",
+  "@backupExportPassphraseWarning": {
+    "description": "States the consequence of losing the passphrase before the user creates one. The exported archive leaves the device's at-rest protection, so this is a real and irreversible risk."
+  },
+  "backupExportSettingsTitle": "Create a backup",
+  "@backupExportSettingsTitle": {
+    "description": "Title of the Settings row that opens backup export."
+  },
+  "backupExportSettingsSubtitle": "Save an encrypted copy you can restore later",
+  "@backupExportSettingsSubtitle": {
+    "description": "Subtitle of the Settings row that opens backup export."
+  },
+  "backupExportAction": "Create backup",
+  "@backupExportAction": {
+    "description": "Label of the button that starts the export."
+  },
+  "backupExportPassphraseLabel": "Backup passphrase",
+  "@backupExportPassphraseLabel": {
+    "description": "Label of the passphrase field on the backup export surface."
+  },
+  "backupExportPassphraseConfirmLabel": "Repeat passphrase",
+  "@backupExportPassphraseConfirmLabel": {
+    "description": "Label of the passphrase confirmation field. Confirmation exists because a mistyped passphrase produces an archive nobody can open, and the mistake is only discovered when the backup is needed."
+  },
+  "backupExportPassphraseHint": "At least {count} characters. A long phrase is stronger than a short complicated one.",
+  "@backupExportPassphraseHint": {
+    "description": "Helper text under the passphrase field stating the length floor and why length is what is asked for.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupExportIssueEmpty": "Enter a passphrase.",
+  "@backupExportIssueEmpty": {
+    "description": "Validation message when the passphrase field is empty."
+  },
+  "backupExportIssueTooShort": "Use at least {count} characters.",
+  "@backupExportIssueTooShort": {
+    "description": "Validation message when the passphrase is shorter than the policy floor.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupExportIssueMismatch": "The two passphrases do not match.",
+  "@backupExportIssueMismatch": {
+    "description": "Validation message when the confirmation field differs from the passphrase."
+  },
+  "backupExportRunning": "Creating backup…",
+  "@backupExportRunning": {
+    "description": "Live-region status while the export is in progress."
+  },
+  "backupExportDone": "Backup saved as {fileName}.",
+  "@backupExportDone": {
+    "description": "Live-region status naming the created archive so the user can find it in the Recovery Center.",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "backupExportSaveCopy": "Save a copy outside Forge…",
+  "@backupExportSaveCopy": {
+    "description": "Action that copies the exported archive into storage the user chooses. This is what makes a backup survive uninstalling the app, since everything under Forge's own directories is deleted with the package."
+  },
+  "backupExportCopySaved": "Copy saved as {fileName}.",
+  "@backupExportCopySaved": {
+    "description": "Confirmation naming the document the archive was copied to.",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "backupExportCopyFailed": "The copy couldn't be saved. The original backup is unchanged.",
+  "@backupExportCopyFailed": {
+    "description": "Failure message when copying the archive to user-chosen storage did not complete. Copying only reads, so the original is untouched."
+  },
+  "backupExportCopyMissing": "That backup is no longer on this device.",
+  "@backupExportCopyMissing": {
+    "description": "Shown when the exported archive could not be read back for copying."
+  },
+  "recoveryCenterOpenFile": "Open a backup file…",
+  "@recoveryCenterOpenFile": {
+    "description": "Action that picks a backup archive from storage outside the app and restores it. After a reinstall this is the only archive that can still exist, because app storage is deleted with the package."
+  },
+  "recoveryCenterOpenedFileLabel": "Backup file you chose",
+  "@recoveryCenterOpenedFileLabel": {
+    "description": "Label used in the replace-restore confirmation for an archive opened from outside the app's own storage."
+  },
+  "backupExportCopyOffDevice": "Copy it somewhere outside this device — uninstalling Forge deletes it.",
+  "@backupExportCopyOffDevice": {
+    "description": "Appended to the export-succeeded status. Backups are written to app storage, which the OS removes when the package is uninstalled, so the user is told the archive is not yet safe where it landed."
+  },
+  "backupExportFailedSnapshot": "The backup could not be created. Your data is unchanged.",
+  "@backupExportFailedSnapshot": {
+    "description": "Failure message when the snapshot could not be produced. Export only reads, so it states plainly that nothing was modified."
+  },
+  "backupExportFailedWrite": "The backup could not be saved to disk. The incomplete file was removed and your data is unchanged.",
+  "@backupExportFailedWrite": {
+    "description": "Failure message when the archive could not be written. Names the partial-file cleanup so the user does not look for a half-written backup."
+  },
+  "backupExportFailedNoStore": "There is no data to back up yet.",
+  "@backupExportFailedNoStore": {
+    "description": "Failure message when no provisioned store was found to snapshot."
+  },
+  "backupExportUnavailable": "Backup is not available in this build.",
+  "@backupExportUnavailable": {
+    "description": "Shown when the export port is not wired, so the surface is honest instead of showing a button that does nothing."
+  },
+  "backupExportOpenRecovery": "Go to Recovery Center",
+  "@backupExportOpenRecovery": {
+    "description": "Action that opens the Recovery Center after a successful export so the user can see the archive listed."
+  },
+  "settingsResetTitle": "Delete data & reset",
+  "@settingsResetTitle": {
+    "description": "Title of the Settings tile and screen for destroying local data, deleting automatic backups, and clearing the cloud copy. Names deletion plainly rather than a soft euphemism, because every action behind it is irreversible."
+  },
+  "settingsResetSubtitle": "Permanently delete backups, local data, or your cloud copy",
+  "@settingsResetSubtitle": {
+    "description": "Subtitle of the Settings tile. Lists the three scopes so the user knows what the screen covers before opening it."
+  },
+  "resetIntro": "Each option below is a separate, permanent deletion. Nothing is deleted until you confirm it, and choosing one never deletes the others.",
+  "@resetIntro": {
+    "description": "Introduction on the reset screen. States that scopes are independent, because the dangerous misreading is that clearing backups also erases data (or vice versa)."
+  },
+  "resetBackupsTitle": "Delete automatic backups",
+  "@resetBackupsTitle": {
+    "description": "Heading for the action that destroys the automatic backup archives and their keys."
+  },
+  "resetBackupsBody": "Deletes the backup files Forge made automatically, along with the keys that open them. Copies you moved somewhere else stay as files, but nothing will be able to open them again.",
+  "@resetBackupsBody": {
+    "description": "Explains the crypto-shred honestly: the app cannot reach copies the user moved off-device, but destroying the key makes every copy unopenable. Avoids claiming every copy is gone, which would be false."
+  },
+  "resetBackupsAction": "Delete backups",
+  "@resetBackupsAction": {
+    "description": "Button that starts the delete-backups confirmation."
+  },
+  "resetBackupsNone": "There are no automatic backups to delete.",
+  "@resetBackupsNone": {
+    "description": "Shown instead of the delete button when no archives exist, so the user is not offered an action that would do nothing."
+  },
+  "resetBackupsDone": "{count, plural, =1{1 backup deleted.} other{{count} backups deleted.}}",
+  "@resetBackupsDone": {
+    "description": "Confirms how many archive/key pairs were destroyed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "resetBackupsFailed": "Could not delete the backups. Nothing was changed.",
+  "@resetBackupsFailed": {
+    "description": "Shown when the shred failed. States that nothing changed so the user does not assume a partial deletion."
+  },
+  "resetAppDataTitle": "Reset app data",
+  "@resetAppDataTitle": {
+    "description": "Heading for the action that erases the local database, and optionally the backups and the cloud copy."
+  },
+  "resetAppDataBody": "Erases everything stored on this device: tasks, notes, habits, goals, learning, planner entries and settings. Choose below whether your backups and your cloud copy go too.",
+  "@resetAppDataBody": {
+    "description": "Names what is erased concretely rather than saying 'all data', and points at the two extra scopes so neither is a surprise."
+  },
+  "resetScopeLocalData": "Erase data on this device",
+  "@resetScopeLocalData": {
+    "description": "Checkbox for the local database scope."
+  },
+  "resetScopeLocalBackups": "Also delete automatic backups",
+  "@resetScopeLocalBackups": {
+    "description": "Checkbox for the backup scope. Worded as 'also' because it widens a deletion the user already chose."
+  },
+  "resetScopeCloudCopy": "Also delete my cloud copy",
+  "@resetScopeCloudCopy": {
+    "description": "Checkbox for the server-side scope."
+  },
+  "resetScopeCloudCopyHint": "Your other signed-in devices will sync to empty as well.",
+  "@resetScopeCloudCopyHint": {
+    "description": "Consequence of the cloud scope. Stated because a user may not realise this reaches devices they are not holding."
+  },
+  "resetScopeCloudUnavailable": "You are not signed in, so there is no cloud copy to delete.",
+  "@resetScopeCloudUnavailable": {
+    "description": "Shown in place of the cloud checkbox when no account is linked, rather than offering an action that cannot happen."
+  },
+  "resetKeepBackupsNote": "Your automatic backups are kept unless you tick that box, so this can still be undone.",
+  "@resetKeepBackupsNote": {
+    "description": "Reassurance shown when the backups scope is unticked. The recoverability of the operation depends on it, so it is stated rather than implied."
+  },
+  "resetNoBackupsWarning": "This cannot be undone: you have no automatic backups to restore from.",
+  "@resetNoBackupsWarning": {
+    "description": "Shown when no backups exist, so the user is not left believing a safety net is there."
+  },
+  "resetAppDataAction": "Reset app data",
+  "@resetAppDataAction": {
+    "description": "Button that starts the reset confirmation."
+  },
+  "resetRestartRequired": "Forge will close so the reset can finish. Open it again to start fresh.",
+  "@resetRestartRequired": {
+    "description": "Explains why the app closes: the database can only be erased safely before it is opened, so the work happens on the next launch. Stated up front rather than surprising the user with a closing app."
+  },
+  "resetConfirmTitle": "Delete permanently?",
+  "@resetConfirmTitle": {
+    "description": "Title of the final confirmation dialog. Asks about permanence because that is the property the user cannot walk back."
+  },
+  "resetConfirmAction": "Delete permanently",
+  "@resetConfirmAction": {
+    "description": "The confirming button in the dialog. Repeats the consequence instead of saying OK."
+  },
+  "resetConfirmCancel": "Keep my data",
+  "@resetConfirmCancel": {
+    "description": "The cancelling button. Names what it preserves so the safe choice is the obvious one."
+  },
+  "resetTypeToConfirm": "Type DELETE to confirm",
+  "@resetTypeToConfirm": {
+    "description": "Label for the field that gates the irreversible reset behind a deliberate typed word, so it cannot be triggered by a stray tap."
+  },
+  "resetTypeToConfirmWord": "DELETE",
+  "@resetTypeToConfirmWord": {
+    "description": "The exact word the user must type to confirm an irreversible reset."
+  },
+  "resetCompletedTitle": "Reset finished",
+  "@resetCompletedTitle": {
+    "description": "Heading confirming a reset requested on a previous launch actually happened, so the user is not left wondering whether their empty app is a bug."
+  },
+  "resetCompletedBody": "Your data on this device was erased as you asked.",
+  "@resetCompletedBody": {
+    "description": "Body of the post-reset confirmation."
+  },
+  "resetCloudPending": "Your cloud copy will be cleared the next time you sign in.",
+  "@resetCloudPending": {
+    "description": "Shown when a cloud erase was requested but requires a signed-in session, which does not exist during startup. Says when it will happen instead of implying it is done."
+  },
+  "backupFolderTitle": "Backup folder",
+  "@backupFolderTitle": {
+    "description": "Heading for the Android setting where the user grants Forge lasting access to a folder for automatic backups."
+  },
+  "backupFolderWhy": "Android deletes anything Forge stores privately when the app is uninstalled — which is exactly when you would need a backup. Choose a folder once and Forge can keep backups there without asking again.",
+  "@backupFolderWhy": {
+    "description": "Explains why the grant is needed, in terms of the consequence to the user rather than the platform mechanism. Uninstall is named because that is the case people do not anticipate."
+  },
+  "backupFolderChoose": "Choose folder",
+  "@backupFolderChoose": {
+    "description": "Button that opens the system folder picker."
+  },
+  "backupFolderChange": "Change folder",
+  "@backupFolderChange": {
+    "description": "Button shown when a folder is already granted."
+  },
+  "backupFolderForget": "Stop using this folder",
+  "@backupFolderForget": {
+    "description": "Button that releases the grant. Worded as stopping rather than deleting, because no files are removed."
+  },
+  "backupFolderGranted": "Automatic backups are saved to: {folder}",
+  "@backupFolderGranted": {
+    "description": "Confirms the granted folder and that backups go there.",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "backupFolderNotSet": "No folder chosen. Automatic backups are stored privately and will be lost if you uninstall Forge.",
+  "@backupFolderNotSet": {
+    "description": "Honest statement of the current limitation when no folder is granted. Names the consequence rather than saying the feature is 'not configured'."
+  },
+  "backupFolderLost": "Forge no longer has access to the backup folder. Choose it again to keep making backups.",
+  "@backupFolderLost": {
+    "description": "Shown when a previously granted folder is no longer accessible, for example after the user revoked access in system settings. Says what to do rather than only reporting the fault."
+  },
+  "backupFolderUnsupported": "This device stores automatic backups in a normal folder, so no permission is needed.",
+  "@backupFolderUnsupported": {
+    "description": "Shown on desktop, where the app writes to a real path. States why the control is absent rather than hiding it with no explanation."
+  },
+  "fitnessTemplateTitle": "Workout plan",
+  "@fitnessTemplateTitle": {
+    "description": "Title of the screen showing one workout template and the exercises it plans. Called a 'plan' in user-facing copy because 'template' did not tell people what it was for."
+  },
+  "fitnessTemplateEmpty": "No exercises in this plan yet. Add the exercises you want to do, then start a workout from it.",
+  "@fitnessTemplateEmpty": {
+    "description": "Empty state for a plan with no exercises. States the next action and why it matters, since a plan with nothing in it is what made the feature look broken."
+  },
+  "fitnessAddExercise": "Add exercise",
+  "@fitnessAddExercise": {
+    "description": "Button that opens the dialog to append a planned exercise."
+  },
+  "fitnessExerciseNameLabel": "Exercise",
+  "@fitnessExerciseNameLabel": {
+    "description": "Label for the exercise name field, e.g. Bench press."
+  },
+  "fitnessExerciseNameHint": "Bench press",
+  "@fitnessExerciseNameHint": {
+    "description": "Example exercise name."
+  },
+  "fitnessTargetSetsLabel": "Sets",
+  "@fitnessTargetSetsLabel": {
+    "description": "Label for the planned number of sets. Optional."
+  },
+  "fitnessTargetRepsLabel": "Reps",
+  "@fitnessTargetRepsLabel": {
+    "description": "Label for the planned number of repetitions per set. Optional."
+  },
+  "fitnessExerciseNameRequired": "Enter an exercise name.",
+  "@fitnessExerciseNameRequired": {
+    "description": "Validation shown when the exercise name is blank."
+  },
+  "fitnessPlanTarget": "{sets} sets × {reps} reps",
+  "@fitnessPlanTarget": {
+    "description": "Planned target for one exercise.",
+    "placeholders": {
+      "sets": {
+        "type": "int"
+      },
+      "reps": {
+        "type": "int"
+      }
+    }
+  },
+  "fitnessPlanNoTarget": "No target set",
+  "@fitnessPlanNoTarget": {
+    "description": "Shown for a planned exercise with no sets/reps target, so the absence reads as deliberate rather than as missing data."
+  },
+  "fitnessStartWorkout": "Start workout",
+  "@fitnessStartWorkout": {
+    "description": "Button that creates today's workout from this plan and opens it. The action that gives a plan its purpose."
+  },
+  "fitnessStartWorkoutNeedsExercise": "Add at least one exercise before starting a workout.",
+  "@fitnessStartWorkoutNeedsExercise": {
+    "description": "Explains why Start workout is unavailable on an empty plan."
+  },
+  "fitnessAddSet": "Add set",
+  "@fitnessAddSet": {
+    "description": "Button that records one performed set against an exercise in the open workout."
+  },
+  "fitnessSetRepsLabel": "Reps",
+  "@fitnessSetRepsLabel": {
+    "description": "Label for repetitions actually performed in this set."
+  },
+  "fitnessSetWeightLabel": "Weight",
+  "@fitnessSetWeightLabel": {
+    "description": "Label for the weight lifted in this set. Optional, because body-weight exercises have none."
+  },
+  "fitnessSetEmpty": "Enter reps, a weight, or both.",
+  "@fitnessSetEmpty": {
+    "description": "Validation shown when a set records neither reps nor weight, which would say nothing happened."
+  },
+  "fitnessWeightDateLabel": "Date",
+  "@fitnessWeightDateLabel": {
+    "description": "Label for the date of a body-weight entry, so a forgotten day can still be recorded."
+  },
+  "fitnessNoSetsYet": "No sets recorded yet.",
+  "@fitnessNoSetsYet": {
+    "description": "Shown under an exercise in an open workout before any set is logged."
+  },
+  "settingsShortcutsSubtitle": "See every keyboard shortcut and the key assigned to Quick capture",
+  "@settingsShortcutsSubtitle": {
+    "description": "Subtitle of the Settings tile that opens the keyboard shortcut reference. Names the resolved Quick capture binding because that one is user-configurable and the rest are fixed."
+  },
+  "permissionNotificationsBlockedTitle": "Notifications are not allowed",
+  "@permissionNotificationsBlockedTitle": {
+    "description": "Headline of the banner shown when the OS is blocking Forge's notifications. States the fact rather than an apology, because the user needs to know what to fix."
+  },
+  "permissionNotificationsBlockedBody": "Reminders cannot reach you until notifications are allowed for Forge.",
+  "@permissionNotificationsBlockedBody": {
+    "description": "Explains the consequence of the block in terms of what the user loses, not in terms of the API that failed."
+  },
+  "permissionAllow": "Allow",
+  "@permissionAllow": {
+    "description": "Button that triggers the OS permission prompt. Used only while the OS will still present it."
+  },
+  "permissionOpenSettings": "Open settings",
+  "@permissionOpenSettings": {
+    "description": "Button shown once the OS refuses to prompt again, which opens the app's notification settings. Distinct from Allow because tapping Allow at that point would do nothing."
+  },
+  "permissionBlockedManualHint": "Open your system settings and allow notifications for Forge.",
+  "@permissionBlockedManualHint": {
+    "description": "Fallback instruction for a platform with no per-app notification settings screen to deep-link to, so the user still knows what to do."
+  },
+  "permissionRequestingLabel": "Requesting…",
+  "@permissionRequestingLabel": {
+    "description": "Transient label while the OS prompt is open, so the button cannot be tapped twice."
+  },
+  "permissionRemindersNeedAppOpen": "On this device reminders only arrive while Forge is open.",
+  "@permissionRemindersNeedAppOpen": {
+    "description": "Stated on desktop platforms where the reminder is held by an in-process timer rather than an OS alarm. Said plainly because a user who closes the app would otherwise silently miss reminders."
+  },
+  "permissionOnboardingTitle": "Let Forge remind you",
+  "@permissionOnboardingTitle": {
+    "description": "Title of the first-run notification permission step."
+  },
+  "permissionOnboardingBody": "Forge can send a reminder for tasks, habits and deadlines you schedule. Nothing else is ever sent, and you can change this later in Settings.",
+  "@permissionOnboardingBody": {
+    "description": "Pre-permission explanation shown before the OS prompt. Names exactly what notifications are used for and that the choice is reversible, which is what makes an up-front ask acceptable rather than intrusive."
+  },
+  "permissionOnboardingAllow": "Turn on reminders",
+  "@permissionOnboardingAllow": {
+    "description": "Primary action on the first-run permission step."
+  },
+  "permissionOnboardingSkip": "Not now",
+  "@permissionOnboardingSkip": {
+    "description": "Declines the first-run ask without penalty. Worded neutrally so declining does not feel like an error."
+  },
+  "permissionGrantedConfirmation": "Reminders are on.",
+  "@permissionGrantedConfirmation": {
+    "description": "Confirms a successful grant, so the user knows the action worked rather than having to test it."
+  },
+  "permissionStillBlocked": "Notifications are still blocked in system settings.",
+  "@permissionStillBlocked": {
+    "description": "Shown when the user returns from settings without granting, so the banner does not silently persist with no explanation."
+  },
+  "recapTitleWeek": "Your week",
+  "@recapTitleWeek": {
+    "description": "Title of the Insights screen for the weekly period. 'Your week' rather than 'Insights' because it says whose data it is and what span it covers."
+  },
+  "recapTitleMonth": "Your month",
+  "@recapTitleMonth": {
+    "description": "Title of the Insights screen for the monthly period."
+  },
+  "recapEmptyTitle": "Nothing to show yet",
+  "@recapEmptyTitle": {
+    "description": "Heading when no data exists for the period."
+  },
+  "recapEmptyBody": "Finish a few tasks or log some focus time, then come back. This page fills in from the work you record.",
+  "recapEmptyBody2": "Nothing was recorded for this period.",
+  "@recapEmptyBody": {
+    "description": "Empty state. Explains the page is derived from the user's own records and what to do to populate it, without naming any internal mechanism."
+  },
+  "@recapEmptyBody2": {
+    "description": "Shorter empty note used inside a card when a single section has no data."
+  },
+  "recapHeadlineGood": "A solid stretch. You finished {done} of {planned} tasks.",
+  "@recapHeadlineGood": {
+    "description": "Opening sentence when most planned tasks were finished. Leads with the judgement so the user does not have to compute it.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "planned": {
+        "type": "int"
+      }
+    }
+  },
+  "recapHeadlinePlain": "You finished {done} of {planned} tasks.",
+  "@recapHeadlinePlain": {
+    "description": "Neutral opening sentence when the period was thin. Deliberately not discouraging: it states the fact and passes no judgement.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "planned": {
+        "type": "int"
+      }
+    }
+  },
+  "recapHabitsSentence": "You kept {kept} of {planned} habits.",
+  "@recapHabitsSentence": {
+    "description": "Habit result as a sentence rather than a percentage.",
+    "placeholders": {
+      "kept": {
+        "type": "int"
+      },
+      "planned": {
+        "type": "int"
+      }
+    }
+  },
+  "recapFocusSentence": "You focused for {duration}.",
+  "@recapFocusSentence": {
+    "description": "Focus and study time combined, already formatted as e.g. '6h 20m'.",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "recapDurationHoursMinutes": "{hours}h {minutes}m",
+  "@recapDurationHoursMinutes": {
+    "description": "A duration of at least an hour.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "recapDurationMinutes": "{minutes}m",
+  "@recapDurationMinutes": {
+    "description": "A duration under an hour.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "recapOneThingTitle": "The one thing to change",
+  "@recapOneThingTitle": {
+    "description": "Heading for the single most useful observation. Singular on purpose: a list of ten suggestions gets ignored."
+  },
+  "recapWorstDayBody": "You planned {planned} tasks for {day} and finished {done}. Try spreading them across the week.",
+  "@recapWorstDayBody": {
+    "description": "Names the day that stood out and suggests the obvious remedy. Only shown when one day is clearly worse than the rest.",
+    "placeholders": {
+      "planned": {
+        "type": "int"
+      },
+      "done": {
+        "type": "int"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "recapDayStripTitle": "Tasks finished each day",
+  "@recapDayStripTitle": {
+    "description": "Heading for the per-day bar chart."
+  },
+  "recapDayStripEmpty": "No days recorded yet.",
+  "@recapDayStripEmpty": {
+    "description": "Shown when no day in the period has a record."
+  },
+  "recapDayNotLogged": "{day}: not recorded",
+  "@recapDayNotLogged": {
+    "description": "Accessible label for a day with no record. Says 'not recorded' rather than showing zero, because zero would claim the user did nothing.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "recapDayLogged": "{day}: {done} of {planned} finished",
+  "@recapDayLogged": {
+    "description": "Accessible label for a recorded day.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "done": {
+        "type": "int"
+      },
+      "planned": {
+        "type": "int"
+      }
+    }
+  },
+  "recapCompareTitleWeek": "Compared with last week",
+  "@recapCompareTitleWeek": {
+    "description": "Heading for the period-over-period list. A comparison is the cheapest honest way to show a trend: no axis to read."
+  },
+  "recapCompareTitleMonth": "Compared with last month",
+  "@recapCompareTitleMonth": {
+    "description": "Monthly variant of the comparison heading."
+  },
+  "recapRowTasks": "Tasks finished",
+  "@recapRowTasks": {
+    "description": "Comparison row label, replacing the internal term 'Task completion'."
+  },
+  "recapRowHabits": "Habits kept",
+  "@recapRowHabits": {
+    "description": "Comparison row label, replacing 'Habit consistency'."
+  },
+  "recapRowFocus": "Focus time",
+  "@recapRowFocus": {
+    "description": "Comparison row label, replacing 'Focus + study time'."
+  },
+  "recapRowMoved": "Moved to next week",
+  "@recapRowMoved": {
+    "description": "Comparison row label, replacing the internal term 'Carried forward'."
+  },
+  "recapRowMovedMonth": "Moved to next month",
+  "@recapRowMovedMonth": {
+    "description": "Monthly variant of the moved-work row label."
+  },
+  "recapChangeBetter": "up {count}",
+  "@recapChangeBetter": {
+    "description": "An improvement of a counted metric.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recapChangeWorse": "down {count}",
+  "@recapChangeWorse": {
+    "description": "A decline of a counted metric. The count is already absolute, so no minus sign is needed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recapChangeSame": "no change",
+  "@recapChangeSame": {
+    "description": "Used when a metric matched the previous period."
+  },
+  "recapChangeFirstPeriod": "first time",
+  "@recapChangeFirstPeriod": {
+    "description": "Shown when there is no previous period to compare with. A first week is not a decline, so it must not render as one."
+  },
+  "recapChangeUp": "up",
+  "@recapChangeUp": {
+    "description": "An improvement in a metric measured as a proportion, where a raw percentage-point delta would be more precise than it is useful."
+  },
+  "recapChangeDown": "down",
+  "@recapChangeDown": {
+    "description": "A decline in a proportional metric."
+  },
+  "recapFullNumbers": "See the full numbers",
+  "@recapFullNumbers": {
+    "description": "Link to the detailed table, demoted from the main event to an optional destination for the few who want it."
+  },
+  "weekdayMonday": "Monday",
+  "@weekdayMonday": {
+    "description": "The weekday Monday, used in the Insights recap sentence and as the source of the single-letter label under each day's bar."
+  },
+  "weekdayTuesday": "Tuesday",
+  "@weekdayTuesday": {
+    "description": "The weekday Tuesday, used in the Insights recap sentence and as the source of the single-letter label under each day's bar."
+  },
+  "weekdayWednesday": "Wednesday",
+  "@weekdayWednesday": {
+    "description": "The weekday Wednesday, used in the Insights recap sentence and as the source of the single-letter label under each day's bar."
+  },
+  "weekdayThursday": "Thursday",
+  "@weekdayThursday": {
+    "description": "The weekday Thursday, used in the Insights recap sentence and as the source of the single-letter label under each day's bar."
+  },
+  "weekdayFriday": "Friday",
+  "@weekdayFriday": {
+    "description": "The weekday Friday, used in the Insights recap sentence and as the source of the single-letter label under each day's bar."
+  },
+  "weekdaySaturday": "Saturday",
+  "@weekdaySaturday": {
+    "description": "The weekday Saturday, used in the Insights recap sentence and as the source of the single-letter label under each day's bar."
+  },
+  "weekdaySunday": "Sunday",
+  "@weekdaySunday": {
+    "description": "The weekday Sunday, used in the Insights recap sentence and as the source of the single-letter label under each day's bar."
+  },
+  "noteOptionsTitle": "Note options",
+  "@noteOptionsTitle": {
+    "description": "Title of the sheet opened from the gear icon in the note editor. Holds everything that is not writing: links, files and the formatting toggle."
+  },
+  "noteOptionsButton": "Note options",
+  "@noteOptionsButton": {
+    "description": "Tooltip for the gear icon that opens the note options sheet."
+  },
+  "noteOptionsAdvancedTitle": "Formatting tools",
+  "@noteOptionsAdvancedTitle": {
+    "description": "Label of the toggle that shows or hides the Markdown toolbar."
+  },
+  "noteOptionsAdvancedBody": "Show bold, lists, links and code buttons while writing.",
+  "@noteOptionsAdvancedBody": {
+    "description": "Explains what the formatting toggle reveals, in terms of the buttons the user will see rather than naming Markdown or WYSIWYG."
+  },
+  "noteOptionsLinksTitle": "Linked items",
+  "@noteOptionsLinksTitle": {
+    "description": "Section heading for links to tasks, goals, habits, study and workouts."
+  },
+  "noteOptionsFilesTitle": "Files",
+  "@noteOptionsFilesTitle": {
+    "description": "Section heading for attachments. Called 'Files' because that is what a user calls them."
+  },
+  "noteOptionsFilesCount": "{count, plural, =0{No files} =1{1 file} other{{count} files}}",
+  "@noteOptionsFilesCount": {
+    "description": "Badge and summary of how many files are attached.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noteOptionsDone": "Done",
+  "@noteOptionsDone": {
+    "description": "Closes the note options sheet."
+  },
+  "noteWriteHint": "Start writing…",
+  "@noteWriteHint": {
+    "description": "Placeholder in the note body. Replaces 'Write in Markdown…', which named a syntax the simple editor deliberately does not require."
+  },
+  "widgetsTitle": "Widgets",
+  "@widgetsTitle": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetsIntroTitle": "Check Forge without opening it",
+  "@widgetsIntroTitle": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetsIntroBody": "A widget puts one part of Forge straight on your home screen or desktop, so you can see what is happening at a glance.",
+  "@widgetsIntroBody": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetsAvailableTitle": "Home screen widgets",
+  "@widgetsAvailableTitle": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetsDesktopTitle": "Desktop widget",
+  "@widgetsDesktopTitle": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetsRefreshed": "Widgets updated.",
+  "@widgetsRefreshed": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetsPreviewNotPublished": "Nothing published yet. Tap Refresh to fill this in.",
+  "@widgetsPreviewNotPublished": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetsPreviewEmpty": "Nothing to show right now.",
+  "@widgetsPreviewEmpty": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetsEmptyTodayTasks": "Nothing overdue or due today. The widget will say so too.",
+  "@widgetsEmptyTodayTasks": {
+    "description": "Why the Today Tasks widget is empty, shown on the Widgets screen (R-WIDGET-003)."
+  },
+  "widgetsEmptyHabits": "No habits are scheduled for today.",
+  "@widgetsEmptyHabits": {
+    "description": "Why the Habit Checklist widget is empty (R-WIDGET-003)."
+  },
+  "widgetsEmptyQuickNote": "No notes yet. Capture one from the widget and it lands in your Quick Note.",
+  "@widgetsEmptyQuickNote": {
+    "description": "Why the Quick Note widget is empty (R-WIDGET-003)."
+  },
+  "widgetsEmptyFocus": "No focus session is running. You can start one from the widget.",
+  "@widgetsEmptyFocus": {
+    "description": "Why the Focus countdown widget is empty (R-WIDGET-003)."
+  },
+  "widgetsEmptyRoadmap": "None of your goals has a roadmap yet, so there is no progress to show.",
+  "@widgetsEmptyRoadmap": {
+    "description": "Why the Roadmap Progress widget is empty (R-WIDGET-003)."
+  },
+  "widgetsActionsLabel": "On the widget you can:",
+  "@widgetsActionsLabel": {
+    "description": "Introduces the list of things a widget can do without opening Forge (R-WIDGET-003)."
+  },
+  "widgetsActionCompleteTask": "Tick a task off — without opening Forge",
+  "@widgetsActionCompleteTask": {
+    "description": "A capability of the Today Tasks widget (R-WIDGET-003)."
+  },
+  "widgetsActionCheckHabit": "Check a habit in — without opening Forge",
+  "@widgetsActionCheckHabit": {
+    "description": "A capability of the Habit Checklist widget (R-WIDGET-003)."
+  },
+  "widgetsActionCapture": "Speak, write or paste a note — without opening Forge",
+  "@widgetsActionCapture": {
+    "description": "A capability of the Quick Note widget (R-WIDGET-001)."
+  },
+  "widgetsActionFocusControls": "Start, pause and stop a session — without opening Forge",
+  "@widgetsActionFocusControls": {
+    "description": "A capability of the Focus countdown widget (R-WIDGET-003)."
+  },
+  "widgetsActionOpenOnly": "Tap to open this list in Forge",
+  "@widgetsActionOpenOnly": {
+    "description": "Shown for a read-only widget surface that has no in-place action (R-WIDGET-003)."
+  },
+  "widgetsCaptureNoTextField": "Android widgets cannot contain a text box, so Forge gives you three one-tap ways to capture instead. Nothing opens the app.",
+  "@widgetsCaptureNoTextField": {
+    "description": "Explains the platform limit behind the Quick Note capture buttons (R-WIDGET-001)."
+  },
+  "widgetsPreviewHidden": "Hidden while previews are turned off.",
+  "@widgetsPreviewHidden": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetsPreviewLoading": "Loading preview…",
+  "@widgetsPreviewLoading": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetsPreviewUnavailable": "Preview unavailable.",
+  "@widgetsPreviewUnavailable": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetsRowsFewer": "Show fewer rows",
+  "@widgetsRowsFewer": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetsRowsMore": "Show more rows",
+  "@widgetsRowsMore": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetSurfaceTodayTasksTitle": "Today's tasks",
+  "@widgetSurfaceTodayTasksTitle": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetSurfaceTodayTasksBody": "Anything overdue, then what is due today.",
+  "@widgetSurfaceTodayTasksBody": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetSurfaceHabitsTitle": "Habit checklist",
+  "@widgetSurfaceHabitsTitle": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetSurfaceHabitsBody": "Tick today's habits off without opening Forge.",
+  "@widgetSurfaceHabitsBody": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetSurfaceQuickNoteTitle": "Quick note",
+  "@widgetSurfaceQuickNoteTitle": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetSurfaceQuickNoteBody": "Your most recent note, ready to read or open.",
+  "@widgetSurfaceQuickNoteBody": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetSurfaceFocusTitle": "Focus countdown",
+  "@widgetSurfaceFocusTitle": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetSurfaceFocusBody": "The focus session that is running, or the next one.",
+  "@widgetSurfaceFocusBody": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetSurfaceRoadmapTitle": "Roadmap progress",
+  "@widgetSurfaceRoadmapTitle": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetSurfaceRoadmapBody": "How far along your active goals are.",
+  "@widgetSurfaceRoadmapBody": {
+    "description": "Widgets screen copy (R-WIDGET-001)."
+  },
+  "widgetsRowsLabel": "{count, plural, =1{Showing 1 row} other{Showing {count} rows}}",
+  "@widgetsRowsLabel": {
+    "description": "How many rows a widget surface shows.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

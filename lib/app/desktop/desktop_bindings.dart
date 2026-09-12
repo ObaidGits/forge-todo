@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:forge/app/desktop/autostart_controller.dart';
 import 'package:forge/app/desktop/close_behavior.dart';
+import 'package:forge/app/desktop/desktop_widget_preferences.dart';
 import 'package:forge/app/desktop/desktop_window_manager.dart';
 import 'package:forge/app/desktop/window_state.dart';
 import 'package:hotkey_manager/hotkey_manager.dart';
@@ -269,13 +270,19 @@ final class NoopGlobalHotkeyBinder implements GlobalHotkeyBinder {
 /// `keybinder-3.0` runtime the platform rejects registration; that is caught
 /// and degraded to the documented no-op with a logged notice, never a crash.
 final class HotkeyManagerGlobalHotkeyBinder implements GlobalHotkeyBinder {
-  HotkeyManagerGlobalHotkeyBinder();
+  HotkeyManagerGlobalHotkeyBinder({Map<String, String>? environment})
+    : _environment = environment ?? io.Platform.environment;
+
+  /// The process environment, injectable so the Wayland rule is testable
+  /// without a compositor.
+  final Map<String, String> _environment;
 
   /// The concrete [HotKey] registered for each chord, kept so it can be
   /// unregistered later ([HotKey] mints a per-instance identifier).
   final Map<HotkeyChord, HotKey> _registered = <HotkeyChord, HotKey>{};
 
   bool _clearedStale = false;
+  bool _loggedUnsupportedSession = false;
 
   /// True on the desktop platforms Forge ships. Mobile/web must never reach the
   /// hotkey plugin's native channels.
@@ -286,12 +293,49 @@ final class HotkeyManagerGlobalHotkeyBinder implements GlobalHotkeyBinder {
     return io.Platform.isLinux || io.Platform.isWindows || io.Platform.isMacOS;
   }
 
+  /// True when this Linux session cannot support a system-wide key grab.
+  ///
+  /// `hotkey_manager`'s Linux backend is `keybinder-3.0`, which is an **X11**
+  /// grab. Under Wayland the compositor owns global shortcuts and refuses it, so
+  /// every registration fails no matter which chord is chosen.
+  ///
+  /// This has to be a pre-flight capability check rather than an error handler,
+  /// because the failure never reaches Dart: keybinder reports it by printing
+  /// `Binding '<Primary><Alt>t' failed!` to stderr and returning normally. The
+  /// surrounding `try`/`catch` therefore caught nothing, `register` returned
+  /// `true`, and the app recorded a shortcut that cannot fire — the app claimed a
+  /// capability it did not have, which is the one outcome the honest-state rule
+  /// forbids. Refusing up front also removes the startup warnings, since the
+  /// grab that produced them is no longer attempted.
+  ///
+  /// Same shape as ADR-0004's Linux reminder decision: a platform capability that
+  /// is genuinely absent is reported absent, not retried.
+  bool get _sessionSupportsGlobalGrab {
+    if (!io.Platform.isLinux) {
+      return true;
+    }
+    final String sessionType = (_environment['XDG_SESSION_TYPE'] ?? '')
+        .toLowerCase();
+    final String waylandDisplay = _environment['WAYLAND_DISPLAY'] ?? '';
+    return sessionType != 'wayland' && waylandDisplay.isEmpty;
+  }
+
   @override
   Future<bool> register(
     HotkeyChord chord,
     Future<void> Function() onPressed,
   ) async {
     if (!_isDesktop) {
+      return false;
+    }
+    if (!_sessionSupportsGlobalGrab) {
+      if (!_loggedUnsupportedSession) {
+        _loggedUnsupportedSession = true;
+        debugPrint(
+          '[forge.desktop] global hotkeys are unavailable on a Wayland '
+          'session (keybinder needs an X11 grab); use the tray or Settings.',
+        );
+      }
       return false;
     }
     try {
@@ -366,7 +410,12 @@ final class WindowManagerDesktopWindowManager implements DesktopWindowManager {
   @override
   Future<bool> enterWidgetMode(WidgetWindowSpec spec) async {
     try {
-      await windowManager.setMinimumSize(const Size(260, 300));
+      await windowManager.setMinimumSize(
+        const Size(
+          DesktopWidgetPreferences.minWidth,
+          DesktopWidgetPreferences.minHeight,
+        ),
+      );
       await windowManager.setTitleBarStyle(
         TitleBarStyle.hidden,
         windowButtonVisibility: false,
@@ -427,6 +476,18 @@ final class WindowManagerDesktopWindowManager implements DesktopWindowManager {
       await windowManager.setOpacity(opacity);
     } on Object {
       // Opacity is unsupported on some Linux compositors; ignore.
+    }
+  }
+
+  @override
+  Future<void> startResizing() async {
+    try {
+      // Bottom-right only. A frameless window exposes no OS resize edge, so this
+      // is paired with the single grip Forge draws in that corner; offering edges
+      // with nothing visible to grab would be a control the user cannot find.
+      await windowManager.startResizing(ResizeEdge.bottomRight);
+    } on Object {
+      // Best-effort: a platform that refuses the grab leaves the size unchanged.
     }
   }
 

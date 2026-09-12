@@ -112,6 +112,13 @@ final class OutboxGroupDraft {
   bool get isEmpty => operations.isEmpty;
 }
 
+/// Stable hint emitted only after a non-empty sync outbox group commits.
+///
+/// Task trace: sync-live-convergence-hardening 3.5; canonical tasks 3.3, 9.2,
+/// 9.4, 9.6, 9.9, 12.2, and 12.3. Requirements: R-GEN-001, R-SYNC-003,
+/// R-SYNC-005, NFR-PERF-005, NFR-REL-004, and NFR-UX-001.
+const String kSyncOutboxCommittedHintKind = 'sync.outbox_committed';
+
 /// A volatile after-commit acceleration hint (design.md §5).
 ///
 /// Hints carry only IDs and minimal metadata; they are dispatched after commit

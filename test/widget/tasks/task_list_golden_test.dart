@@ -51,9 +51,12 @@ void main() {
           tasksPurgePreviewServiceProvider.overrideWithValue(h.preview),
           tasksClockProvider.overrideWithValue(h.clock),
           tasksCommandIdFactoryProvider.overrideWithValue(h.nextCommandId),
-          tasksAreaOptionsProvider.overrideWithValue(<TaskAreaOption>[
-            TaskAreaOption(id: h.lifeAreaId, name: 'Career'),
-          ]),
+          tasksAreaOptionsLoaderProvider.overrideWithValue(
+            () async => <TaskAreaOption>[
+              TaskAreaOption(id: h.lifeAreaId, name: 'Career'),
+            ],
+          ),
+          tasksDefaultAreaProvider.overrideWithValue(h.lifeAreaId),
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,

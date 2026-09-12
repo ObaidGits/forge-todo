@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/goals/presentation/goal_labels.dart';
 import 'package:forge/features/goals/presentation/goal_providers.dart';
@@ -19,24 +20,23 @@ void handleGoalFeedback(
   required void Function() dismiss,
 }) {
   final AppLocalizations l10n = context.l10n;
-  final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
   switch (feedback) {
     case GoalFeedbackNone():
       return;
     case GoalFeedbackUndo(offer: final GoalUndo offer):
-      messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(_undoMessage(l10n, offer.messageCode)),
-          action: SnackBarAction(
-            label: l10n.actionUndo,
-            onPressed: () => unawaited(offer.undo()),
-          ),
-        ),
+      // Reversible tier: stays visible long enough to actually be undone.
+      showForgeUndoMessage(
+        context,
+        _undoMessage(l10n, offer.messageCode),
+        onUndo: () => unawaited(offer.undo()),
       );
     case GoalFeedbackError(failure: final failure):
-      messenger.showSnackBar(
-        SnackBar(content: Text(GoalLabels.failure(l10n, failure.code))),
+      // Blocking tier: a failure does not auto-dismiss and carries a close
+      // affordance, so it cannot vanish while being read.
+      showForgeMessage(
+        context,
+        GoalLabels.failure(l10n, failure.code),
+        tier: ForgeMessageTier.blocking,
       );
     case GoalFeedbackCelebrate():
       // The visible celebration banner is rendered by the detail screen as a

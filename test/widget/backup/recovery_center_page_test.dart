@@ -35,6 +35,12 @@ final class _FakeRecoveryCenter implements RecoveryCenter {
       rolledBack: false,
     );
   }
+
+  @override
+  Future<RecoveryRestoreOutcome> restoreArchive({
+    required List<int> archive,
+    required List<int> passphrase,
+  }) async => throw UnimplementedError();
 }
 
 void main() {

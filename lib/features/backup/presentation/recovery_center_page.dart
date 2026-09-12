@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:forge/core/ui/components/state_view.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/backup/application/recovery_center.dart';
+import 'package:forge/features/backup/domain/document_transfer.dart';
 import 'package:forge/features/backup/presentation/backup_providers.dart';
 import 'package:forge/features/backup/presentation/recovery_center_screen.dart';
 import 'package:forge/l10n/generated/app_localizations.dart';
@@ -122,6 +124,85 @@ class _RecoveryCenterPageState extends ConsumerState<RecoveryCenterPage> {
     }
   }
 
+  /// Restores from an archive the user picks from outside the app's own storage.
+  ///
+  /// This is the path that actually matters after a reinstall: the app's own
+  /// directories are wiped with the package, so the only archive that can still
+  /// exist is one the user kept elsewhere. The Recovery Center's empty state has
+  /// always offered to "open a backup file" — until now there was no picker behind
+  /// that sentence.
+  ///
+  /// It runs the same staged restore as a listed point: authenticated validation,
+  /// verification in an unexposed generation, one atomic switch, rollback on
+  /// failure. Only the source of the bytes differs.
+  Future<void> _onOpenFile() async {
+    final RecoveryCenter? center = ref.read(recoveryCenterProvider);
+    final DocumentTransfer transfer = ref.read(documentTransferProvider);
+    if (center == null || _status == RecoveryCenterStatus.restoring) {
+      return;
+    }
+    final List<int>? archive;
+    try {
+      archive = await transfer.open(
+        mimeTypes: const <String>['application/octet-stream'],
+      );
+    } on DocumentTransferException {
+      if (mounted) {
+        setState(() => _status = RecoveryCenterStatus.failed);
+      }
+      return;
+    }
+    // Cancelling the chooser is a normal outcome, not a failure.
+    if (archive == null || !mounted) {
+      return;
+    }
+    final bool confirmed = await _confirmReplaceRestore(
+      RecoveryPoint(
+        id: _openedFilePointId,
+        label: context.l10n.recoveryCenterOpenedFileLabel,
+        source: RecoverySource.userBackup,
+        sizeBytes: archive.length,
+      ),
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+    final String? passphrase = await _promptPassphrase();
+    if (passphrase == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _status = RecoveryCenterStatus.restoring;
+      _busyPointId = _openedFilePointId;
+    });
+    try {
+      await center.restoreArchive(
+        archive: archive,
+        passphrase: utf8.encode(passphrase),
+      );
+      if (mounted) {
+        setState(() {
+          _status = RecoveryCenterStatus.restored;
+          _busyPointId = null;
+        });
+      }
+      await _load();
+    } on Object {
+      // Non-destructive by construction: the live generation stays (or is rolled
+      // back to) active.
+      if (mounted) {
+        setState(() {
+          _status = RecoveryCenterStatus.failed;
+          _busyPointId = null;
+        });
+      }
+    }
+  }
+
+  /// A synthetic point id for an archive that came from the document chooser, so
+  /// the busy state can be tracked without it appearing in the scanned list.
+  static const String _openedFilePointId = 'opened-file';
+
   /// Shows the shared [DestructivePreview] for the replace-restore and resolves
   /// to `true` only when the user explicitly confirms (`UXR-SAFE-002`).
   Future<bool> _confirmReplaceRestore(RecoveryPoint point) async {
@@ -163,6 +244,10 @@ class _RecoveryCenterPageState extends ConsumerState<RecoveryCenterPage> {
     return RecoveryCenterScreen(
       points: _points,
       onRestore: _onRestore,
+      // Offered only where the platform has a document chooser.
+      onOpenFile: ref.watch(documentTransferProvider).isSupported
+          ? () => unawaited(_onOpenFile())
+          : null,
       status: _status,
       busyPointId: _busyPointId,
     );
@@ -195,8 +280,15 @@ final class _ReplaceRestoreDialog extends StatelessWidget {
               l10n.recoveryCenterReplaceSelected(point.label),
               l10n.recoveryCenterReplaceConsequence,
             ],
-            undoAvailable: true,
-            undoAvailableLabel: l10n.recoveryCenterReplaceUndo,
+            // Stated as irreversible, because it is. The previous claim was that
+            // the current data is "saved as an automatic safety backup" and could
+            // be restored from it — no code writes such an archive, and the
+            // `safetyBackup` recovery source can never be listed (the scan matches
+            // archive files, while the only automatic safety copies the app makes
+            // are schema-migration *directories*). Promising an undo that does not
+            // exist is worse than stating the action is final.
+            undoAvailable: false,
+            noUndoLabel: l10n.recoveryCenterReplaceNoUndo,
             backupImplication: l10n.recoveryCenterReplaceBackupImplication,
             confirmLabel: l10n.recoveryCenterReplaceAction,
             cancelLabel: l10n.dialogCancel,

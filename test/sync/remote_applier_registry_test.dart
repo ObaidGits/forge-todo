@@ -103,9 +103,12 @@ void main() {
           ]),
           throwsA(isA<RemoteApplierException>()),
         );
-        // The first (known) change did run before the abort; the aborting
-        // transaction (task 9.7) is what makes the whole page atomic.
-        expect(log, <String>['goal:g1']);
+        // Every entity type is resolved BEFORE the first apply runs, so an
+        // unroutable page does no work at all. The aborting transaction (task
+        // 9.7) already made the page atomic; refusing up front additionally
+        // keeps the deferral passes from re-running side effects that a later
+        // unknown type was going to discard anyway.
+        expect(log, isEmpty);
       },
     );
 

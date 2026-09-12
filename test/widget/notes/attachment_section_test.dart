@@ -174,9 +174,13 @@ void main() {
     expect(await h.attachmentRow('att-w-0'), isNotNull);
   });
 
-  testWidgets('rejects an unsupported type and leaves the note unchanged', (
+  testWidgets('an unrecognised file type is attached, not refused', (
     WidgetTester tester,
   ) async {
+    // Attachments used to be refused unless they were PNG/JPEG/GIF/WEBP/PDF, so a
+    // text file, spreadsheet, video or zip could not be attached at all — the user
+    // saw only "Forge couldn't import that attachment". Any file is accepted now;
+    // only inline preview stays restricted.
     h.fileSystem.registerRegularSource('/ext/blob.bin', unknownBytes);
     nextPick = const AttachmentPick(
       sourcePath: '/ext/blob.bin',
@@ -187,11 +191,9 @@ void main() {
     await tester.tap(find.text('Add attachment'));
     await tester.pumpAndSettle();
 
-    // A localized rejection lists the permitted types; nothing was persisted.
-    expect(find.textContaining('Permitted types'), findsOneWidget);
-    expect(find.textContaining('PDF'), findsOneWidget);
-    expect(find.text('blob.bin'), findsNothing);
-    expect(await h.attachmentRow('att-w-0'), isNull);
+    expect(find.textContaining('Permitted types'), findsNothing);
+    expect(find.text('blob.bin'), findsOneWidget);
+    expect(await h.attachmentRow('att-w-0'), isNotNull);
   });
 
   testWidgets('reports the exceeded ceiling when a file is too large', (

@@ -87,7 +87,16 @@ abstract final class SyncOperationKindWire {
   static const String patch = 'patch';
   static const String delete = 'delete';
 
-  static const List<String> all = <String>[insert, patch, delete];
+  /// The explicit revival of an accepted tombstone (bugfix clause 2.12). Pushed
+  /// by the client; never a change-feed kind, so an older client keeps reading
+  /// the three kinds it knows.
+  static const String restore = 'restore';
+
+  static const List<String> all = <String>[insert, patch, delete, restore];
+
+  /// The kinds a pulled change may carry. The feed reports an accepted restore
+  /// as a `patch` with the entity's full payload and `tombstone = false`.
+  static const List<String> feedKinds = <String>[insert, patch, delete];
 }
 
 /// Hard protocol limits enforced identically by the client (before enqueue) and

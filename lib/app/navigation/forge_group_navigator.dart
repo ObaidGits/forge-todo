@@ -104,9 +104,13 @@ enum ForgeNavGroup {
   /// The member destinations shown in the switcher for this group.
   ///
   /// Progress always lists Goals, Learning Resources, and Habits. More lists
-  /// Planner, Focus, Dashboard, Insights, Fitness, Settings, Account & Sync,
-  /// and Recovery on compact/medium; at `large`, Planner and Focus are direct
-  /// destinations, so the group omits them (`UXR-IA-004`).
+  /// Planner, Focus, Dashboard, Insights, Widgets, Fitness, Settings, Account &
+  /// Sync, and Recovery on compact/medium; at `large`, Planner and Focus are
+  /// direct destinations, so the group omits them (`UXR-IA-004`).
+  ///
+  /// Widgets sits beside Insights rather than inside Settings: it is a surface a
+  /// user visits to read and arrange their home screen, not a preference they
+  /// set once (R-WIDGET-001).
   List<ForgeGroupItem> items({required bool isLarge}) => switch (this) {
     ForgeNavGroup.progress => const <ForgeGroupItem>[
       ForgeGroupItem.goals,
@@ -118,6 +122,7 @@ enum ForgeNavGroup {
           ? const <ForgeGroupItem>[
               ForgeGroupItem.dashboard,
               ForgeGroupItem.insights,
+              ForgeGroupItem.widgets,
               ForgeGroupItem.fitness,
               ForgeGroupItem.settings,
               ForgeGroupItem.accountSync,
@@ -128,6 +133,7 @@ enum ForgeNavGroup {
               ForgeGroupItem.focus,
               ForgeGroupItem.dashboard,
               ForgeGroupItem.insights,
+              ForgeGroupItem.widgets,
               ForgeGroupItem.fitness,
               ForgeGroupItem.settings,
               ForgeGroupItem.accountSync,
@@ -145,6 +151,7 @@ enum ForgeGroupItem {
   focus('/focus', ForgeIconToken.focus),
   dashboard('/dashboard', ForgeIconToken.dashboard),
   insights('/insights', ForgeIconToken.insights),
+  widgets('/widgets', ForgeIconToken.widgets),
   fitness('/fitness', ForgeIconToken.fitness),
   settings('/settings', ForgeIconToken.settings),
   accountSync('/account-sync', ForgeIconToken.accountSync),
@@ -168,6 +175,7 @@ enum ForgeGroupItem {
     ForgeGroupItem.focus => strings.navFocus,
     ForgeGroupItem.dashboard => strings.navDashboard,
     ForgeGroupItem.insights => strings.navInsights,
+    ForgeGroupItem.widgets => strings.navWidgets,
     ForgeGroupItem.fitness => strings.navFitness,
     ForgeGroupItem.settings => strings.navSettings,
     ForgeGroupItem.accountSync => strings.navAccountSync,

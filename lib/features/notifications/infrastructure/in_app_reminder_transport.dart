@@ -56,6 +56,16 @@ final class InAppReminderTransport implements NotificationTransport {
 
   /// No OS permission prompt exists; delivery is always in-app.
   @override
+  @override
+  Future<bool> canOpenSystemNotificationSettings() async => false;
+
+  /// Desktop has no per-app notification settings screen to send the user to, so
+  /// this reports `false` and the surface shows instructions instead of a button
+  /// that would do nothing.
+  @override
+  Future<bool> openSystemNotificationSettings() async => false;
+
+  @override
   Future<PermissionStatus> requestPermission() async =>
       PermissionStatus.granted;
 

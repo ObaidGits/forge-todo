@@ -124,6 +124,9 @@ final class FakeOAuthGateway implements OAuthGateway {
   /// account swap).
   AccountFingerprint? refreshFingerprintOverride;
 
+  /// The redirect URI the most recent code exchange sent, or null before any.
+  String? lastRedirectUri;
+
   int _tokenSeq = 0;
   int exchangeCalls = 0;
   int refreshCalls = 0;
@@ -155,6 +158,10 @@ final class FakeOAuthGateway implements OAuthGateway {
     required DeviceId deviceId,
   }) async {
     exchangeCalls += 1;
+    // Recorded so a test can assert the exchange quotes the SAME redirect the
+    // authorize call used — the provider rejects a mismatch, and with several
+    // allowlisted loopback ports that is a real thing to get wrong.
+    lastRedirectUri = redirectUri;
     final OAuthGatewayException? error = exchangeError;
     if (error != null) {
       throw error;

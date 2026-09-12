@@ -15,4 +15,34 @@
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">?android:colorBackground</item>
     </style>
+
+    <!-- The floating quick-capture box (R-WIDGET-001).
+
+         A dialog theme, NOT the app theme, and deliberately not a Flutter
+         activity: an Android app widget cannot contain a text field, so
+         capturing a note from the home screen has to happen in SOME window.
+         A Flutter window would mean engine startup, bootstrap, and a route -
+         which is the "it just opens the app" behaviour this replaces. A plain
+         Android dialog over the launcher opens in a frame and dismisses itself.
+
+         windowIsFloating keeps the launcher visible behind it, so the user stays
+         where they were rather than being taken somewhere. -->
+    <style name="ForgeQuickCaptureTheme" parent="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+        <item name="android:windowSoftInputMode">stateVisible|adjustResize</item>
+    </style>
+
+    <!-- Paste and voice capture need a window (Android 10+ refuses clipboard
+         reads to a background process, and speech recognition returns its result
+         to an activity) but they need NO interface. This theme is that window:
+         fully transparent, no animation, nothing for the user to look at. -->
+    <style name="ForgeInvisibleCaptureTheme" parent="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

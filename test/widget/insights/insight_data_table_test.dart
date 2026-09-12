@@ -64,11 +64,11 @@ void main() {
       );
 
       expect(find.byType(DataTable), findsOneWidget);
-      expect(find.text('Task completion'), findsOneWidget);
+      expect(find.text('Tasks finished'), findsOneWidget);
       // The value exposes its numerator/denominator, not an opaque score.
       expect(find.text('75% (3/4)'), findsOneWidget);
-      expect(find.text('Habit consistency'), findsOneWidget);
-      expect(find.text('Focus + study time'), findsOneWidget);
+      expect(find.text('Habits kept'), findsOneWidget);
+      expect(find.text('Focus time'), findsOneWidget);
       expect(find.text('1h 30m (5400s)'), findsOneWidget);
       // A present trend renders with a sign (not conveyed by color alone).
       expect(find.text('+50 pp'), findsOneWidget);
@@ -137,7 +137,7 @@ void main() {
       final data = tester
           .getSemantics(find.byType(InsightChartSemantics))
           .getSemanticsData();
-      expect(data.label, contains('Task completion: 75% (3/4)'));
+      expect(data.label, contains('Tasks finished: 75% (3/4)'));
       expect(data.label, contains('Weekly insights'));
       handle.dispose();
     });

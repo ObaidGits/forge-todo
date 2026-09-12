@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/habits/presentation/habit_labels.dart';
 import 'package:forge/features/habits/presentation/habit_providers.dart';
@@ -15,18 +16,17 @@ void handleHabitFeedback(
   required void Function() dismiss,
 }) {
   final AppLocalizations l10n = context.l10n;
-  final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
   switch (feedback) {
     case HabitFeedbackNone():
       return;
     case HabitFeedbackMessage(messageCode: final String code):
-      messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(
-        SnackBar(content: Text(HabitLabels.feedback(l10n, code))),
-      );
+      showForgeMessage(context, HabitLabels.feedback(l10n, code));
     case HabitFeedbackError(failure: final failure):
-      messenger.showSnackBar(
-        SnackBar(content: Text(HabitLabels.failure(l10n, failure.code))),
+      // Blocking tier: failures must not auto-dismiss.
+      showForgeMessage(
+        context,
+        HabitLabels.failure(l10n, failure.code),
+        tier: ForgeMessageTier.blocking,
       );
   }
   dismiss();

@@ -15,6 +15,8 @@ import 'package:forge/features/tasks/application/task_commands.dart';
 import 'package:forge/features/tasks/application/task_detail.dart';
 import 'package:forge/features/tasks/application/task_query_service.dart';
 import 'package:forge/features/tasks/application/task_views.dart';
+import 'package:forge/features/tasks/domain/task_relation.dart';
+import 'package:forge/features/tasks/presentation/task_relation_picker.dart';
 
 // ---------------------------------------------------------------------------
 // Composition seams. Defaults keep the running app safe and honest before the
@@ -66,18 +68,135 @@ final class TaskAreaOption {
   final String name;
 }
 
-/// The Life Areas offered by the editor. Default empty; overridden by the app.
-final Provider<List<TaskAreaOption>> tasksAreaOptionsProvider =
-    Provider<List<TaskAreaOption>>((Ref ref) => const <TaskAreaOption>[]);
+/// Loads the Life Areas available to the active profile.
+///
+/// A function seam, so the tasks feature reads the areas feature's *application*
+/// contract rather than its repository. Null until wired.
+typedef TaskAreaOptionsLoader = Future<List<TaskAreaOption>> Function();
+
+/// The Life Area seam. Null until wired.
+final Provider<TaskAreaOptionsLoader?> tasksAreaOptionsLoaderProvider =
+    Provider<TaskAreaOptionsLoader?>((Ref ref) => null);
+
+/// The Life Areas offered by the editor.
+///
+/// This used to be a synchronous provider defaulting to the empty list, and the
+/// composition root never overrode it — so the editor, which hides the field when
+/// the list is empty, never rendered a Life Area control at all. A task's area
+/// could be set at creation (from the separate default-area provider) but never
+/// changed afterwards. Loading it through a seam makes the field reachable.
+final tasksAreaOptionsProvider =
+    FutureProvider.autoDispose<List<TaskAreaOption>>((Ref ref) async {
+      final TaskAreaOptionsLoader? load = ref.watch(
+        tasksAreaOptionsLoaderProvider,
+      );
+      if (load == null) {
+        return const <TaskAreaOption>[];
+      }
+      return load();
+    });
+
+/// A selectable tag for the editor: the stable id that is actually persisted,
+/// plus its display name.
+///
+/// The editor used to take tags as free text and persist the typed strings as
+/// `tagIds`. Nothing resolved a name to an id, and the attach statement is
+/// `INSERT OR IGNORE`, so a tag the user typed was silently discarded — the save
+/// reported success and no tag existed. Offering the real vocabulary makes the
+/// value the user picks the value that gets stored.
+final class TaskTagOption {
+  const TaskTagOption({required this.id, required this.name});
+  final String id;
+  final String name;
+}
+
+/// A request for relation candidates of one [kind] matching [query].
+///
+/// An empty [query] means "recent items" and MUST still return candidates: a
+/// picker that opens onto an empty box tells the user nothing.
+final class TaskRelationQuery {
+  const TaskRelationQuery({required this.kind, required this.query});
+
+  final TaskRelationKind kind;
+  final String query;
+}
+
+/// Resolves relation candidates for the picker. A function seam so the tasks
+/// feature never reaches into the search or notes read models directly.
+typedef TaskRelationSearch =
+    Future<List<TaskRelationCandidate>> Function(TaskRelationQuery request);
+
+/// Resolves a relation target's display title from its id, so an existing
+/// relation can be shown by name instead of as a uuid. Returns null when the
+/// target no longer exists.
+typedef TaskRelationTitle =
+    Future<String?> Function(TaskRelationKind kind, String id);
+
+/// The relation candidate-search seam. Null until wired, in which case the picker
+/// says so rather than showing an empty list.
+final Provider<TaskRelationSearch?> taskRelationSearchProvider =
+    Provider<TaskRelationSearch?>((Ref ref) => null);
+
+/// The relation title-resolution seam. Null until wired.
+final Provider<TaskRelationTitle?> taskRelationTitleProvider =
+    Provider<TaskRelationTitle?>((Ref ref) => null);
+
+/// The display title for an already-set relation, or null when unresolvable.
+///
+/// Keyed by `kind|id` so the family key has stable equality.
+final taskRelationTitleFamily = FutureProvider.autoDispose
+    .family<String?, String>((Ref ref, String key) async {
+      final TaskRelationTitle? resolve = ref.watch(taskRelationTitleProvider);
+      if (resolve == null) {
+        return null;
+      }
+      final int sep = key.indexOf('|');
+      if (sep <= 0) {
+        return null;
+      }
+      final String wire = key.substring(0, sep);
+      final String id = key.substring(sep + 1);
+      final TaskRelationKind kind = TaskRelationKind.values.firstWhere(
+        (TaskRelationKind k) => k.wire == wire,
+        orElse: () => TaskRelationKind.parentTask,
+      );
+      return resolve(kind, id);
+    });
+
+/// Loads the tags currently available to the active profile.
+///
+/// A function seam so the tasks feature never reaches into another feature's
+/// read model; the composition root wires it to the search feature's
+/// filter-options *application* contract, which already returns only live,
+/// non-archived tags.
+typedef TaskTagOptionsLoader = Future<List<TaskTagOption>> Function();
+
+/// The tag-vocabulary seam. Null until wired.
+final Provider<TaskTagOptionsLoader?> tasksTagOptionsLoaderProvider =
+    Provider<TaskTagOptionsLoader?>((Ref ref) => null);
+
+/// The available tags offered by the editor, ordered by display name.
+///
+/// Resolves to empty when unwired, so the editor honestly shows no tag control
+/// rather than a field whose values would go nowhere.
+final tasksTagOptionsProvider = FutureProvider.autoDispose<List<TaskTagOption>>(
+  (Ref ref) async {
+    final TaskTagOptionsLoader? load = ref.watch(tasksTagOptionsLoaderProvider);
+    if (load == null) {
+      return const <TaskTagOption>[];
+    }
+    return load();
+  },
+);
 
 /// The default Life Area a newly created task inherits (R-GEN-002). Null when
 /// unavailable, in which case create is unavailable.
-final Provider<LifeAreaId?> tasksDefaultAreaProvider = Provider<LifeAreaId?>((
-  Ref ref,
-) {
-  final List<TaskAreaOption> options = ref.watch(tasksAreaOptionsProvider);
-  return options.isEmpty ? null : options.first.id;
-});
+///
+/// The composition root overrides this with the provisioned default area, so it
+/// does not depend on the (asynchronous) option list resolving first.
+final Provider<LifeAreaId?> tasksDefaultAreaProvider = Provider<LifeAreaId?>(
+  (Ref ref) => null,
+);
 
 // ---------------------------------------------------------------------------
 // List view + filter state.

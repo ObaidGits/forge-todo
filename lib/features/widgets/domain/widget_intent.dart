@@ -19,7 +19,29 @@ enum WidgetIntentAction {
   completeTask('complete_task'),
 
   /// Record a check-in for a habit shown on the Habit Checklist widget.
-  checkInHabit('check_in_habit');
+  checkInHabit('check_in_habit'),
+
+  /// Start a focus session from the countdown widget.
+  ///
+  /// The three focus actions exist so the countdown surface can be operated
+  /// entirely from the home screen. Before them, a Focus widget could only ever
+  /// launch the app, which is slower than not having the widget at all.
+  startFocus('start_focus'),
+
+  /// Pause or resume the running focus session.
+  toggleFocus('toggle_focus'),
+
+  /// Stop the running focus session and record it.
+  stopFocus('stop_focus'),
+
+  /// Append text the user captured at the widget to their Quick Note.
+  ///
+  /// The text itself never travels in the intent. The native capture surface
+  /// stages it in the app's own private container under a one-shot key, and
+  /// [WidgetIntent.targetEntityId] names that key — so a signed URI carries an
+  /// opaque handle rather than the user's words, and the canonical payload is
+  /// the same shape as every other action.
+  appendQuickNote('append_quick_note');
 
   const WidgetIntentAction(this.wireName);
 

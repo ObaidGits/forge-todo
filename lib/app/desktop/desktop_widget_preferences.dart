@@ -40,6 +40,8 @@ final class DesktopWidgetPreferences {
     this.lockPosition = false,
     this.tabs = WidgetTabs.both,
     this.hotkeyEnabled = true,
+    this.width = defaultWidth,
+    this.height = defaultHeight,
   });
 
   /// Whether the desktop widget feature is enabled at all. When false the tray
@@ -67,8 +69,27 @@ final class DesktopWidgetPreferences {
   /// when true the platform (e.g. Wayland) may refuse the global grab.
   final bool hotkeyEnabled;
 
+  /// The widget window's last size in logical pixels.
+  ///
+  /// Persisted because the widget window is FRAMELESS, which on Linux and Windows
+  /// removes the OS resize border along with the title bar. The window is still
+  /// resizable, but only through Forge's own grip — so if the size were not
+  /// remembered, every summon would snap back to the default and silently discard
+  /// the size the user had just dragged out.
+  final double width;
+  final double height;
+
   /// The minimum allowed opacity so the widget never becomes invisible.
   static const double minOpacity = 0.3;
+
+  /// The default widget size, and the floor a resize may not go below. The
+  /// minimum keeps the header controls and one content row reachable; a window
+  /// smaller than this cannot be operated, and a frameless window that cannot be
+  /// operated also cannot be resized back.
+  static const double defaultWidth = 320;
+  static const double defaultHeight = 420;
+  static const double minWidth = 260;
+  static const double minHeight = 300;
 
   static const DesktopWidgetPreferences defaults = DesktopWidgetPreferences();
 
@@ -80,8 +101,12 @@ final class DesktopWidgetPreferences {
     bool? lockPosition,
     WidgetTabs? tabs,
     bool? hotkeyEnabled,
+    double? width,
+    double? height,
   }) {
     final double next = opacity ?? this.opacity;
+    final double nextWidth = width ?? this.width;
+    final double nextHeight = height ?? this.height;
     return DesktopWidgetPreferences(
       enabled: enabled ?? this.enabled,
       alwaysOnTop: alwaysOnTop ?? this.alwaysOnTop,
@@ -94,6 +119,8 @@ final class DesktopWidgetPreferences {
       lockPosition: lockPosition ?? this.lockPosition,
       tabs: tabs ?? this.tabs,
       hotkeyEnabled: hotkeyEnabled ?? this.hotkeyEnabled,
+      width: nextWidth < minWidth ? minWidth : nextWidth,
+      height: nextHeight < minHeight ? minHeight : nextHeight,
     );
   }
 
@@ -105,6 +132,8 @@ final class DesktopWidgetPreferences {
     'lockPosition': lockPosition,
     'tabs': tabs.wire,
     'hotkeyEnabled': hotkeyEnabled,
+    'width': width,
+    'height': height,
   };
 
   /// Parses a persisted map, falling back to defaults for any missing or
@@ -119,6 +148,13 @@ final class DesktopWidgetPreferences {
       lockPosition: json['lockPosition'] == true,
       tabs: WidgetTabs.fromWire(json['tabs'] as String?),
       hotkeyEnabled: json['hotkeyEnabled'] != false,
+      // An older stored row has no size; the default applies rather than zero.
+      width: json['width'] is num
+          ? (json['width']! as num).toDouble()
+          : defaultWidth,
+      height: json['height'] is num
+          ? (json['height']! as num).toDouble()
+          : defaultHeight,
     ).copyWith();
   }
 
@@ -130,6 +166,8 @@ final class DesktopWidgetPreferences {
       other.startOnLogin == startOnLogin &&
       other.opacity == opacity &&
       other.lockPosition == lockPosition &&
+      other.width == width &&
+      other.height == height &&
       other.tabs == tabs &&
       other.hotkeyEnabled == hotkeyEnabled;
 
@@ -142,6 +180,8 @@ final class DesktopWidgetPreferences {
     lockPosition,
     tabs,
     hotkeyEnabled,
+    width,
+    height,
   );
 }
 

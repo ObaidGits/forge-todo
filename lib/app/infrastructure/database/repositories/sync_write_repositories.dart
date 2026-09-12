@@ -172,6 +172,29 @@ final class PendingCommandJournalRepository extends SyncWriteRepository {
         );
   }
 
+  /// Returns the entry for [syncGroupId] to `pending` when a send completed but
+  /// could not be acknowledged, because the server reported a preserved
+  /// collision without proving a durable conflict artifact exists.
+  ///
+  /// Only an `in_flight` row moves, so an already-settled group is untouched and
+  /// a duplicate response is a no-op. Returning to `pending` (rather than
+  /// `terminal_conflict`) is what keeps the losing value recoverable: the group
+  /// is retried and the push stays idempotent by group id.
+  Future<int> markPendingAgain(String profileId, String syncGroupId) async {
+    scope.ensureActive();
+    return (db.update(db.pendingCommandJournal)..where(
+          (PendingCommandJournal t) =>
+              t.profileId.equals(profileId) &
+              t.syncGroupId.equals(syncGroupId) &
+              t.state.equals(SyncWriteState.inFlight),
+        ))
+        .write(
+          const PendingCommandJournalCompanion(
+            state: Value<String>(SyncWriteState.pending),
+          ),
+        );
+  }
+
   /// Restart recovery: returns interrupted `in_flight` entries to `pending`
   /// so their idempotent group is retried (data-model §3).
   Future<int> resetInterrupted(String profileId) async {
@@ -186,6 +209,22 @@ final class PendingCommandJournalRepository extends SyncWriteRepository {
             state: Value<String>(SyncWriteState.pending),
           ),
         );
+  }
+
+  /// Counts interrupted journal rows without mutating them.
+  Future<int> inFlightCount(String profileId) async {
+    scope.ensureActive();
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT COUNT(*) AS n FROM pending_command_journal '
+          'WHERE profile_id = ? AND state = ?',
+          variables: <Variable<Object>>[
+            Variable<String>(profileId),
+            const Variable<String>(SyncWriteState.inFlight),
+          ],
+        )
+        .get();
+    return rows.single.read<int>('n');
   }
 
   /// Returns journal entries eligible for pruning consideration in [state]
@@ -244,6 +283,40 @@ final class OutboxOperation {
   final String entityId;
   final String opKind;
   final String state;
+}
+
+/// One unsettled local intent addressing a single entity, with the durable
+/// facts needed to classify it against a pulled tombstone and to preserve its
+/// values in a durable artifact.
+final class OutboxPendingIntent {
+  const OutboxPendingIntent({
+    required this.groupId,
+    required this.operationId,
+    required this.entityType,
+    required this.entityId,
+    required this.opKind,
+    required this.payload,
+    this.changedFields,
+  });
+
+  final String groupId;
+  final String operationId;
+  final String entityType;
+  final String entityId;
+  final String opKind;
+  final String payload;
+  final String? changedFields;
+}
+
+/// Bounded queued-epoch and interrupted-send facts for legacy recovery.
+final class OutboxRecoveryFacts {
+  OutboxRecoveryFacts({
+    required Iterable<int> queuedEpochs,
+    required this.inFlightCount,
+  }) : queuedEpochs = Set<int>.unmodifiable(queuedEpochs);
+
+  final Set<int> queuedEpochs;
+  final int inFlightCount;
 }
 
 /// Writes and advances the transactional outbox.
@@ -340,6 +413,7 @@ final class OutboxRepository extends SyncWriteRepository {
             baseRowVersion: row.baseRowVersion,
             baseFieldVersions: row.baseFieldVersions,
             snapshotEpoch: row.snapshotEpoch,
+            createdAtUtc: row.createdAtUtc,
           ),
         )
         .toList(growable: false);
@@ -365,6 +439,79 @@ final class OutboxRepository extends SyncWriteRepository {
         );
   }
 
+  /// Returns the `in_flight` operations of [groupId] to `pending` with a fresh
+  /// attempt time, without touching an already-settled group.
+  ///
+  /// Used when a response arrived but may not be acknowledged — a preserved
+  /// collision whose durable conflict artifact the server did not name. The
+  /// group is retried instead of being marked terminal, so no losing value is
+  /// discarded on an unproven acknowledgement.
+  Future<int> returnGroupToPending({
+    required String profileId,
+    required String groupId,
+    required int nowUtc,
+  }) async {
+    scope.ensureActive();
+    return (db.update(db.outboxMutations)..where(
+          (OutboxMutations t) =>
+              t.profileId.equals(profileId) &
+              t.groupId.equals(groupId) &
+              t.state.equals(SyncWriteState.inFlight),
+        ))
+        .write(
+          OutboxMutationsCompanion(
+            state: const Value<String>(SyncWriteState.pending),
+            nextAttemptUtc: Value<int>(nowUtc),
+            updatedAtUtc: Value<int>(nowUtc),
+          ),
+        );
+  }
+
+  /// Reads every unsettled (`pending`/`in_flight`) local intent addressing
+  /// `(entityType, entityId)`, in deterministic queue order.
+  ///
+  /// A pulled tombstone consults this so a delete can dominate the visible state
+  /// while the concurrent local update is preserved rather than replayed as an
+  /// implicit resurrection (R-SYNC-004, data-model §6 rule 8).
+  Future<List<OutboxPendingIntent>> pendingIntentsForEntity({
+    required String profileId,
+    required String entityType,
+    required String entityId,
+  }) async {
+    scope.ensureActive();
+    final List<OutboxMutationRow> rows =
+        await (db.select(db.outboxMutations)
+              ..where(
+                (OutboxMutations t) =>
+                    t.profileId.equals(profileId) &
+                    t.entityType.equals(entityType) &
+                    t.entityId.equals(entityId) &
+                    t.state.isIn(<String>[
+                      SyncWriteState.pending,
+                      SyncWriteState.inFlight,
+                    ]),
+              )
+              ..orderBy(<OrderClauseGenerator<OutboxMutations>>[
+                (OutboxMutations t) => OrderingTerm.asc(t.createdAtUtc),
+                (OutboxMutations t) => OrderingTerm.asc(t.groupId),
+                (OutboxMutations t) => OrderingTerm.asc(t.groupIndex),
+              ]))
+            .get();
+    return rows
+        .map(
+          (OutboxMutationRow row) => OutboxPendingIntent(
+            groupId: row.groupId,
+            operationId: row.operationId,
+            entityType: row.entityType,
+            entityId: row.entityId,
+            opKind: row.opKind,
+            payload: row.payload,
+            changedFields: row.changedFields,
+          ),
+        )
+        .toList(growable: false);
+  }
+
   /// Restart recovery: returns interrupted `in_flight` operations to `pending`
   /// with a fresh attempt time so the idempotent group is retried.
   Future<int> resetInterrupted(String profileId, int nowUtc) async {
@@ -381,6 +528,32 @@ final class OutboxRepository extends SyncWriteRepository {
             updatedAtUtc: Value<int>(nowUtc),
           ),
         );
+  }
+
+  /// Reads only queue states that can still be pushed or were interrupted.
+  Future<OutboxRecoveryFacts> recoveryFacts(String profileId) async {
+    scope.ensureActive();
+    final List<QueryRow> rows = await db
+        .customSelect(
+          'SELECT snapshot_epoch, state, COUNT(*) AS n '
+          'FROM outbox_mutations WHERE profile_id = ? '
+          'AND state IN (?, ?) GROUP BY snapshot_epoch, state',
+          variables: <Variable<Object>>[
+            Variable<String>(profileId),
+            const Variable<String>(SyncWriteState.pending),
+            const Variable<String>(SyncWriteState.inFlight),
+          ],
+        )
+        .get();
+    final Set<int> epochs = <int>{};
+    int inFlight = 0;
+    for (final QueryRow row in rows) {
+      epochs.add(row.read<int>('snapshot_epoch'));
+      if (row.read<String>('state') == SyncWriteState.inFlight) {
+        inFlight += row.read<int>('n');
+      }
+    }
+    return OutboxRecoveryFacts(queuedEpochs: epochs, inFlightCount: inFlight);
   }
 
   /// True when every operation in [groupId] has reached [state].
@@ -418,18 +591,28 @@ final class OutboxRepository extends SyncWriteRepository {
         .go();
   }
 
-  /// Returns the distinct pending group ids ready to send, oldest first.
-  Future<List<String>> readyGroups(String profileId, int nowUtc) async {
+  /// Returns at most [limit] distinct pending group ids ready to send, oldest
+  /// first. The SQL limit is mandatory in production behavior: callers never
+  /// materialize an unbounded durable queue merely to enforce a later run cap.
+  Future<List<String>> readyGroups(
+    String profileId,
+    int nowUtc, {
+    int limit = 100,
+  }) async {
     scope.ensureActive();
+    if (limit <= 0) {
+      throw ArgumentError.value(limit, 'limit', 'Must be positive.');
+    }
     final List<QueryRow> rows = await db
         .customSelect(
           'SELECT group_id, MIN(next_attempt_utc) AS na FROM outbox_mutations '
           'WHERE profile_id = ? AND state = ? AND next_attempt_utc <= ? '
-          'GROUP BY group_id ORDER BY na, group_id',
+          'GROUP BY group_id ORDER BY na, group_id LIMIT ?',
           variables: <Variable<Object>>[
             Variable<String>(profileId),
             const Variable<String>(SyncWriteState.pending),
             Variable<int>(nowUtc),
+            Variable<int>(limit),
           ],
         )
         .get();
@@ -616,6 +799,7 @@ final class OutboxPushOperation {
     this.changedFields,
     this.baseRowVersion,
     this.baseFieldVersions,
+    this.createdAtUtc,
   });
 
   final String operationId;
@@ -628,6 +812,12 @@ final class OutboxPushOperation {
   final String? changedFields;
   final int? baseRowVersion;
   final String? baseFieldVersions;
+
+  /// When this operation was enqueued, which IS when the user made the edit: the
+  /// outbox row commits in the same transaction as the domain write it describes.
+  /// Sent to the server so a same-field conflict resolves by later edit rather
+  /// than later arrival (ADR-0010).
+  final int? createdAtUtc;
 }
 
 /// Insert descriptor for one outbox operation.
@@ -653,6 +843,17 @@ final class OutboxInsert {
   final String? baseFieldVersions;
 }
 
+/// Raw local-only recovery metadata carried by existing cursor columns.
+final class SyncCursorRecoveryMetadata {
+  const SyncCursorRecoveryMetadata({
+    required this.proofFingerprint,
+    required this.encodedRecord,
+  });
+
+  final String? proofFingerprint;
+  final String? encodedRecord;
+}
+
 /// Reads and advances the per-backend ordered pull cursor (`sync_cursors`,
 /// data-model.md §6, R-SYNC-003).
 ///
@@ -663,6 +864,8 @@ final class OutboxInsert {
 /// point rolls the cursor back with everything else (Property 4).
 final class SyncCursorRepository extends SyncWriteRepository {
   SyncCursorRepository(super.db, super.scope);
+
+  int get currentSchemaVersion => db.schemaVersion;
 
   /// Reads the stored cursor for `(profileId, backend)`, or `null` when pull
   /// has never advanced for that backend. A `null` result is equivalent to
@@ -683,6 +886,101 @@ final class SyncCursorRepository extends SyncWriteRepository {
       serverSeq: ServerSeq(row.serverSeq ?? 0),
       opaqueToken: row.cursor,
     );
+  }
+
+  /// Reads the local-only legacy recovery payload, when present.
+  Future<SyncCursorRecoveryMetadata?> readRecoveryMetadata({
+    required String profileId,
+    required String backend,
+  }) async {
+    scope.ensureActive();
+    final SyncCursorRow? row =
+        await (db.select(db.syncCursors)..where(
+              (SyncCursors t) =>
+                  t.profileId.equals(profileId) & t.backend.equals(backend),
+            ))
+            .getSingleOrNull();
+    if (row == null ||
+        (row.bootstrapGeneration == null && row.bootstrapState == null)) {
+      return null;
+    }
+    return SyncCursorRecoveryMetadata(
+      proofFingerprint: row.bootstrapGeneration,
+      encodedRecord: row.bootstrapState,
+    );
+  }
+
+  /// Persists cursor position and recovery evidence in one transaction.
+  Future<void> saveRecoveryMetadata({
+    required String profileId,
+    required String backend,
+    required SyncCursor cursor,
+    required String proofFingerprint,
+    required String encodedRecord,
+    required int updatedAtUtc,
+  }) async {
+    scope.ensureActive();
+    await db.customStatement(
+      'INSERT INTO sync_cursors '
+      '(profile_id, backend, epoch, cursor, server_seq, '
+      'bootstrap_generation, bootstrap_state, updated_at_utc) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(profile_id, backend) DO UPDATE SET '
+      'epoch = excluded.epoch, cursor = excluded.cursor, '
+      'server_seq = excluded.server_seq, '
+      'bootstrap_generation = excluded.bootstrap_generation, '
+      'bootstrap_state = excluded.bootstrap_state, '
+      'updated_at_utc = excluded.updated_at_utc',
+      <Object?>[
+        profileId,
+        backend,
+        cursor.epoch.value,
+        cursor.opaqueToken,
+        cursor.serverSeq.value,
+        proofFingerprint,
+        encodedRecord,
+        updatedAtUtc,
+      ],
+    );
+  }
+
+  /// Clears only recovery metadata after convergence; cursor progress remains.
+  Future<void> clearRecoveryMetadata({
+    required String profileId,
+    required String backend,
+    required int updatedAtUtc,
+  }) async {
+    scope.ensureActive();
+    await (db.update(db.syncCursors)..where(
+          (SyncCursors t) =>
+              t.profileId.equals(profileId) & t.backend.equals(backend),
+        ))
+        .write(
+          SyncCursorsCompanion(
+            bootstrapGeneration: const Value<String?>(null),
+            bootstrapState: const Value<String?>(null),
+            updatedAtUtc: Value<int>(updatedAtUtc),
+          ),
+        );
+  }
+
+  /// Forgets the cursor for `(profileId, backend)`, returning pull to
+  /// [SyncCursor.initial].
+  ///
+  /// Used when the device stops being linked to an account. The cursor is a
+  /// position in *that account's* change feed and means nothing in another's, so
+  /// carrying it across a sign-out would ask the next account's feed to resume
+  /// from a sequence it never issued.
+  Future<void> clear({
+    required String profileId,
+    required String backend,
+  }) async {
+    scope.ensureActive();
+    await (db.delete(db.syncCursors)..where(
+          (SyncCursors t) =>
+              t.profileId.equals(profileId) & t.backend.equals(backend),
+        ))
+        .go();
   }
 
   /// Persists [cursor] for `(profileId, backend)`. Upsert on the primary key so
@@ -717,6 +1015,14 @@ final class SyncCursorRepository extends SyncWriteRepository {
   }
 }
 
+/// Bounded inbound dedupe fact used by legacy recovery.
+final class AppliedOperationFact {
+  const AppliedOperationFact({required this.operationId, required this.epoch});
+
+  final String operationId;
+  final int epoch;
+}
+
 /// Records durable, idempotent applied-operation markers (`applied_operations`,
 /// data-model.md §6, R-SYNC-003).
 ///
@@ -743,6 +1049,85 @@ final class AppliedOperationRepository extends SyncWriteRepository {
             ))
             .getSingleOrNull();
     return row != null;
+  }
+
+  /// Forgets every applied-operation marker for `(profileId, backend)`.
+  ///
+  /// The markers are the inbound dedupe set, and they are **not** scoped to an
+  /// account. Carrying them across a relink means an operation id that happens to
+  /// appear in the next account's change feed is skipped as "already applied",
+  /// dropping a real change. Clearing them is safe in the other direction: the
+  /// typed appliers are idempotent, so at worst a change is applied twice to the
+  /// same result.
+  Future<int> clearForBackend({
+    required String profileId,
+    required String backend,
+  }) async {
+    scope.ensureActive();
+    return (db.delete(db.appliedOperations)..where(
+          (AppliedOperations t) =>
+              t.profileId.equals(profileId) & t.backend.equals(backend),
+        ))
+        .go();
+  }
+
+  /// Lists at most [limit] markers for one backend in deterministic order.
+  Future<List<AppliedOperationFact>> listForBackend({
+    required String profileId,
+    required String backend,
+    required int limit,
+  }) async {
+    scope.ensureActive();
+    if (limit <= 0) {
+      throw ArgumentError.value(limit, 'limit', 'Must be positive.');
+    }
+    final List<AppliedOperationRow> rows =
+        await (db.select(db.appliedOperations)
+              ..where(
+                (AppliedOperations t) =>
+                    t.profileId.equals(profileId) & t.backend.equals(backend),
+              )
+              ..orderBy(<OrderClauseGenerator<AppliedOperations>>[
+                (AppliedOperations t) => OrderingTerm.asc(t.appliedAtUtc),
+                (AppliedOperations t) => OrderingTerm.asc(t.operationId),
+              ])
+              ..limit(limit))
+            .get();
+    return rows
+        .map(
+          (AppliedOperationRow row) => AppliedOperationFact(
+            operationId: row.operationId,
+            epoch: row.epoch,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  /// Deletes only markers proved obsolete or beyond a safe rewind checkpoint.
+  Future<int> deleteOperations({
+    required String profileId,
+    required String backend,
+    required Iterable<String> operationIds,
+  }) async {
+    scope.ensureActive();
+    final List<String> ids = operationIds.toSet().toList(growable: false);
+    int deleted = 0;
+    const int chunkSize = 500;
+    for (int start = 0; start < ids.length; start += chunkSize) {
+      final int end = start + chunkSize < ids.length
+          ? start + chunkSize
+          : ids.length;
+      final List<String> chunk = ids.sublist(start, end);
+      deleted +=
+          await (db.delete(db.appliedOperations)..where(
+                (AppliedOperations t) =>
+                    t.profileId.equals(profileId) &
+                    t.backend.equals(backend) &
+                    t.operationId.isIn(chunk),
+              ))
+              .go();
+    }
+    return deleted;
   }
 
   /// Records [operationId] as applied. Idempotent: a second record of the same

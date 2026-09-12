@@ -22,9 +22,10 @@
     "opsz": 24,
     "metadataOpsz": 20
   },
-  "fontFileSha256": "e937022594201c84d81331db29108e1b22ff32cc09914f095b63db8bb39adfaa",
+  "fontFileSha256": "f30c4773540a16c4623913cc48bd7583e5392a882c47853cf99d97cc0ef8eb95",
   "bundledFontAvailable": true,
   "codepoints": {
+    "widgets": 57789,
     "keyboard": 58130,
     "timer": 58405,
     "tune": 58409,
@@ -66,6 +67,7 @@
     "settings",
     "cloud_sync",
     "settings_backup_restore",
-    "tune"
+    "tune",
+    "widgets"
   ]
 }

@@ -46,6 +46,7 @@ final class OnboardingScreen extends ConsumerWidget {
         final String route = switch (next.destination!) {
           OnboardingDestination.today => '/today',
           OnboardingDestination.accountSync => '/account-sync',
+          OnboardingDestination.recovery => '/recovery',
         };
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (context.mounted) {
@@ -223,6 +224,16 @@ final class _Welcome extends StatelessWidget {
                 key: const ValueKey<String>('onboarding-sign-in'),
                 onPressed: intents.signIn,
                 child: Text(l10n.onboardingSignIn),
+              ),
+              // Restoring is offered at the only moment it is useful: before the
+              // user starts filling a fresh profile. Someone reinstalling after a
+              // device change had no way to discover this existed, and would
+              // meet the recovery path only as an "erase all local data" prompt.
+              const SizedBox(height: ForgeSpacing.sm),
+              TextButton(
+                key: const ValueKey<String>('onboarding-restore'),
+                onPressed: intents.restoreFromBackup,
+                child: Text(l10n.onboardingRestoreBackup),
               ),
             ],
           ),

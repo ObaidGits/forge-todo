@@ -1,5 +1,6 @@
 package app.forge.forge
 
+import app.forge.forge.documents.ForgeDocumentPlugin
 import app.forge.forge.widgets.ForgeWidgetHostPlugin
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -19,5 +20,9 @@ class MainActivity : FlutterFragmentActivity() {
         // Register the widget host so the app can publish redacted snapshots to
         // the shared container that the home-screen widgets render from.
         flutterEngine.plugins.add(ForgeWidgetHostPlugin())
+        // Storage Access Framework bridge so a backup archive can be written
+        // somewhere the OS does not delete on uninstall, and read back from there
+        // on a fresh install. Needs no storage permission.
+        flutterEngine.plugins.add(ForgeDocumentPlugin())
     }
 }

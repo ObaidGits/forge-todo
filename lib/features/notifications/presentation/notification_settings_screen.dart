@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/core/domain/local_date_time.dart';
+import 'package:forge/core/ui/forge_messenger.dart';
 import 'package:forge/core/ui/forge_tokens.dart';
 import 'package:forge/core/ui/localization.dart';
 import 'package:forge/features/notifications/application/notification_settings_writer.dart';
@@ -220,14 +221,14 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
       reconcileAfterCommitWidget(ref);
       ref.invalidate(notificationSettingsProvider);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.notificationSettingsSaved)),
-        );
+        showForgeMessage(context, context.l10n.notificationSettingsSaved);
       }
     } on Object {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.notificationSettingsSaveFailed)),
+        showForgeMessage(
+          context,
+          context.l10n.notificationSettingsSaveFailed,
+          tier: ForgeMessageTier.blocking,
         );
       }
     } finally {

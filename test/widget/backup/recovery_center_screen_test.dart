@@ -16,7 +16,7 @@ void main() {
     RecoveryPoint(
       id: 'safety.fbc1',
       label: 'safety.fbc1',
-      source: RecoverySource.safetyBackup,
+      source: RecoverySource.userBackup,
       sizeBytes: 4096,
     ),
   ];
@@ -47,8 +47,9 @@ void main() {
     expect(find.text('Recovery center'), findsOneWidget);
     expect(find.text('backup-a.fbc1'), findsOneWidget);
     expect(find.text('safety.fbc1'), findsOneWidget);
-    expect(find.textContaining('Backup you saved'), findsOneWidget);
-    expect(find.textContaining('Automatic safety backup'), findsOneWidget);
+    // The `safetyBackup` source is gone: nothing in the app could ever produce
+    // one, so both points now report the only source that exists.
+    expect(find.textContaining('Backup you saved'), findsNWidgets(2));
     // Reassurance that the current data stays active is present.
     expect(find.textContaining('current data stays active'), findsOneWidget);
   });

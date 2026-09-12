@@ -34,6 +34,7 @@ final class WidgetSnapshotItem {
     this.subtitle,
     this.isComplete = false,
     this.countdownRemainingSeconds,
+    this.countdownCountsDown = false,
   }) {
     if (id.isEmpty) {
       throw ArgumentError.value(id, 'id', 'Must not be empty.');
@@ -62,6 +63,15 @@ final class WidgetSnapshotItem {
   /// Remaining seconds for a countdown surface, or null.
   final int? countdownRemainingSeconds;
 
+  /// Whether [countdownRemainingSeconds] counts DOWN to zero (a timed interval)
+  /// rather than up from it (an open-ended stopwatch).
+  ///
+  /// The native container renders the clock itself from a base timestamp, so it
+  /// has to know which way time runs — the number alone cannot say. Without this
+  /// the widget guessed one direction for both and was wrong for half of all
+  /// sessions. Absent in a version-1 snapshot, where it defaults to counting up.
+  final bool countdownCountsDown;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'id': id,
     'title': title,
@@ -69,6 +79,8 @@ final class WidgetSnapshotItem {
     'complete': isComplete,
     if (countdownRemainingSeconds != null)
       'countdown_seconds': countdownRemainingSeconds,
+    if (countdownRemainingSeconds != null)
+      'countdown_counts_down': countdownCountsDown,
   };
 
   static WidgetSnapshotItem fromJson(Map<String, Object?> json) =>
@@ -78,6 +90,7 @@ final class WidgetSnapshotItem {
         subtitle: json['subtitle'] as String?,
         isComplete: (json['complete'] as bool?) ?? false,
         countdownRemainingSeconds: json['countdown_seconds'] as int?,
+        countdownCountsDown: (json['countdown_counts_down'] as bool?) ?? false,
       );
 
   @override
@@ -87,11 +100,18 @@ final class WidgetSnapshotItem {
       other.title == title &&
       other.subtitle == subtitle &&
       other.isComplete == isComplete &&
-      other.countdownRemainingSeconds == countdownRemainingSeconds;
+      other.countdownRemainingSeconds == countdownRemainingSeconds &&
+      other.countdownCountsDown == countdownCountsDown;
 
   @override
-  int get hashCode =>
-      Object.hash(id, title, subtitle, isComplete, countdownRemainingSeconds);
+  int get hashCode => Object.hash(
+    id,
+    title,
+    subtitle,
+    isComplete,
+    countdownRemainingSeconds,
+    countdownCountsDown,
+  );
 }
 
 /// A redacted, versioned, local-only snapshot for one widget surface.
@@ -129,7 +149,14 @@ final class WidgetSnapshot {
   }
 
   /// The current snapshot format/schema version. Bump when the shape changes.
-  static const int currentVersion = 1;
+  ///
+  /// v2 added `countdown_counts_down` to the item shape. The field is optional
+  /// and defaults to counting up, so a v2 snapshot read by a v1-era decoder
+  /// loses only the clock direction — but the decoders reject a version they do
+  /// not know outright, which is why this is a version bump and not a silent
+  /// field addition. The app and its widgets ship in the same package, so they
+  /// never disagree in practice; the version exists for the moment they do.
+  static const int currentVersion = 2;
 
   /// Maximum number of items a snapshot may carry. The builder truncates.
   static const int maxItems = 8;

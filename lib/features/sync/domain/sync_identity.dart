@@ -127,13 +127,34 @@ final class SyncIdentityException implements Exception {
 ///   ID than the remote profile ID still translates correctly because the
 ///   mapping is by link, not by value equality.
 final class SyncIdentityTranslator {
-  const SyncIdentityTranslator(this.link);
+  const SyncIdentityTranslator(this.link) : _resolve = null;
 
-  /// The active link, or null when signed out.
+  /// A translator whose link is read on every use instead of captured once.
+  ///
+  /// The remote profile id is **not knowable before sign-in**: the server decides
+  /// it. A device asks to adopt its local profile id, but that id may already
+  /// belong to a different account (a second account on the same installation),
+  /// in which case the server allocates a fresh one and the client must use what
+  /// it was given. A translator constructed with a value at composition time
+  /// would be frozen on a guess, and every push would address a profile the
+  /// account does not own.
+  const SyncIdentityTranslator.resolving(SyncProfileLink? Function() resolve)
+    : _resolve = resolve,
+      link = null;
+
+  /// The link captured at construction, or null for the resolving form.
   final SyncProfileLink? link;
 
+  final SyncProfileLink? Function()? _resolve;
+
+  /// The link in effect right now.
+  SyncProfileLink? get current {
+    final SyncProfileLink? Function()? resolve = _resolve;
+    return resolve == null ? link : resolve();
+  }
+
   SyncProfileLink get _active {
-    final SyncProfileLink? current = link;
+    final SyncProfileLink? current = this.current;
     if (current == null) {
       throw const SyncIdentityException('No active sync profile link.');
     }

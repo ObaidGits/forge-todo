@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  API 30 and below counterpart to `data_extraction_rules.xml`.
+
+  `allowBackup="false"` already switches Auto Backup off for these versions, so
+  this file is belt-and-braces: if backup is ever deliberately re-enabled, the
+  encrypted store must STILL never be captured, because its Keystore key cannot
+  be captured with it and restoring one without the other produces ciphertext
+  that can never be opened.
+-->
+<full-backup-content>
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
+</full-backup-content>

@@ -186,16 +186,56 @@ final class FakeManifestVerifier implements BootstrapManifestVerifier {
 }
 
 /// An in-memory link store keyed by local profile id.
-final class InMemorySyncProfileLinkStore implements SyncProfileLinkStore {
+final class InMemorySyncProfileLinkStore implements AtomicSyncProfileLinkStore {
+  InMemorySyncProfileLinkStore({this.failReadAt, this.failSaveAt});
+
+  final int? failReadAt;
+  final int? failSaveAt;
   final Map<String, SyncProfileLink> _links = <String, SyncProfileLink>{};
 
+  int readCalls = 0;
+  int saveCalls = 0;
+
   @override
-  Future<SyncProfileLink?> read(ProfileId localProfile) async =>
-      _links[localProfile.value];
+  Future<SyncProfileLink?> read(ProfileId localProfile) async {
+    readCalls += 1;
+    if (readCalls == failReadAt) {
+      throw StateError('Simulated durable link read failure.');
+    }
+    return _links[localProfile.value];
+  }
 
   @override
   Future<void> save(SyncProfileLink link) async {
+    saveCalls += 1;
+    if (saveCalls == failSaveAt) {
+      throw StateError('Simulated durable link save failure.');
+    }
     _links[link.localProfileId.value] = link;
+  }
+
+  @override
+  Future<T> saveWithLocalActivation<T>({
+    required SyncProfileLink link,
+    required Future<T> Function() activate,
+  }) async {
+    final String key = link.localProfileId.value;
+    final SyncProfileLink? before = _links[key];
+    try {
+      await save(link);
+    } on Object {
+      throw const SyncProfileLinkSaveException();
+    }
+    try {
+      return await activate();
+    } on Object {
+      if (before == null) {
+        _links.remove(key);
+      } else {
+        _links[key] = before;
+      }
+      rethrow;
+    }
   }
 
   @override

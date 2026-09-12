@@ -1,10 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Study/Focus countdown: small (next focus timer). -->
+<!--
+  Study/Focus countdown: 3x2.
+
+  Was 2x1 / 40dp, from when the surface was a single line of frozen text. It now
+  carries a 30sp live clock plus Pause and Stop, and none of that fits in 40dp -
+  which is why the widget in the screenshots was a title above blank space.
+
+  updatePeriodMillis is 0 BY DESIGN, and that is the point of using a Chronometer:
+  the OS ticks the clock from a base timestamp, so the widget stays correct to the
+  second with no polling, no broadcasts, and no battery cost. Polling every 30
+  minutes - the old value for the list surfaces - would have shown a clock that
+  was wrong for 29 of every 30 minutes.
+-->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="110dp"
-    android:minHeight="40dp"
-    android:targetCellWidth="2"
-    android:targetCellHeight="1"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="3"
+    android:targetCellHeight="2"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_forge"
     android:previewLayout="@layout/widget_forge"

@@ -9,6 +9,7 @@
 /// valid adapter.
 library;
 
+import 'package:forge/features/sync/domain/conflict/conflict_artifact.dart';
 import 'package:forge/features/sync/domain/remote_change.dart';
 import 'package:forge/features/sync/domain/semantic_group.dart';
 import 'package:forge/features/sync/domain/sync_cursor.dart';
@@ -74,14 +75,24 @@ final class PullPage {
     required this.toSeq,
     required List<RemoteChange> changes,
     required this.nextCursor,
+    List<ConflictArtifact> conflicts = const <ConflictArtifact>[],
     this.hasMore = false,
-  }) : changes = List<RemoteChange>.unmodifiable(changes);
+  }) : changes = List<RemoteChange>.unmodifiable(changes),
+       conflicts = List<ConflictArtifact>.unmodifiable(conflicts);
 
   final RemoteProfileId remoteProfileId;
   final SnapshotEpoch epoch;
   final ServerSeq fromSeq;
   final ServerSeq toSeq;
   final List<RemoteChange> changes;
+
+  /// The durable, pullable conflict artifacts the server created within this
+  /// page's sequence range (R-SYNC-004; `forge.pull` → `conflicts`).
+  ///
+  /// They are part of the page's unit of work: a losing value is only
+  /// recoverable on this device once its artifact has committed locally with
+  /// the page, so the applier effects, artifacts, and cursor advance together.
+  final List<ConflictArtifact> conflicts;
 
   /// The cursor to persist after this page applies; also carries the server's
   /// opaque continuation token.

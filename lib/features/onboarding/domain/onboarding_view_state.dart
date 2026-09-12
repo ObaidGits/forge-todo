@@ -51,8 +51,8 @@ enum OnboardingPhase {
 }
 
 /// Which path the user chose to leave onboarding by. Continue-offline is the
-/// primary path; sign-in is secondary/optional.
-enum OnboardingPath { continueOffline, signIn }
+/// primary path; sign-in and restore are secondary/optional.
+enum OnboardingPath { continueOffline, signIn, restore }
 
 /// Where onboarding hands off once setup completes.
 enum OnboardingDestination {
@@ -62,6 +62,13 @@ enum OnboardingDestination {
   /// The optional Account & Sync surface, reached only when the user chose the
   /// secondary sign-in path.
   accountSync,
+
+  /// The recovery center, reached when the user chose to restore an existing
+  /// backup instead of starting fresh (`R-BACKUP-003`).
+  ///
+  /// Setup still completes first, so backing out of the restore leaves a usable,
+  /// zero-configuration Today rather than a half-provisioned profile.
+  recovery,
 }
 
 /// The outcome of the optional reminders capability request.
@@ -188,4 +195,13 @@ abstract interface class OnboardingIntents {
 
   /// Retry the durable setup step after a failure (retained choices reused).
   void retry();
+
+  /// Open the recovery center to restore from an existing backup
+  /// (`R-BACKUP-003`).
+  ///
+  /// Onboarding previously offered only continue-offline, reminders, and sign-in,
+  /// so a returning user reinstalling the app had no way to discover that
+  /// restoring was possible at the one moment it matters — before they start
+  /// entering data into a fresh, empty profile.
+  void restoreFromBackup();
 }

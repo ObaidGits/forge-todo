@@ -20,11 +20,13 @@
 
 ## ✨ Overview
 
-**Forge** helps one person intentionally **plan, execute, learn, reflect, and improve** — without surrendering ownership of their data. It blends the most useful qualities of reminders, task managers, note tools, habit trackers, and personal dashboards into a single mental model:
+**Forge** helps you intentionally **plan, execute, learn, reflect, and improve** — without surrendering ownership of your data. It blends the most useful qualities of reminders, task managers, note tools, habit trackers, and personal dashboards into a single mental model:
 
 > **Life Area → Outcome / Work → Activity → Reflection**
 
 Everything is stored in an **encrypted, on-device database** and works **fully offline**. Cloud sync across your devices is **optional** — enable it only if you want it, sign in with Google, and your data stays yours (row-level isolated, TLS-protected).
+
+Forge is a **personal** system, but not a single-user one: every account gets its own completely separate data. Joe, John and Sam can each install the same build, sign in with their own Google account, and see only their own tasks and notes on every device they own. Isolation is enforced by the database, not by app code — see [Cloud sync](#-cloud-sync-optional) for who runs that database and what they can see.
 
 No ads. No tracking. No subscription to use the core app. No telemetry by default.
 
@@ -94,9 +96,20 @@ Forge is **local-first** — it works completely offline and stores everything e
 2. **Sign in with Google** (or email + password).
 3. Done — your data syncs securely.
 
-Under the hood it uses an optional **Supabase** backend with **Row-Level Security**, so each account only ever sees its own data. Sync is **TLS-protected** (not end-to-end encrypted). Builds without a configured backend simply keep everything on-device.
+Every device signed into the **same** account converges on the same data. Sign two devices into two different Google accounts and they are, correctly, two different people.
 
-> Self-hosting or running your own backend? See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md).
+### Whose server is this? (please read before signing in)
+
+The builds on the [Releases](https://github.com/ObaidGits/forge-todo/releases) page are compiled with **one backend baked in: a Supabase project owned and run by the author of Forge, Obaidullah Zeeshan.** Installing an official build and signing in means your synced data lives in that database. You didn't choose that operator — the download did — so here it is in plain terms:
+
+- **Other users can never read your data.** Isolation is enforced by the database (row-level security keyed to your signed-in account), not by app code, and an automated test signs in as a second account to prove it can neither read nor write the first account's rows.
+- **Sync is TLS-protected but not end-to-end encrypted**, so the operator holds database access and is *technically able* to read synced content — including file attachments. The app says so on the Account & sync screen. Attachment files are uploaded already-encrypted and the server never decrypts them, but the key that opens them travels with the synced metadata so your other devices can, which means the operator can too.
+- **Because the server is shared, per-account limits are enforced** — stored size, item count, and an hourly upload allowance. Hit one and uploads pause with a plain-language message; nothing is deleted and your local data is untouched.
+- **Want to trust nobody?** Either don't enable sync (Forge is fully featured offline), or build from source against your own Supabase project — then this operator has no access to your data whatsoever.
+
+Full detail, including what never leaves your device and the operator's commitments, is in [`PRIVACY.md`](PRIVACY.md).
+
+> Self-hosting or running your own backend? See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Running Forge's backend *for other people*? See [`docs/support/operator-runbook.md`](docs/support/operator-runbook.md).
 
 ---
 
@@ -146,7 +159,8 @@ sudo apt-get install libgtk-3-0 libsecret-1-0
 - **No telemetry by default** — Forge ships no analytics or tracking.
 - **No content in logs** — structured logging is redaction-safe by design.
 - **Your data is portable** — export/import and encrypted backups mean you're never locked in.
-- **Optional sync is isolated** — Row-Level Security ensures one account can never read another's data.
+- **Optional sync is isolated** — Row-Level Security ensures one account can never read another's data. It does **not** hide content from whoever operates the server; see [`PRIVACY.md`](PRIVACY.md).
+- **Fair on a shared server** — per-account storage, item and hourly-upload limits are enforced server-side, so one account cannot exhaust the backend for everyone else.
 
 See [`SECURITY.md`](SECURITY.md) and [`PRIVACY.md`](PRIVACY.md).
 

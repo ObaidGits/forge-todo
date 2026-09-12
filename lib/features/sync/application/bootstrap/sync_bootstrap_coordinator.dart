@@ -20,9 +20,9 @@ library;
 
 import 'package:forge/core/domain/id.dart';
 import 'package:forge/features/sync/application/bootstrap/bootstrap_ports.dart';
+import 'package:forge/features/sync/application/remote_applier.dart';
 import 'package:forge/features/sync/domain/bootstrap/bootstrap_phase.dart';
 import 'package:forge/features/sync/domain/bootstrap/local_inventory.dart';
-import 'package:forge/features/sync/domain/remote_change.dart';
 import 'package:forge/features/sync/domain/sync_identity.dart';
 
 /// Orchestrates bootstraps. Stateless and reusable; each [begin] returns an
@@ -126,9 +126,14 @@ final class SyncBootstrapCoordinator {
         inventory: inventory,
       );
       if (!verification.passed) {
+        // The stable code, not the prose. `firstFailure` is a developer sentence
+        // that never leaves the device; `code` is what the surface can publish,
+        // and it is the difference between "bootstrap failed" and "the server
+        // sent an entity type this build cannot apply".
         throw BootstrapException(
           BootstrapPhase.verify,
-          verification.firstFailure ?? 'Manifest verification failed.',
+          verification.code ?? 'unspecified',
+          detail: verification.code ?? 'unspecified',
         );
       }
 
@@ -148,7 +153,11 @@ final class SyncBootstrapCoordinator {
       rethrow;
     } on Object catch (error) {
       await _abort(staged);
-      throw BootstrapException(current, error.toString());
+      throw BootstrapException(
+        current,
+        error.toString(),
+        detail: bootstrapCauseDetail(error),
+      );
     }
   }
 
@@ -159,6 +168,25 @@ final class SyncBootstrapCoordinator {
     await _gate.reopenAdmission();
   }
 }
+
+/// A redaction-safe identifier for whatever a bootstrap phase wrapped, or null
+/// when nothing content-free can be said about it.
+///
+/// Only two shapes are ever produced, both code rather than content: the
+/// structured descriptor a [RemoteChangeApplyException] can describe itself with
+/// (entity type plus cause class), and otherwise the exception's own Dart type
+/// name. Anything richer risks putting a payload or a user string into a code
+/// that is meant to be safe to screenshot.
+String bootstrapCauseDetail(Object error) => switch (error) {
+  final RemoteChangeApplyException e =>
+    'RemoteChangeApplyException.'
+        '${e.diagnosticDetail}',
+  // The invariant name, not `BootstrapActivationException`. Activation enforces
+  // several unrelated invariants, and the class name alone would collapse them
+  // back into the one undiagnosable code this type exists to split apart.
+  final BootstrapActivationException e => e.code,
+  _ => error.runtimeType.toString(),
+};
 
 /// The lifecycle state of a [BootstrapSession].
 enum BootstrapSessionState { readyToActivate, activated, cancelled }
@@ -226,7 +254,11 @@ final class BootstrapSession {
       _state = BootstrapSessionState.cancelled;
       await _staged.discard();
       await _gate.reopenAdmission();
-      throw BootstrapException(BootstrapPhase.activate, error.toString());
+      throw BootstrapException(
+        BootstrapPhase.activate,
+        error.toString(),
+        detail: bootstrapCauseDetail(error),
+      );
     }
     _state = BootstrapSessionState.activated;
     await _gate.reopenAdmission();

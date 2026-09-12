@@ -84,12 +84,34 @@ final class StagedMergeHandle {
   /// The remote profile the second device would link to on confirmation.
   RemoteProfileId get remoteProfileId => _pendingLink.remoteProfileId;
 
-  /// Activates the merged generation and records the durable link.
+  /// Atomically records the final durable link and activates the merged local
+  /// generation.
   Future<BootstrapReport> confirm() async {
-    final BootstrapReport report = await _session.activate();
-    await _linkStore.save(_pendingLink);
-    _auth.bindLinked(true);
-    return report;
+    final SyncProfileLinkStore linkStore = _linkStore;
+    if (linkStore is! AtomicSyncProfileLinkStore) {
+      await _session.cancel();
+      _auth.bindLinked(false);
+      throw const LinkAdoptionException(
+        'Atomic link settlement is unavailable; staged activation was '
+        'cancelled.',
+      );
+    }
+
+    try {
+      final BootstrapReport report = await linkStore
+          .saveWithLocalActivation<BootstrapReport>(
+            link: _pendingLink,
+            activate: _session.activate,
+          );
+      _auth.bindLinked(true);
+      return report;
+    } on Object {
+      if (_session.state == BootstrapSessionState.readyToActivate) {
+        await _session.cancel();
+      }
+      _auth.bindLinked(false);
+      rethrow;
+    }
   }
 
   /// Discards the shadow generation; the live generation is untouched and no
@@ -216,6 +238,11 @@ final class LinkAdoptionService {
         'merging.',
       );
     }
+    if (remote.ownerUserId != owner) {
+      throw const LinkAdoptionException(
+        'Remote profile ownership differs from the authenticated owner.',
+      );
+    }
     final BootstrapSession session = await _coordinator.begin(
       profile: localProfile,
       remoteProfileId: remote.remoteProfileId,
@@ -231,6 +258,7 @@ final class LinkAdoptionService {
       ownerUserId: owner,
       remoteProfileId: remote.remoteProfileId,
       state: SyncLinkState.linked,
+      accountFingerprint: owner.value,
     );
     return StagedMergeHandle._(
       session: session,
@@ -307,11 +335,18 @@ final class LinkAdoptionService {
         'No remote-profile deleter is configured.',
       );
     }
-    await deleter.deleteRemoteProfile(link.remoteProfileId);
-    // Remote deletion unlinks locally but never deletes local records; the
-    // retained local/other-device copies are communicated by the caller.
-    await _linkStore.save(link.copyWith(state: SyncLinkState.signedOut));
+    // Close the durable/local exchange gate before the irreversible remote
+    // mutation. If persistence fails, no delete occurs. If the remote call
+    // fails, the signed-out row still retains the remote id for an explicit
+    // recently-reauthenticated retry without exposing an exchangeable link.
+    try {
+      await _linkStore.save(link.copyWith(state: SyncLinkState.signedOut));
+    } on Object {
+      _auth.bindLinked(false);
+      rethrow;
+    }
     _auth.bindLinked(false);
+    await deleter.deleteRemoteProfile(link.remoteProfileId);
     return RemoteDeleteOutcome.deleted;
   }
 
