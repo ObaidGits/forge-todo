@@ -43,6 +43,7 @@ import 'package:forge/features/focus/presentation/focus_providers.dart';
 import 'package:forge/features/focus/presentation/focus_resume_binder.dart';
 import 'package:forge/features/goals/domain/goal.dart';
 import 'package:forge/features/goals/domain/goal_repository.dart';
+import 'package:forge/features/goals/domain/roadmap.dart';
 import 'package:forge/features/goals/presentation/goal_providers.dart';
 import 'package:forge/features/habits/presentation/habit_providers.dart';
 import 'package:forge/features/home/infrastructure/global_shortcut_capture_port.dart';
@@ -67,6 +68,7 @@ import 'package:forge/features/notifications/domain/scheduler_capability.dart';
 import 'package:forge/features/notifications/presentation/reminder_providers.dart';
 import 'package:forge/features/onboarding/domain/onboarding_view_state.dart';
 import 'package:forge/features/onboarding/presentation/onboarding_providers.dart';
+import 'package:forge/features/planner/domain/planning_reference_type.dart';
 import 'package:forge/features/planner/presentation/planner_providers.dart';
 import 'package:forge/features/redesign/presentation/presentation_performance_host.dart';
 import 'package:forge/features/search/application/search_filter_options.dart';
@@ -657,9 +659,8 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
         notesClockProvider.overrideWithValue(ready.clock),
         notesDefaultAreaProvider.overrideWithValue(ready.quickCaptureAreaId),
         // Note→entity linking + backlinks (R-NOTE-002): the additive read
-        // facade, and the candidate-target search seam bound to the unified
-        // search index. Roadmaps have no search projector, so the picker shows
-        // no roadmap candidates; the other five types resolve through search.
+        // facade and profile-scoped candidate search. Roadmaps are resolved
+        // through the roadmap repository because they are not search-indexed.
         noteLinkReadServiceProvider.overrideWithValue(ready.noteLinkReads),
         noteLinkTargetSearchProvider.overrideWithValue(
           _noteLinkTargetSearch(ready),
@@ -680,6 +681,9 @@ class _WiredAppState extends State<_WiredApp> with WidgetsBindingObserver {
         plannerCommandServiceProvider.overrideWithValue(ready.plannerCommands),
         plannerClockProvider.overrideWithValue(ready.clock),
         plannerDefaultAreaProvider.overrideWithValue(ready.quickCaptureAreaId),
+        plannerReferenceTitleProvider.overrideWithValue(
+          _plannerReferenceTitle(ready),
+        ),
 
         // Habits tab (R-HABIT-*): reuses the Today-wired habit services.
         habitsProfileProvider.overrideWithValue(ready.profileId),
@@ -1390,6 +1394,9 @@ final class _BootstrapLoading extends StatelessWidget {
 NoteLinkTargetSearch _noteLinkTargetSearch(BootstrapReady ready) {
   return (NoteLinkTargetQuery request) async {
     final String query = request.query.trim();
+    if (request.targetType == NoteEntityTargetType.roadmap) {
+      return _roadmapLinkCandidates(ready, query);
+    }
     final String? searchType = switch (request.targetType) {
       NoteEntityTargetType.task => CanonicalEntityType.task,
       NoteEntityTargetType.goal => CanonicalEntityType.goal,
@@ -1397,7 +1404,6 @@ NoteLinkTargetSearch _noteLinkTargetSearch(BootstrapReady ready) {
         CanonicalEntityType.learningResourceSearch,
       NoteEntityTargetType.habit => CanonicalEntityType.habit,
       NoteEntityTargetType.workout => CanonicalEntityType.workout,
-      // Roadmaps are not indexed by a search projector; no candidates.
       _ => null,
     };
     if (searchType == null) {
@@ -1528,6 +1534,40 @@ TaskRelationTitle _taskRelationTitle(BootstrapReady ready) {
   };
 }
 
+/// Resolves planner references to human-readable titles while keeping the
+/// planner independent of each owning feature. Missing targets return null so
+/// the presentation can show its explicit unavailable fallback.
+PlannerReferenceTitleResolver _plannerReferenceTitle(BootstrapReady ready) {
+  return (PlanningReferenceType type, String id) async {
+    try {
+      switch (type) {
+        case PlanningReferenceType.task:
+          return (await ready.taskQuery.detail(
+            profileId: ready.profileId,
+            taskId: TaskId(id),
+          ))?.title;
+        case PlanningReferenceType.goal:
+          return (await ready.goalRepository.findById(
+            ready.profileId,
+            GoalId(id),
+          ))?.title;
+        case PlanningReferenceType.habit:
+          return (await ready.habitQuery.summary(
+            profileId: ready.profileId,
+            habitId: HabitId(id),
+          ))?.title;
+        case PlanningReferenceType.note:
+          return (await ready.noteRepository.findById(
+            ready.profileId,
+            NoteId(id),
+          ))?.title;
+      }
+    } on FormatException {
+      return null;
+    }
+  };
+}
+
 /// The recent link candidates of [targetType] shown when the note link picker
 /// opens with an empty query (R-NOTE-002).
 ///
@@ -1564,11 +1604,64 @@ Future<List<NoteLinkTargetCandidate>> _noteLinkRecents(
         GoalViewKind.active,
       );
       return wrap(goals.map((Goal g) => (g.id.value, g.title)));
+    case NoteEntityTargetType.roadmap:
+      final List<Goal> goals = await ready.goalRepository.view(
+        ready.profileId,
+        GoalViewKind.active,
+      );
+      final List<(String, String)> roadmaps = <(String, String)>[];
+      for (final Goal goal in goals) {
+        final Roadmap? roadmap = await ready.roadmapRepository.findByGoal(
+          ready.profileId,
+          goal.id,
+        );
+        if (roadmap != null) {
+          roadmaps.add((roadmap.id.value, roadmap.title));
+        }
+      }
+      return wrap(roadmaps);
     default:
       // habit / workout / course have no recency read on the ready surface; the
       // picker shows its prompt and as-you-type search still works.
       return const <NoteLinkTargetCandidate>[];
   }
+}
+
+/// Roadmaps are goal-owned and intentionally have no independent search
+/// projector. Searching the small active-goal set keeps note linking useful
+/// without adding a second index that could drift from the roadmap read model.
+Future<List<NoteLinkTargetCandidate>> _roadmapLinkCandidates(
+  BootstrapReady ready,
+  String query,
+) async {
+  final List<Goal> goals = await ready.goalRepository.view(
+    ready.profileId,
+    GoalViewKind.active,
+  );
+  final String normalized = query.toLowerCase();
+  final List<NoteLinkTargetCandidate> matches = <NoteLinkTargetCandidate>[];
+  for (final Goal goal in goals) {
+    final Roadmap? roadmap = await ready.roadmapRepository.findByGoal(
+      ready.profileId,
+      goal.id,
+    );
+    if (roadmap == null ||
+        (normalized.isNotEmpty &&
+            !roadmap.title.toLowerCase().contains(normalized))) {
+      continue;
+    }
+    matches.add(
+      NoteLinkTargetCandidate(
+        targetType: NoteEntityTargetType.roadmap,
+        targetId: roadmap.id.value,
+        title: roadmap.title,
+      ),
+    );
+    if (matches.length == 20) {
+      break;
+    }
+  }
+  return matches;
 }
 
 // ---------------------------------------------------------------------------

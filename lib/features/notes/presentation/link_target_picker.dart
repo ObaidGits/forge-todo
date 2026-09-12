@@ -39,14 +39,12 @@ final class LinkTargetPicker extends ConsumerStatefulWidget {
 class _LinkTargetPickerState extends ConsumerState<LinkTargetPicker> {
   /// The offered target types.
   ///
-  /// `roadmap` is deliberately absent: no search projector indexes roadmaps, so
-  /// the candidate seam returns nothing for it no matter what is typed. Offering
-  /// it produced a permanent "No matching items found" that read as a broken
-  /// feature rather than an unsupported one. It returns here once roadmaps are
-  /// indexed.
+  /// Roadmaps are owned by goals and are resolved through the composition-root
+  /// search seam rather than a separate search projector.
   static const List<String> _types = <String>[
     NoteEntityTargetType.task,
     NoteEntityTargetType.goal,
+    NoteEntityTargetType.roadmap,
     NoteEntityTargetType.learningResource,
     NoteEntityTargetType.habit,
     NoteEntityTargetType.workout,

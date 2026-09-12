@@ -653,8 +653,13 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
               setState(() => _priority = value ?? 'none'),
         ),
         const SizedBox(height: ForgeSpacing.sm),
-        _tagSelector(context, l10n),
-        const SizedBox(height: ForgeSpacing.sm),
+        // New Task stays focused on capture. Existing tag ids still round-trip
+        // through the command contract, so hiding this control does not change
+        // backend compatibility or older task data.
+        if (widget.isEditing) ...<Widget>[
+          _tagSelector(context, l10n),
+          const SizedBox(height: ForgeSpacing.sm),
+        ],
         Text(l10n.taskEditorEstimate),
         const SizedBox(height: ForgeSpacing.xs),
         Row(

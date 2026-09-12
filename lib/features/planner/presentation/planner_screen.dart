@@ -463,13 +463,13 @@ final class _AgendaSection extends ConsumerWidget {
 /// One agenda reference, shown as an icon + reference-kind label + opaque id,
 /// with a "carried forward" badge for the carried subset so it is auditable and
 /// never presented as new work (R-PLAN-003).
-final class _AgendaTile extends StatelessWidget {
+final class _AgendaTile extends ConsumerWidget {
   const _AgendaTile({required this.item});
 
   final PlannerAgendaItem item;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = context.l10n;
     final ThemeData theme = Theme.of(context);
     final String typeLabel = _referenceLabel(l10n, item.referenceType);
@@ -502,6 +502,10 @@ final class _AgendaTile extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Text(typeLabel),
+                    _ReferenceTitle(
+                      type: item.referenceType,
+                      entityId: item.entityId,
+                    ),
                     if (item.isCarried)
                       Text(
                         l10n.plannerReferenceCarried,
@@ -642,7 +646,17 @@ class _CarryForwardDialogState extends ConsumerState<_CarryForwardDialog> {
           for (final CarryForwardCandidate candidate in data.candidates)
             CheckboxListTile(
               value: _selected.contains(candidate.entry.id),
-              title: Text(_referenceLabel(l10n, candidate.entry.referenceType)),
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(_referenceLabel(l10n, candidate.entry.referenceType)),
+                  _ReferenceTitle(
+                    type: candidate.entry.referenceType,
+                    entityId: candidate.entry.entityId,
+                  ),
+                ],
+              ),
               controlAffinity: ListTileControlAffinity.leading,
               onChanged: _applying
                   ? null
@@ -692,6 +706,32 @@ class _CarryForwardDialogState extends ConsumerState<_CarryForwardDialog> {
       showForgeMessage(context, l10n.plannerCarryForwardApplied(carried));
       Navigator.of(context).pop();
     }
+  }
+}
+
+/// Displays a resolved title without leaking an opaque id into the planner.
+/// Missing/unavailable targets remain explicit so a stale plan is not mistaken
+/// for a successfully resolved item.
+final class _ReferenceTitle extends ConsumerWidget {
+  const _ReferenceTitle({required this.type, required this.entityId});
+
+  final PlanningReferenceType type;
+  final String entityId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = context.l10n;
+    final String? title = ref
+        .watch(plannerReferenceTitleFamily('${type.wire}|$entityId'))
+        .value;
+    return Text(
+      title?.trim().isNotEmpty == true
+          ? title!
+          : l10n.noteLinkTargetUnavailable,
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
   }
 }
 

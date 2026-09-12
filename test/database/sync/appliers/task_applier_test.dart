@@ -118,7 +118,7 @@ void main() {
         .customSelect(
           'SELECT id, life_area_id, parent_task_id, title, status, priority, '
           'scheduled_date, due_date, due_at_utc, due_timezone, '
-          'estimate_minutes, note_id, rank, completed_at_utc, revision, '
+          'estimate_minutes, estimate_seconds, note_id, rank, completed_at_utc, revision, '
           'recurrence_rule_id, recurrence_version, created_at_utc, '
           'updated_at_utc, deleted_at_utc FROM tasks WHERE profile_id = ? '
           'ORDER BY id',
@@ -194,6 +194,27 @@ void main() {
   });
 
   group('a pulled task lands on the device', () {
+    test('then a legacy minutes-only payload derives seconds', () async {
+      await applyPage(<RemoteChange>[
+        taskChange(
+          payload: <String, Object?>{
+            'id': 'legacy-duration',
+            'life_area_id': _areaId,
+            'title': 'Legacy duration',
+            'status': 'open',
+            'priority': 'none',
+            'estimate_minutes': 15,
+            'rank': 'a0',
+            'revision': 1,
+          },
+        ),
+      ]);
+
+      final Map<String, Object?> row = (await tasks()).single;
+      expect(row['estimate_minutes'], 15);
+      expect(row['estimate_seconds'], 900);
+    });
+
     testWithEvidence(
       _evidence('001'),
       'then an insert creates the row with every replicated field',

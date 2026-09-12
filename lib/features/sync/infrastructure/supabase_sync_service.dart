@@ -1259,6 +1259,31 @@ final class SupabaseSyncService implements AccountSyncFacade {
     }
   }
 
+  /// Projects failures from the lifecycle-owned autosync host onto the same
+  /// observable status used by manual sync. Autosync calls the engine directly
+  /// (so it can stay policy-owned by [SyncRuntimeHost]); without this bridge a
+  /// failed background exchange only changed retry timing and the user saw no
+  /// error or retry affordance.
+  void reportBackgroundFailure(Object error) {
+    final SyncErrorKind kind;
+    final String code;
+    if (error case final SupabaseSyncTransportException transport) {
+      kind = _errorKindFor(transport);
+      code = 'sync.transport.${transport.kind.name}';
+    } else {
+      kind = SyncErrorKind.unexpected;
+      code = _unexpectedCode(error);
+    }
+    _status.value = _status.value.copyWith(
+      error: kind,
+      currentErrorCode: code,
+      activity: const SyncActivity.idle(),
+      connectivity: kind == SyncErrorKind.network
+          ? SyncConnectivity.offline
+          : _status.value.connectivity,
+    );
+  }
+
   Future<Result<T>> _failRun<T>(SyncErrorKind kind, String code) async {
     final SyncConvergenceSnapshot? snapshot = await _readConvergenceSnapshot();
     final SyncDurableConvergenceFacts facts =

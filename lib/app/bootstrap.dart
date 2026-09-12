@@ -1863,6 +1863,7 @@ SupabaseSyncService _buildSupabaseSyncService({
   SyncRunReport? runtimeReport;
   Object? runtimeFailure;
   StackTrace? runtimeFailureStack;
+  late final SupabaseSyncService syncService;
   final SyncRuntimeHost runtimeHost = SyncRuntimeHost(
     clock: monotonicClock,
     initiallyPaused: true,
@@ -1907,6 +1908,9 @@ SupabaseSyncService _buildSupabaseSyncService({
         },
       ),
     ),
+    onFailure: (Object error, StackTrace _) {
+      syncService.reportBackgroundFailure(error);
+    },
   );
 
   // Only a committed, non-empty outbox group emits this hint. Hints are
@@ -1988,7 +1992,7 @@ SupabaseSyncService _buildSupabaseSyncService({
     auth: SupabaseAuthSessionController(authStateMachine),
   );
 
-  return SupabaseSyncService(
+  syncService = SupabaseSyncService(
     localProfileId: profileId,
     localRecords: localRecords,
     inventoryReader: inventoryReader,
@@ -2021,6 +2025,7 @@ SupabaseSyncService _buildSupabaseSyncService({
     liveChannelAvailability: realtimeHints.availability,
     scheduledManualSync: scheduledManualSync,
   );
+  return syncService;
 }
 
 /// Fixed HKDF `info` label that domain-separates the note-draft sub-key from

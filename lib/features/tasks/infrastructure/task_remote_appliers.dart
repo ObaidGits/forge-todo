@@ -154,7 +154,7 @@ abstract final class TaskReplicationPayload {
       // The column rejects a negative estimate.
       estimateMinutes: estimate == null || estimate < 0 ? null : estimate,
       estimateSeconds: estimateSeconds == null || estimateSeconds < 0
-          ? (estimate == null ? null : estimate * 60)
+          ? (estimate == null || estimate < 0 ? null : estimate * 60)
           : estimateSeconds,
       noteId: _str(payload['note_id']),
       rank: _str(payload['rank']) ?? 'zz',

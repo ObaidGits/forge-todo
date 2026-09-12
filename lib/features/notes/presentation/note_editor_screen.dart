@@ -130,6 +130,7 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
     _title = TextEditingController(text: widget.note.title);
     _body = TextEditingController(text: widget.note.body);
     _baseRevision = widget.note.revision;
+    _title.addListener(_onEditorChanged);
     _body.addListener(_onBodyChanged);
     // Offer crash/restart recovery once the first frame is up (R-NOTE-005).
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeOfferRecovery());
@@ -167,6 +168,7 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
       _flushDraft();
     }
     WidgetsBinding.instance.removeObserver(this);
+    _title.removeListener(_onEditorChanged);
     _body.removeListener(_onBodyChanged);
     _title.dispose();
     _body.dispose();
@@ -201,6 +203,10 @@ class _NoteEditorBodyState extends ConsumerState<_NoteEditorBody>
   }
 
   void _onBodyChanged() {
+    _onEditorChanged();
+  }
+
+  void _onEditorChanged() {
     if (!_dirty || _saveFailed) {
       setState(() {
         _dirty = true;

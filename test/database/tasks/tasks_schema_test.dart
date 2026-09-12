@@ -86,6 +86,20 @@ void main() {
     });
   });
 
+  test(
+    'then duration columns preserve legacy minutes and new seconds',
+    () async {
+      final List<QueryRow> columns = await db
+          .customSelect('PRAGMA table_info(tasks)')
+          .get();
+      final Set<String> names = columns
+          .map((QueryRow row) => row.data['name'] as String)
+          .toSet();
+      expect(names, contains('estimate_minutes'));
+      expect(names, contains('estimate_seconds'));
+    },
+  );
+
   group('given enum and completion CHECK constraints', () {
     test('then an unknown status is rejected', () async {
       await expectLater(insertTask('t1', status: 'archived'), throwsSqlite);

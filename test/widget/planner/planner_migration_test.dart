@@ -38,10 +38,11 @@ void main() {
 
     // Agenda-first composition: the Agenda section and its reference render.
     expect(find.text('Agenda (1)'), findsOneWidget);
-    // The row shows the reference type plus a short tie-breaker, not the full
-    // entity id: a raw uuid identified nothing to the user and made every
-    // reference of the same type look identical.
-    expect(find.textContaining('#sk-abc'), findsOneWidget);
+    // Unwired/deleted references never leak opaque ids into the UI.
+    expect(
+      find.text('That item isn\'t available in this profile.'),
+      findsOneWidget,
+    );
     expect(find.textContaining('task-abc'), findsNothing);
   });
 
@@ -84,10 +85,12 @@ void main() {
 
       // The non-negotiable promise is stated plainly in the preview.
       expect(find.text('Task dates will not change.'), findsOneWidget);
-      // Same here: the carry-forward choice stays distinguishable via a short
-      // suffix rather than a full uuid.
-      // The incomplete reference from the previous day is offered.
-      expect(find.textContaining('#-carry'), findsOneWidget);
+      // The incomplete reference from the previous day is offered, with an
+      // explicit unavailable fallback instead of an opaque id.
+      expect(
+        find.text('That item isn\'t available in this profile.'),
+        findsOneWidget,
+      );
       expect(find.textContaining('task-carry'), findsNothing);
     },
   );

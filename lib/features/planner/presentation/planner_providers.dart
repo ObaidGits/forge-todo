@@ -33,6 +33,38 @@ final Provider<ProfileId?> plannerProfileProvider = Provider<ProfileId?>(
 final Provider<PlannerRepository?> plannerRepositoryProvider =
     Provider<PlannerRepository?>((Ref ref) => null);
 
+/// Resolves a planning reference to the title users know it by. The planner
+/// stores only a polymorphic id, so resolution stays an explicit composition
+/// seam rather than coupling this feature to task, goal, habit, or note reads.
+typedef PlannerReferenceTitleResolver =
+    Future<String?> Function(PlanningReferenceType type, String entityId);
+
+final Provider<PlannerReferenceTitleResolver?> plannerReferenceTitleProvider =
+    Provider<PlannerReferenceTitleResolver?>((Ref ref) => null);
+
+/// Title for a `(reference type, entity id)` pair. Null means the target was
+/// deleted, is unavailable, or the resolver is not wired.
+final plannerReferenceTitleFamily = FutureProvider.autoDispose
+    .family<String?, String>((Ref ref, String key) async {
+      final PlannerReferenceTitleResolver? resolve = ref.watch(
+        plannerReferenceTitleProvider,
+      );
+      if (resolve == null) {
+        return null;
+      }
+      final int separator = key.indexOf('|');
+      if (separator <= 0) {
+        return null;
+      }
+      final PlanningReferenceType? type = _referenceTypeFromWire(
+        key.substring(0, separator),
+      );
+      if (type == null) {
+        return null;
+      }
+      return resolve(type, key.substring(separator + 1));
+    });
+
 /// The durable planner command contract. Null until wired.
 final Provider<PlannerCommandService?> plannerCommandServiceProvider =
     Provider<PlannerCommandService?>((Ref ref) => null);
@@ -191,6 +223,15 @@ final class PlannerAgendaItem {
   /// Whether this item was carried forward from an earlier period, so the UI
   /// can label the carried subset without double-counting it (R-PLAN-003).
   bool get isCarried => entry.role == PlanningEntryRole.carry;
+}
+
+PlanningReferenceType? _referenceTypeFromWire(String wire) {
+  for (final PlanningReferenceType type in PlanningReferenceType.values) {
+    if (type.wire == wire) {
+      return type;
+    }
+  }
+  return null;
 }
 
 /// The active day's agenda: the ordered references its record links to, or an

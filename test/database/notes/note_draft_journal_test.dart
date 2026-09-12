@@ -140,4 +140,46 @@ void main() {
     );
     expect(draft!.body, 'second');
   });
+
+  test(
+    'recovers titled drafts and keeps legacy body-only drafts readable',
+    () async {
+      final String id = await h.createNote();
+      final NoteId noteId = NoteId(id);
+      await h.journal.save(
+        profileId: h.profileId,
+        noteId: noteId,
+        baseRevision: 1,
+        title: 'Unsaved title',
+        body: 'Unsaved body',
+      );
+      final NoteDraft titled = (await h.journal.load(
+        profileId: h.profileId,
+        noteId: noteId,
+      ))!;
+      expect(titled.title, 'Unsaved title');
+      expect(titled.body, 'Unsaved body');
+
+      await h.db.customStatement(
+        'INSERT OR REPLACE INTO note_drafts '
+        '(profile_id, note_id, base_revision, encrypted_body, recovery_status, '
+        'created_at_utc, updated_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        <Object?>[
+          h.profileId.value,
+          id,
+          1,
+          FakeDraftCipher().seal('legacy body'),
+          'active',
+          2,
+          2,
+        ],
+      );
+      final NoteDraft legacy = (await h.journal.load(
+        profileId: h.profileId,
+        noteId: noteId,
+      ))!;
+      expect(legacy.title, isEmpty);
+      expect(legacy.body, 'legacy body');
+    },
+  );
 }
