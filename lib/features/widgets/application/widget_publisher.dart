@@ -122,16 +122,25 @@ final class WidgetPublisher {
   /// Best-effort and non-throwing: a failure to read or publish one surface is
   /// contained so a refresh never surfaces as an unhandled error, and never
   /// leaves the remaining surfaces unpublished.
-  Future<void> publishAll(ProfileId profileId) async {
+  Future<Set<WidgetSurface>> publishAll(ProfileId profileId) async {
     final bool contentVisible = lock.widgetPreviewVisible();
+    final Set<WidgetSurface> failures = <WidgetSurface>{};
     for (final WidgetSurface surface in WidgetSurface.values) {
-      await _publish(surface, profileId, contentVisible: contentVisible);
+      final bool published = await _publish(
+        surface,
+        profileId,
+        contentVisible: contentVisible,
+      );
+      if (!published) {
+        failures.add(surface);
+      }
     }
+    return failures;
   }
 
   /// Publishes one surface. Exhaustive over [WidgetSurface] so adding a surface
   /// without a projection is a compile error, not a silently blank widget.
-  Future<void> _publish(
+  Future<bool> _publish(
     WidgetSurface surface,
     ProfileId profileId, {
     required bool contentVisible,
@@ -166,8 +175,9 @@ final class WidgetPublisher {
           contentVisible: contentVisible,
         ),
       );
+      return true;
     } on Object {
-      // A host that rejected one surface must not stop the rest.
+      return false;
     }
   }
 

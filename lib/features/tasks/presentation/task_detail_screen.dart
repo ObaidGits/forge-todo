@@ -283,16 +283,31 @@ final class _DetailBody extends ConsumerWidget {
           l10n.taskDetailScheduled,
           task.scheduledDate ?? l10n.taskDetailNoDate,
         ),
-        if (task.estimateMinutes != null) ...<Widget>[
+        if (task.estimateSeconds != null ||
+            task.estimateMinutes != null) ...<Widget>[
           const SizedBox(height: ForgeSpacing.xs),
           _info(
             context,
             l10n.taskDetailEstimate,
-            l10n.taskEstimateMinutes(task.estimateMinutes!),
+            _formatEstimate(task.estimateSeconds ?? task.estimateMinutes! * 60),
           ),
         ],
       ],
     );
+  }
+
+  String _formatEstimate(int seconds) {
+    final int days = seconds ~/ 86400;
+    final int hours = (seconds % 86400) ~/ 3600;
+    final int minutes = (seconds % 3600) ~/ 60;
+    final int remainingSeconds = seconds % 60;
+    final List<String> parts = <String>[
+      if (days > 0) '${days}d',
+      if (hours > 0) '${hours}h',
+      if (minutes > 0) '${minutes}m',
+      if (remainingSeconds > 0) '${remainingSeconds}s',
+    ];
+    return parts.isEmpty ? '0m' : parts.join(' ');
   }
 
   Widget _recurrenceContent(

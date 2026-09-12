@@ -169,10 +169,15 @@ class _HomeScreenWidgets extends ConsumerWidget {
     if (publisher == null || profile == null) {
       return;
     }
-    await publisher.publishAll(profile);
+    final Set<WidgetSurface> failures = await publisher.publishAll(profile);
     ref.invalidate(widgetSnapshotPreviewProvider);
     if (context.mounted) {
-      showForgeMessage(context, l10n.widgetsRefreshed);
+      showForgeMessage(
+        context,
+        failures.isEmpty
+            ? l10n.widgetsRefreshed
+            : '${l10n.widgetsRefreshed} ${failures.length} widget(s) failed. Retry.',
+      );
     }
   }
 }
